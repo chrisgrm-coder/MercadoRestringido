@@ -1,0 +1,39 @@
+# dependencies
+node_modules/
+
+# builds
+dist/
+.next/
+out/
+*.tsbuildinfo
+.turbo/
+
+# generated
+packages/db/src/generated/
+coverage/
+playwright-report/
+test-results/
+e2e/.auth/
+
+# local tools & data (Meilisearch, Mailpit binaries and their data)
+.tools/
+
+# uploads
+storage/*
+!storage/.gitkeep
+
+# env
+.env
+.env.*
+!.env.example
+
+# os / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
+
+# Next.js generated types
+next-env.d.ts

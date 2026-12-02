@@ -1,0 +1,43 @@
+# CLAUDE.md — working agreement for this repository
+
+## Language
+
+- The team talks in Spanish, but **every artifact is in English**: code, identifiers, comments,
+  docs, ADRs, commit messages, PR descriptions, UI strings and seed data.
+
+## Scope
+
+- MVP only (see docs/plan.md). Do not build v1/v2 backlog features unless asked.
+- Everything runs locally and free. Never add a paid/SaaS dependency or a service that needs an account.
+  External systems are simulated (fake PSP, fake carrier, Mailpit, local disk).
+
+## Commands
+
+- `pnpm dev` · `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm build` · `pnpm test:e2e`
+- After editing `packages/db/prisma/schema.prisma`: `pnpm db:migrate` (then `pnpm --filter @mr/db build`).
+- Integration tests use the `mercado_test` database and in-memory email.
+
+## Architecture rules (apps/api)
+
+- Modular monolith: `src/modules/<context>/{domain,application,infrastructure,http}` + `index.ts`.
+  Other code imports a module **only through its `index.ts`** (ESLint enforces it).
+- One PostgreSQL schema per module; **no foreign keys across schemas**, reference by id.
+- Cross-module communication: domain events. Append them with `OutboxService.append(tx, …)` inside the
+  same Prisma transaction as the state change; subscribe with `EventBus.subscribe()` in `onModuleInit`.
+  Handlers must be idempotent (the bus records processed events).
+- Time: never `new Date()`/`Date.now()` in business logic; inject `Clock` (simulated clock).
+- Money: `@mr/money` `Money` (bigint minor units). Never floats. Rates in basis points.
+- Validation: Zod schemas live in `@mr/contracts`; use `ZodPipe` + `ApiZodBody`/`ApiZodQuery`.
+- Errors: throw `DomainProblem(status, code, detail)` for business rules; responses are RFC 9457.
+- Ownership checks ("is this yours?") in every use case, not only role guards.
+- ESM with `nodenext`: relative imports end in `.js`.
+
+## Web (apps/web)
+
+- Browser code calls relative `/api/*` (proxied to the API). Server components use `src/lib/api.ts`.
+- shadcn/ui-style components live in `src/components/ui`. Own palette; never copy real brand assets.
+
+## Conventions
+
+- Conventional Commits (commitlint). Prettier formatting (lint-staged on commit).
+- Tests next to code (`*.test.ts`); API integration tests in `apps/api/test`.

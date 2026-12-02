@@ -1,0 +1,10 @@
+{
+  "extends": "@mr/config/tsconfig.library.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    "noUncheckedIndexedAccess": false,
+    "exactOptionalPropertyTypes": false
+  },
+  "include": ["src", "prisma", "prisma.config.ts"]
+}

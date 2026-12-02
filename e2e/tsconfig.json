@@ -1,0 +1,9 @@
+{
+  "extends": "@mr/config/tsconfig.library.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["tests", "playwright.config.ts"]
+}

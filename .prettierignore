@@ -1,0 +1,13 @@
+pnpm-lock.yaml
+node_modules
+dist
+.next
+.turbo
+coverage
+playwright-report
+test-results
+.tools
+storage
+packages/db/src/generated
+packages/db/prisma/migrations/**/*.sql
+next-env.d.ts

@@ -1,0 +1,28 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+# Packages allowed to run install scripts (pnpm blocks them by default).
+allowBuilds:
+  '@prisma/engines': true
+  '@scarf/scarf': false
+  esbuild: true
+  prisma: true
+
+minimumReleaseAgeExclude:
+  - concurrently@10.1.0
+  - nodemailer@10.6.3
+  - vite@8.4.1
+  - '@next/env@16.5.0'
+  - '@next/eslint-plugin-next@16.5.0'
+  - '@next/swc-darwin-arm64@16.5.0'
+  - '@next/swc-darwin-x64@16.5.0'
+  - '@next/swc-linux-arm64-gnu@16.5.0'
+  - '@next/swc-linux-arm64-musl@16.5.0'
+  - '@next/swc-linux-x64-gnu@16.5.0'
+  - '@next/swc-linux-x64-musl@16.5.0'
+  - '@next/swc-win32-arm64-msvc@16.5.0'
+  - '@next/swc-win32-x64-msvc@16.5.0'
+  - lucide-react@1.86.0
+  - next@16.5.0

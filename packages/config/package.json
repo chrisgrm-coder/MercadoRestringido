@@ -1,0 +1,9 @@
+{
+  "name": "@mr/config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared TypeScript configuration.",
+  "files": [
+    "tsconfig.*.json"
+  ]
+}

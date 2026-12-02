@@ -1,0 +1,83 @@
+import { CurrencyMismatchError, divideHalfEven, Money } from './index.js';
+
+const ars = (minor: number) => Money.of(minor, 'ARS');
+
+describe('Money', () => {
+  it('adds and subtracts in minor units', () => {
+    expect(ars(1050).add(ars(250)).amount).toBe(1300n);
+    expect(ars(1050).subtract(ars(2000)).amount).toBe(-950n);
+  });
+
+  it('rejects mixing currencies', () => {
+    expect(() => ars(1).add(Money.of(1, 'USD'))).toThrow(CurrencyMismatchError);
+  });
+
+  it('rejects non-integer minor units', () => {
+    expect(() => Money.of(10.5, 'ARS')).toThrow(RangeError);
+  });
+
+  it('parses and prints major units', () => {
+    expect(Money.fromMajor('1234.5', 'ARS').amount).toBe(123450n);
+    expect(Money.fromMajor('-0.99', 'ARS').amount).toBe(-99n);
+    expect(Money.fromMajor('1500', 'CLP').amount).toBe(1500n);
+    expect(ars(123456).toMajorString()).toBe('1234.56');
+    expect(ars(-5).toMajorString()).toBe('-0.05');
+    expect(Money.of(1500, 'CLP').toMajorString()).toBe('1500');
+    expect(() => Money.fromMajor('1.234', 'ARS')).toThrow(RangeError);
+    expect(() => Money.fromMajor('abc', 'ARS')).toThrow(RangeError);
+  });
+
+  it('applies basis-point percentages with half-even rounding', () => {
+    // 13 % of 10.00 = 1.30
+    expect(ars(1000).percentage(1300).amount).toBe(130n);
+    // 50 % of 0.05 = 0.025 -> 0.02 (half to even)
+    expect(ars(5).percentage(5000).amount).toBe(2n);
+    // 50 % of 0.07 = 0.035 -> 0.04 (half to even)
+    expect(ars(7).percentage(5000).amount).toBe(4n);
+  });
+
+  it('allocates without losing cents', () => {
+    const parts = ars(1000).splitInto(3);
+    expect(parts.map((p) => p.amount)).toEqual([334n, 333n, 333n]);
+    expect(Money.sum(parts, 'ARS').amount).toBe(1000n);
+
+    const weighted = ars(10001).allocate([70, 30]);
+    expect(weighted.map((p) => p.amount)).toEqual([7001n, 3000n]);
+
+    const withZero = ars(100).allocate([0, 1, 1]);
+    expect(withZero.map((p) => p.amount)).toEqual([0n, 50n, 50n]);
+
+    const negative = ars(-1000).splitInto(3);
+    expect(Money.sum(negative, 'ARS').amount).toBe(-1000n);
+  });
+
+  it('serialises to JSON with a string amount', () => {
+    const json = ars(9999).toJSON();
+    expect(json).toEqual({ amount: '9999', currency: 'ARS' });
+    expect(Money.fromJSON(json).equals(ars(9999))).toBe(true);
+  });
+
+  it('compares values', () => {
+    expect(ars(2).greaterThan(ars(1))).toBe(true);
+    expect(ars(1).lessThan(ars(2))).toBe(true);
+    expect(ars(0).isZero()).toBe(true);
+  });
+
+  it('formats for display', () => {
+    expect(Money.of(123456, 'USD').format('en-US')).toBe('$1,234.56');
+  });
+});
+
+describe('divideHalfEven', () => {
+  it.each([
+    [5n, 2n, 2n],
+    [7n, 2n, 4n],
+    [-5n, 2n, -2n],
+    [-7n, 2n, -4n],
+    [10n, 3n, 3n],
+    [11n, 3n, 4n],
+    [9n, -2n, -4n],
+  ])('%s / %s = %s', (n, d, expected) => {
+    expect(divideHalfEven(n, d)).toBe(expected);
+  });
+});

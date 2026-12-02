@@ -1,0 +1,97 @@
+# MercadoRestringido
+
+An educational, **fully simulated** Mercado Libre-style marketplace. Web only, runs entirely on one
+machine, and uses no paid or external services: payments, shipping, email and search are all local
+simulations.
+
+> Learning project. It does not move real money, ship real parcels or send real email, and it does not
+> reproduce any real company's branding.
+
+## Stack
+
+| Layer         | Technology                                                                |
+| ------------- | ------------------------------------------------------------------------- |
+| Monorepo      | pnpm workspaces + Turborepo                                               |
+| Web           | Next.js 16 (App Router), Tailwind CSS v4, shadcn/ui                       |
+| API           | NestJS 12 on Fastify, REST `/api/v1`, OpenAPI at `/docs`, RFC 9457 errors |
+| Database      | PostgreSQL 18 + Prisma 7 (one schema per module)                          |
+| Auth          | Better Auth (email + password, database sessions)                         |
+| Jobs / events | pg-boss (queues in PostgreSQL) + transactional outbox                     |
+| Search        | Meilisearch (local binary)                                                |
+| Email         | Mailpit (local SMTP inbox)                                                |
+| Payments      | `apps/fake-psp` — simulated payment provider                              |
+| Tests         | Vitest, Playwright                                                        |
+
+See [docs/architecture.md](docs/architecture.md) for the full picture.
+
+## Prerequisites
+
+- **Node.js 24+** (developed on 26 LTS) and **pnpm 12** (`npm install -g pnpm`)
+- **PostgreSQL 18** listening on `localhost:5432`, user `postgres` / password `postgres`
+  - Windows: `winget install PostgreSQL.PostgreSQL.18`
+  - Or, optionally, Docker: `docker compose -f infra/docker-compose.yml up -d` (also starts Meilisearch and Mailpit)
+- ~16 GB RAM recommended
+
+Meilisearch and Mailpit need no installation: `pnpm bootstrap` downloads their binaries into `.tools/`.
+
+## Getting started
+
+```bash
+pnpm install
+pnpm bootstrap   # .env, tools, databases, migrations, seed, package builds
+pnpm dev         # Mailpit + Meilisearch + web + API + fake PSP, all in watch mode
+```
+
+| Service               | URL                        |
+| --------------------- | -------------------------- |
+| Web                   | http://localhost:3000      |
+| API + OpenAPI docs    | http://localhost:4000/docs |
+| Fake payment provider | http://localhost:4100      |
+| Mailpit (email inbox) | http://localhost:8025      |
+| Meilisearch           | http://localhost:7700      |
+
+## Everyday commands
+
+```bash
+pnpm lint            # ESLint (includes module-boundary rules)
+pnpm typecheck
+pnpm test            # unit + integration tests (uses the mercado_test database)
+pnpm test:e2e        # Playwright; run `pnpm build` first, and once: pnpm --filter @mr/e2e install-browsers
+pnpm build
+pnpm db:migrate      # create/apply a migration after editing packages/db/prisma/schema.prisma
+pnpm db:studio       # browse the database
+```
+
+### Simulation tools (development only)
+
+```bash
+# Fast-forward the simulated clock (drives deadlines, fund release, shipping…)
+curl -X POST localhost:4000/api/v1/system/clock/advance -H 'content-type: application/json' -d '{"byDays":3}'
+# Send a test email and look at it in Mailpit
+curl -X POST localhost:4000/api/v1/system/test-email -H 'content-type: application/json' -d '{"to":"me@example.com"}'
+```
+
+## Repository layout
+
+```
+apps/
+  web/        Next.js storefront, account, seller and admin areas
+  api/        NestJS modular monolith (src/modules/<bounded-context>)
+  fake-psp/   simulated payment service provider
+packages/
+  config/     shared TypeScript config
+  contracts/  Zod schemas shared by web and API
+  db/         Prisma schema, migrations, seed
+  money/      Money value object (integer minor units)
+e2e/          Playwright tests
+infra/        optional docker-compose
+scripts/      bootstrap, local tools, services
+docs/         research, architecture, plan, ADRs
+```
+
+## Documentation
+
+- [Module research](docs/module-research.md) — how a Mercado Libre-style marketplace works, module by module
+- [Architecture](docs/architecture.md)
+- [Plan and estimates](docs/plan.md)
+- [Architecture Decision Records](docs/adr/)

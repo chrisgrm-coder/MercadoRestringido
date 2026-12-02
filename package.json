@@ -1,0 +1,46 @@
+{
+  "name": "mercado-restringido",
+  "private": true,
+  "description": "Educational, fully simulated Mercado Libre-style marketplace that runs on a single machine.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "bootstrap": "node scripts/bootstrap.mjs",
+    "dev": "concurrently -k -n services,apps -c blue,green \"node scripts/services.mjs\" \"turbo run dev\"",
+    "dev:apps": "turbo run dev",
+    "services": "node scripts/services.mjs",
+    "tools:install": "node scripts/install-tools.mjs",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter @mr/e2e e2e",
+    "db:migrate": "pnpm --filter @mr/db migrate:dev",
+    "db:deploy": "pnpm --filter @mr/db migrate:deploy",
+    "db:seed": "pnpm --filter @mr/db seed",
+    "db:studio": "pnpm --filter @mr/db studio",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@eslint/js": "10.0.1",
+    "concurrently": "10.1.0",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "globals": "17.15.0",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.3",
+    "pg": "8.23.1",
+    "prettier": "3.10.1",
+    "turbo": "2.11.13",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}
