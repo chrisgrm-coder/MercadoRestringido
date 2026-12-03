@@ -132,4 +132,5 @@ docs/         research, architecture, plan, ADRs
 - [Module research](docs/module-research.md) — how a Mercado Libre-style marketplace works, module by module
 - [Architecture](docs/architecture.md)
 - [Plan and estimates](docs/plan.md)
+- [Fidelity gaps vs. Mercado Libre](docs/fidelity-gaps.md) — what is still missing and in which release it comes
 - [Architecture Decision Records](docs/adr/)

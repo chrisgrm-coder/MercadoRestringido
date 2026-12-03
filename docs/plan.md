@@ -26,6 +26,7 @@
 | Date       | Block                                          | Hours | Session % (before → after) | Weekly % (before → after) |
 | ---------- | ---------------------------------------------- | ----- | -------------------------- | ------------------------- |
 | 2026-12-02 | v0.1 blocks A–D (catalog, web, auth, checkout) |       |                            |                           |
+| 2026-12-02 | v0.1.1 es-CO localization + fidelity analysis  |       |                            |                           |
 
 ## Releases
 
@@ -33,7 +34,15 @@
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------ | ------- |
 | Phase 0  | Foundations: monorepo, Nest/Next, Prisma, auth base, Money, outbox + event bus, pg-boss, simulated clock, Mailpit, CI, lint                          | 30    | ~90 %        | ✅ done |
 | **v0.1** | Vertical slice: public home, search, product page; sign-up/sign-in on demand; checkout with email check, address, simulated card; my purchases/sales | 24    | ~72 %        | ✅ done |
-| v0.2+    | Deepen the remaining MVP phases below (each release is a manually testable increment)                                                                | ~220  | ~660 %       |         |
+| v0.1.1   | Spanish (es-CO) storefront with COP, i18n dictionaries, Colombian addresses                                                                          | 9     | ~27 %        | ✅ done |
+| v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | next    |
+| v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       |         |
+| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       |         |
+| v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |         |
+| v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |         |
+
+The order follows [fidelity-gaps.md](fidelity-gaps.md): the releases that make the site feel most
+like Mercado Libre per hour come first. v0.1.1 was not in the original estimate (+9 h).
 
 v0.1 pulled forward parts of phases 1, 2, 5, 6, 7 and 9, so the remaining MVP total does not grow.
 
@@ -119,9 +128,9 @@ Known limitations, to be addressed in later releases:
 
 ## Next step
 
-v0.2 candidates, to be picked by the user:
+**v0.2 — "It looks like a marketplace"** (see [fidelity-gaps.md](fidelity-gaps.md#roadmap-to-close-group-b)):
 
-- seller side: publish and edit listings with image upload;
-- cart with several sellers;
-- async payments: CONT, webhooks and expiry of unpaid orders;
-- account pages: profile, addresses and password.
+- a larger Spanish seed with category attributes;
+- a full product page: attributes, variations, installments, strikethrough price, Q&A;
+- search facets with counts and a price range;
+- category mega-menu and footer.
