@@ -1,0 +1,61 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+
+const MAX_PER_ORDER = 50;
+
+/**
+ * Quantity + "Buy now". Guests are sent to sign in by the /checkout guard and come back
+ * here afterwards, so browsing never asks for an account.
+ */
+export function BuyBox({
+  listingId,
+  availableQuantity,
+}: {
+  listingId: string;
+  availableQuantity: number;
+}) {
+  const router = useRouter();
+  const [quantity, setQuantity] = useState(1);
+  const max = Math.min(availableQuantity, MAX_PER_ORDER);
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm">
+        {availableQuantity === 1 ? (
+          <span className="font-medium">Last one available!</span>
+        ) : (
+          <span className="text-muted-foreground">{availableQuantity} available</span>
+        )}
+      </p>
+      <div className="flex items-center gap-3">
+        <Label htmlFor="quantity">Quantity</Label>
+        <select
+          id="quantity"
+          value={quantity}
+          onChange={(event) => setQuantity(Number(event.target.value))}
+          className="h-9 rounded-md border bg-card px-2 text-sm"
+        >
+          {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </div>
+      <Button
+        size="lg"
+        className="w-full"
+        onClick={() => router.push(`/checkout?listing=${listingId}&qty=${quantity}`)}
+      >
+        Buy now
+      </Button>
+      <p className="text-xs text-muted-foreground">
+        Simulated purchase: pay with a test card, nothing is really charged.
+      </p>
+    </div>
+  );
+}

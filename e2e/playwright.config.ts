@@ -5,7 +5,7 @@ const isCI = Boolean(process.env.CI);
 /**
  * Starts the API, the fake PSP and the web app (unless already running, e.g. `pnpm dev`)
  * and runs the end-to-end suite against http://localhost:3000.
- * Requires PostgreSQL with migrations applied (`pnpm bootstrap`).
+ * Requires PostgreSQL with migrations and demo data applied (`pnpm bootstrap`).
  */
 export default defineConfig({
   testDir: './tests',
@@ -24,6 +24,9 @@ export default defineConfig({
     {
       command: 'pnpm --filter @mr/api start',
       url: 'http://localhost:4000/api/health',
+      // Keep emails in memory so tests can read them (GET /api/v1/system/mail). When an
+      // already running `pnpm dev` is reused, the tests read Mailpit instead.
+      env: { MAIL_TRANSPORT: 'memory', ENABLE_DEV_TOOLS: 'true' },
       reuseExistingServer: !isCI,
       timeout: 120_000,
       cwd: '..',

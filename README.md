@@ -38,7 +38,7 @@ Meilisearch and Mailpit need no installation: `pnpm bootstrap` downloads their b
 
 ```bash
 pnpm install
-pnpm bootstrap   # .env, tools, databases, migrations, seed, package builds
+pnpm bootstrap   # .env, tools, databases, migrations, package builds, demo data
 pnpm dev         # Mailpit + Meilisearch + web + API + fake PSP, all in watch mode
 ```
 
@@ -49,6 +49,42 @@ pnpm dev         # Mailpit + Meilisearch + web + API + fake PSP, all in watch mo
 | Fake payment provider | http://localhost:4100      |
 | Mailpit (email inbox) | http://localhost:8025      |
 | Meilisearch           | http://localhost:7700      |
+
+## Try v0.1 by hand
+
+v0.1 is the first end-to-end slice: browse → product → buy → sign up → simulated payment → order.
+After `pnpm bootstrap` and `pnpm dev`:
+
+1. Open http://localhost:3000. The home page and search work without an account.
+2. Open a product and press **Buy now**. You are asked to sign in. Choose **Create an account**
+   and you come back to the checkout.
+3. The checkout asks you to confirm your email. Open the link from the Mailpit inbox at
+   http://localhost:8025; it brings you back to the checkout.
+4. Enter a shipping address, then pay with a **test card**: any 16-digit number, any future
+   expiry (`11/30`) and any security code. The **cardholder name** picks the outcome:
+
+   | Cardholder | Result                         |
+   | ---------- | ------------------------------ |
+   | `APRO`     | approved                       |
+   | `OTHE`     | rejected (stock is given back) |
+   | `CONT`     | pending                        |
+   | `FUND`     | rejected, insufficient funds   |
+
+5. After approval you land on the purchase. The receipt and the seller's "You sold" email
+   appear in Mailpit, and the product's stock went down.
+6. Sign in as `seller1@demo.local` and open **My sales** from the user menu.
+
+Demo users (password `Password123!`, all emails verified):
+
+| Email                                                            | Role                                          |
+| ---------------------------------------------------------------- | --------------------------------------------- |
+| `buyer@demo.local`                                               | buyer                                         |
+| `seller1@demo.local`, `seller2@demo.local`, `seller3@demo.local` | sellers (electronics; home; sports and shoes) |
+| `admin@demo.local`                                               | admin                                         |
+
+Re-run `pnpm --filter @mr/api seed:demo` at any time. It only adds what is missing. For a clean
+slate, run `pnpm db:reset`: it rebuilds the dev database and seeds it again.
+`/status` shows the API status and the simulated time.
 
 ## Everyday commands
 

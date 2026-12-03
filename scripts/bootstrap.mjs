@@ -56,6 +56,7 @@ run('pnpm --filter @mr/db exec prisma migrate deploy', {
 });
 run('pnpm --filter @mr/db seed');
 run('pnpm turbo run build --filter=./packages/*');
+run('pnpm --filter @mr/api seed:demo');
 
 console.log('\nAll set. Start everything with: pnpm dev');
 console.log('  Web          http://localhost:3000');

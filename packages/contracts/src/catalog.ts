@@ -4,14 +4,15 @@ import { MoneySchema } from './common.js';
 export const ListingConditionSchema = z.enum(['new', 'used']);
 export type ListingCondition = z.infer<typeof ListingConditionSchema>;
 
-/** A category with its direct children (the tree is two levels deep in v0.1). */
-export const CategorySchema = z.object({
+const CategoryNodeSchema = z.object({
   id: z.string(),
   name: z.string(),
   parentId: z.string().nullable(),
-  get children() {
-    return z.array(CategorySchema).optional();
-  },
+});
+
+/** A category with its direct children (the tree is two levels deep). */
+export const CategorySchema = CategoryNodeSchema.extend({
+  children: z.array(CategoryNodeSchema).optional(),
 });
 export type CategoryDto = z.infer<typeof CategorySchema>;
 

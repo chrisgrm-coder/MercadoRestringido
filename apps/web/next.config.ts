@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next';
 
-const apiUrl = process.env.API_URL ?? 'http://localhost:4000';
+const apiUrl = process.env.API_URL ?? 'http://127.0.0.1:4000';
 
 const nextConfig: NextConfig = {
   // Same-origin API: the browser calls /api/*, Next forwards it to the NestJS API.

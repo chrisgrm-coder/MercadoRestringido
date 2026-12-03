@@ -30,6 +30,10 @@
 - Validation: Zod schemas live in `@mr/contracts`; use `ZodPipe` + `ApiZodBody`/`ApiZodQuery`.
 - Errors: throw `DomainProblem(status, code, detail)` for business rules; responses are RFC 9457.
 - Ownership checks ("is this yours?") in every use case, not only role guards.
+- Auth is on demand: browsing is public; actions with consequences add `@RequireVerifiedEmail()`
+  (403 `email_not_verified`). Never show a "verify your email" banner; ask at the step that needs it.
+- Payment-like endpoints take an `Idempotency-Key` header; retries must never charge twice.
+- Demo data lives in `apps/api/scripts/seed-demo.ts` (idempotent; keep it in step with new features).
 - ESM with `nodenext`: relative imports end in `.js`.
 
 ## Web (apps/web)

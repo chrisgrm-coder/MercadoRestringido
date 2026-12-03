@@ -1,50 +1,81 @@
-import type { SimClockDto } from '@mr/contracts';
+import type { CategoryTreeDto, ListingPageDto } from '@mr/contracts';
+import Link from 'next/link';
+import { ListingGrid } from '@/components/catalog/listing-card';
+import { Alert } from '@/components/ui/alert';
 import { apiGet } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 
-interface Health {
-  status: string;
-}
-
 export default async function HomePage() {
-  const [health, clock] = await Promise.all([
-    apiGet<Health>('/api/health'),
-    apiGet<SimClockDto>('/api/v1/system/clock'),
+  const [popular, newest, categories] = await Promise.all([
+    apiGet<ListingPageDto>('/api/v1/listings?sort=relevance&limit=8'),
+    apiGet<ListingPageDto>('/api/v1/listings?sort=newest&limit=8'),
+    apiGet<CategoryTreeDto>('/api/v1/categories'),
   ]);
 
   return (
-    <div className="space-y-8">
-      <section className="rounded-xl bg-card p-8 shadow-sm">
-        <h1 className="text-3xl font-semibold tracking-tight">Welcome to MercadoRestringido</h1>
-        <p className="mt-2 max-w-2xl text-muted-foreground">
-          A Mercado Libre-style marketplace built as a learning exercise. Everything runs on your
-          machine and every external service is simulated.
+    <div className="space-y-10">
+      <section className="rounded-xl bg-gradient-to-r from-primary to-primary/80 px-8 py-10 text-primary-foreground shadow-sm">
+        <h1 className="text-3xl font-semibold tracking-tight">
+          Find it, buy it, it&apos;s simulated
+        </h1>
+        <p className="mt-2 max-w-2xl text-primary-foreground/85">
+          Browse the demo catalog and check out with a test card. No real money, parcels or emails
+          ever leave this machine.
         </p>
       </section>
 
-      <section className="rounded-xl bg-card p-6 shadow-sm" aria-labelledby="status-heading">
-        <h2 id="status-heading" className="text-lg font-medium">
-          System status
-        </h2>
-        <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-muted-foreground">API</dt>
-            <dd
-              data-testid="api-status"
-              className={health?.status === 'ok' ? 'text-success' : 'text-destructive'}
-            >
-              {health?.status === 'ok' ? 'online' : 'offline'}
-            </dd>
+      {!popular && (
+        <Alert variant="error">
+          The catalog is unavailable. Is the API running? Start everything with{' '}
+          <code>pnpm dev</code>.
+        </Alert>
+      )}
+
+      {categories && categories.items.length > 0 && (
+        <section aria-labelledby="categories-heading" className="space-y-3">
+          <h2 id="categories-heading" className="text-xl font-medium">
+            Categories
+          </h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {categories.items.map((category) => (
+              <Link
+                key={category.id}
+                href={`/search?category=${category.id}`}
+                className="rounded-xl bg-card p-4 shadow-sm hover:shadow-md"
+              >
+                <p className="font-medium">{category.name}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {category.children?.map((child) => child.name).join(' · ')}
+                </p>
+              </Link>
+            ))}
           </div>
-          <div>
-            <dt className="text-muted-foreground">Simulated time</dt>
-            <dd data-testid="sim-time">
-              {clock ? new Date(clock.now).toUTCString() : 'unavailable'}
-            </dd>
+        </section>
+      )}
+
+      {popular && popular.items.length > 0 && (
+        <section aria-labelledby="popular-heading" className="space-y-3">
+          <h2 id="popular-heading" className="text-xl font-medium">
+            Popular right now
+          </h2>
+          <ListingGrid listings={popular.items} />
+        </section>
+      )}
+
+      {newest && newest.items.length > 0 && (
+        <section aria-labelledby="newest-heading" className="space-y-3">
+          <div className="flex items-baseline justify-between">
+            <h2 id="newest-heading" className="text-xl font-medium">
+              Just listed
+            </h2>
+            <Link href="/search?sort=newest" className="text-sm text-primary hover:underline">
+              See all
+            </Link>
           </div>
-        </dl>
-      </section>
+          <ListingGrid listings={newest.items} />
+        </section>
+      )}
     </div>
   );
 }

@@ -51,6 +51,7 @@ jobs:
       - run: pnpm build
       - name: End-to-end tests
         run: |
+          pnpm --filter @mr/api seed:demo
           pnpm --filter @mr/e2e exec playwright install --with-deps chromium
           pnpm test:e2e
         env:

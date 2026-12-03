@@ -1,78 +1,127 @@
 # Plan and estimates (MVP)
 
-**Decided 2026-12-02:** scope is the **MVP only** (Phase 0 + modules 1–13). Team: one developer +
-Claude Code. Cost is measured in **Claude token spend** (developer time is not costed).
-v1/v2 features are listed in [module-research.md](module-research.md#backlog-modules-out-of-mvp-scope) as backlog.
+**Decided 2026-12-02:**
 
-## Cost model
+- Scope is the **MVP only**. v1/v2 features stay as backlog in
+  [module-research.md](module-research.md#backlog-modules-out-of-mvp-scope).
+- Team: one developer + Claude Code.
+- Effort is measured in **hours** and in **% of the Claude Pro plan's weekly usage limit**, not in
+  dollars.
+- Delivery is **release-driven**: thin end-to-end slices that can be tested by hand as early as
+  possible (v0.1, v0.2, …), each one deepened in later releases.
 
-- Prices per million tokens (Nov 2026): **Opus 5.5** $4 input / $20 output / $0.20 cache read;
-  **Sonnet 5.5** $2 / $10 / $0.10. Cache writes assumed at 1.25 × input price.
-- **One hour of active Claude Code work ≈ 3.8 M tokens**: 3.2 M cache reads, 0.25 M uncached input,
-  0.25 M cache writes, 0.1 M output.
-  - Opus 5.5 ≈ $0.64 + $1.00 + $1.25 + $2.00 ≈ **$5/h**
-  - Sonnet 5.5 ≈ **$2.45/h**
-  - **Mixed** (30 % Opus for domain-heavy work, 70 % Sonnet for CRUD/UI/tests) ≈ **$3.20/h**
-- Uncertainty ±50 %. Context size, retries and subagents move the number the most.
-- On a Claude subscription (Pro/Max) the marginal cost is the subscription; these figures are the
-  API-price equivalent.
+## Usage model (Claude Pro)
 
-## Phases
+- Anthropic does not publish fixed Pro numbers. There is a 5-hour session limit and a weekly
+  limit, and Claude Code shares both with claude.ai. Check what is left with `/usage`.
+- **Initial assumption (uncalibrated, ±50 %):** one hour of active work ≈ **3 % of the weekly
+  limit**, so about 33 h of work per Pro week. Heavy sessions hit the 5-hour window first; plan
+  1.5–2 h of intensive work per window.
+- Consequence: on Pro the calendar is bound by the weekly limit. The MVP (274 h) ≈ **8 Pro weeks**.
+  Max (5×) would bring that to about 2 weeks of quota.
+- Calibrate: read `/usage` before and after each block and log it below.
 
-| #   | Part                                                                                                                        | Hours   | M tokens   | Opus $     | Sonnet $ | Mixed $  | Status  |
-| --- | --------------------------------------------------------------------------------------------------------------------------- | ------- | ---------- | ---------- | -------- | -------- | ------- |
-| 0   | Foundations: monorepo, Nest/Next, Prisma, auth base, Money, outbox + event bus, pg-boss, simulated clock, Mailpit, CI, lint | 30      | 114        | 150        | 74       | 96       | ✅ done |
-| 1   | Identity & account: verification, profile, nickname, addresses, seller mode, roles                                          | 16      | 61         | 80         | 39       | 51       |         |
-| 2   | Catalog: category tree, attributes, variations, seeds                                                                       | 14      | 53         | 70         | 34       | 45       |         |
-| 3   | Listings: wizard, images (sharp), states, FeeRule, quick edit                                                               | 26      | 99         | 130        | 64       | 83       |         |
-| 4   | Search: Meilisearch + FTS fallback, facets, sort, pagination, autocomplete                                                  | 20      | 76         | 100        | 49       | 64       |         |
-| 5   | Home and product page (gallery, installments, delivery estimate, seller box)                                                | 20      | 76         | 100        | 49       | 64       |         |
-| 6   | Cart & checkout (multi-seller, packs, stock reservation, idempotency)                                                       | 24      | 91         | 120        | 59       | 77       |         |
-| 7   | Payments: fake PSP, HMAC webhooks, installments, wallet, ledger, delayed release, full refund                               | 30      | 114        | 150        | 74       | 96       |         |
-| 8   | Shipping: postcode zones, FakeCarrier, PDF label, tracking, handling deadline                                               | 20      | 76         | 100        | 49       | 64       |         |
-| 9   | Orders (purchases, sales, cancellations) and post-sale messaging                                                            | 20      | 76         | 100        | 49       | 64       |         |
-| 10  | Questions & answers with regex moderation                                                                                   | 8       | 30         | 40         | 20       | 26       |         |
-| 11  | Notifications: in-app over SSE + React Email templates                                                                      | 12      | 46         | 60         | 29       | 38       |         |
-| 12  | Backoffice: users, categories, moderation, settings, simulation tools                                                       | 18      | 68         | 90         | 44       | 58       |         |
-| 13  | MVP QA: Playwright buy/sell journeys, hardening                                                                             | 16      | 61         | 80         | 39       | 51       |         |
-|     | **MVP total**                                                                                                               | **274** | **~1,040** | **$1,370** | **$671** | **$877** |         |
+### Usage log
 
-Calendar (one developer): ~14 weeks at 20 h/week, ~7 weeks at 40 h/week.
+| Date       | Block                                          | Hours | Session % (before → after) | Weekly % (before → after) |
+| ---------- | ---------------------------------------------- | ----- | -------------------------- | ------------------------- |
+| 2026-12-02 | v0.1 blocks A–D (catalog, web, auth, checkout) |       |                            |                           |
 
-### Keeping cost down
+## Releases
 
-- Sonnet 5.5 for CRUD, UI and tests; Opus for domain-critical work (payments, ledger, stock, checkout).
-- One focused session per module; `/clear` between modules; `CLAUDE.md` holds the conventions.
+| Release  | Scope                                                                                                                                                | Hours | Weekly Pro % | Status  |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------ | ------- |
+| Phase 0  | Foundations: monorepo, Nest/Next, Prisma, auth base, Money, outbox + event bus, pg-boss, simulated clock, Mailpit, CI, lint                          | 30    | ~90 %        | ✅ done |
+| **v0.1** | Vertical slice: public home, search, product page; sign-up/sign-in on demand; checkout with email check, address, simulated card; my purchases/sales | 24    | ~72 %        | ✅ done |
+| v0.2+    | Deepen the remaining MVP phases below (each release is a manually testable increment)                                                                | ~220  | ~660 %       |         |
+
+v0.1 pulled forward parts of phases 1, 2, 5, 6, 7 and 9, so the remaining MVP total does not grow.
+
+## MVP phases
+
+| #   | Part                                                                               | Hours   | Weekly Pro % | Status                        |
+| --- | ---------------------------------------------------------------------------------- | ------- | ------------ | ----------------------------- |
+| 0   | Foundations                                                                        | 30      | 90 %         | ✅ done                       |
+| 1   | Identity & account: verification, profile, nickname, addresses, seller mode, roles | 16      | 48 %         | partly in v0.1                |
+| 2   | Catalog: category tree, attributes, variations, seeds                              | 14      | 42 %         | partly in v0.1 (tree, seeds)  |
+| 3   | Listings: wizard, images (sharp), states, FeeRule, quick edit                      | 26      | 78 %         |                               |
+| 4   | Search: Meilisearch + FTS fallback, facets, sort, pagination, autocomplete         | 20      | 60 %         | basic search in v0.1          |
+| 5   | Home and product page (gallery, installments, delivery estimate, seller box)       | 20      | 60 %         | partly in v0.1                |
+| 6   | Cart & checkout (multi-seller, packs, stock reservation, idempotency)              | 24      | 72 %         | buy-now checkout in v0.1      |
+| 7   | Payments: HMAC webhooks, installments, wallet, ledger, delayed release, refund     | 30      | 90 %         | sync test-card charge in v0.1 |
+| 8   | Shipping: postcode zones, FakeCarrier, PDF label, tracking, handling deadline      | 20      | 60 %         |                               |
+| 9   | Orders (purchases, sales, cancellations) and post-sale messaging                   | 20      | 60 %         | lists + detail in v0.1        |
+| 10  | Questions & answers with regex moderation                                          | 8       | 24 %         |                               |
+| 11  | Notifications: in-app over SSE + React Email templates                             | 12      | 36 %         |                               |
+| 12  | Backoffice: users, categories, moderation, settings, simulation tools              | 18      | 54 %         |                               |
+| 13  | MVP QA: Playwright buy/sell journeys, hardening                                    | 16      | 48 %         |                               |
+|     | **MVP total**                                                                      | **274** | **~820 %**   |                               |
+
+### Keeping usage down
+
+- Use Sonnet for CRUD, UI and tests. Keep Opus for domain-critical work: payments, ledger, stock and checkout.
+- Run one focused session per release with `/clear` in between. `CLAUDE.md` holds the conventions.
 - Generate code from OpenAPI/Prisma instead of asking the model to write boilerplate.
-- Avoid subagents/workflows except for research or review.
-- Record actual spend per phase (`/cost`) and recalibrate the $/h figure.
+- Avoid subagents and workflows except for research or review.
 
 ## Milestones and acceptance criteria
 
-- **Phase 0 (done):** `pnpm install && pnpm bootstrap && pnpm dev` starts everything natively;
-  `pnpm lint typecheck test build` are green; `/api/health` is 200; `/docs` serves OpenAPI; a test
-  email arrives in Mailpit; clock advance → outbox → pg-boss → handler works; sign-up/sign-in/`/me`
-  works; Playwright smoke test passes.
-- **MVP:** a Playwright journey passes. A seller publishes a listing. A buyer searches, filters,
-  opens the product, asks a question and adds items from two sellers to the cart. The buyer pays,
-  covering APRO approved, CONT pending then approved, and OTHE rejected with a retry. The shipment
-  advances to delivered with the accelerated clock. The seller's funds are released according to
-  the ledger, and in-app and email notifications arrive.
+- **Phase 0 (done)** is accepted when:
+  - `pnpm install && pnpm bootstrap && pnpm dev` starts everything natively.
+  - lint, typecheck, test and build are green.
+  - `/docs` serves the OpenAPI document and a test email arrives in Mailpit.
+  - A clock advance reaches its handler through outbox → pg-boss.
+- **v0.1 (done)** is accepted when the Playwright journey in `e2e/tests/purchase.spec.ts` passes:
+  1. A guest searches and opens a product.
+  2. "Buy now" asks them to sign up.
+  3. They confirm their email from the link.
+  4. They enter an address.
+  5. An `OTHE` card is rejected and an `APRO` card is approved.
+  6. The order shows up in My purchases and the receipt email arrives.
+- **MVP** is accepted when this Playwright journey passes:
+  1. A seller publishes a listing.
+  2. A buyer searches, filters, asks a question and adds items from two sellers to the cart.
+  3. The buyer pays with APRO, CONT (pending, later approved) and OTHE (rejected, then retried).
+  4. The shipment advances to delivered with the accelerated clock.
+  5. The ledger releases the funds, and in-app and email notifications arrive.
 
-## Phase 0 deliverables (what exists now)
+## v0.1 — what exists now
 
-- Monorepo (`apps/web`, `apps/api`, `apps/fake-psp`, `packages/{config,contracts,db,money}`, `e2e`).
-- API shared infrastructure: Zod-validated env, Prisma service, simulated clock, transactional
-  outbox + relay, pg-boss event bus with idempotent handlers, mailer port (SMTP/memory), RFC 9457
-  filter, Zod pipe + OpenAPI helpers, request ids, pino logging, Helmet.
-- Identity base: Better Auth (email/password, sessions, roles), `SessionGuard`, `@Roles`, `GET /api/v1/me`.
-- System module: `/api/health`, simulated clock endpoints, test email, reference event handler.
-- Web: Next.js 16 + Tailwind v4 + shadcn/ui base, site header, status home page, `/api` proxy.
-- Fake PSP skeleton with test-cardholder outcomes.
-- Scripts: `bootstrap`, `tools:install`, `services`; optional docker-compose; GitHub Actions CI.
-- Tests: 36 unit/integration tests + 2 Playwright smoke tests.
+- **catalog**: category tree, search (text, category incl. children, sort, pages), listing
+  detail with the seller's public nickname. The `CatalogReader` reserves stock with a single
+  conditional UPDATE, and a CHECK keeps stock non-negative.
+- **identity**:
+  - A nickname is generated at sign-up.
+  - `pending_verification → active` on email verification, plus the password-reset email.
+  - Addresses: the first one becomes the default, at most one default per user (partial unique index).
+  - `@RequireVerifiedEmail()` and `IdentityReader`.
+- **payments**: a `PaymentGateway` port with a fake PSP adapter. Every attempt is stored and keyed
+  by `Idempotency-Key`, so retries never charge twice.
+- **ordering**:
+  - A quote with flat simulated shipping (ARS 2,500, free from ARS 60,000).
+  - Placing an order reserves stock and snapshots title, price and address.
+  - Paying: a rejection returns the stock, a retry reserves it again, and an approval emits
+    `ordering.order_paid` through the outbox, which emails the buyer and the seller.
+- **web**:
+  - A public home, search, product page, login/register with `?next=`, and a checkout with
+    verify-email, address and payment steps.
+  - My purchases and My sales.
+  - `/status` shows system status.
+- **Demo data**: `pnpm --filter @mr/api seed:demo` (also run by `pnpm bootstrap`) creates
+  5 users, 8 leaf categories and 40 listings with generated pictures.
+- **Tests**: unit and integration tests, plus 4 Playwright tests including the full purchase.
+
+Known limitations, to be addressed in later releases:
+
+- Abandoned unpaid orders keep their stock reserved; there is no expiry job yet.
+- Two concurrent payment attempts with different keys on the same order are not serialised.
+- Better Auth token expiry uses real time, not the simulated clock.
 
 ## Next step
 
-Module 1 (identity & account): enable email verification, profile and nickname, addresses,
-seller-mode activation, sign-in/up pages, typed API client generated from OpenAPI.
+v0.2 candidates, to be picked by the user:
+
+- seller side: publish and edit listings with image upload;
+- cart with several sellers;
+- async payments: CONT, webhooks and expiry of unpaid orders;
+- account pages: profile, addresses and password.
