@@ -1,0 +1,79 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import type { OrderDto, OrderListDto, OrderStatus } from '@mr/contracts';
+import type { Order, OrderStatusHistory } from '@mr/db';
+import { Money, isCurrencyCode } from '@mr/money';
+import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
+import { PrismaService } from '../../../shared/prisma/prisma.service.js';
+import { IdentityReader } from '../../identity/index.js';
+
+type OrderRow = Order & { history?: OrderStatusHistory[] };
+
+/** Orders as seen by their buyer or their seller. Anyone else gets 404. */
+@Injectable()
+export class OrderQueryService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly identity: IdentityReader,
+  ) {}
+
+  async list(userId: string, role: 'buyer' | 'seller'): Promise<OrderListDto> {
+    const rows = await this.prisma.client.order.findMany({
+      where: role === 'buyer' ? { buyerId: userId } : { sellerId: userId },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    const profiles = await this.identity.publicProfiles(
+      rows.flatMap((r) => [r.buyerId, r.sellerId]),
+    );
+    return {
+      items: rows.map((row) => {
+        const { history: _history, shippingAddress: _address, ...summary } = toDto(row, profiles);
+        return summary;
+      }),
+    };
+  }
+
+  async get(userId: string, orderId: string): Promise<OrderDto> {
+    const row = await this.prisma.client.order.findFirst({
+      where: { id: orderId, OR: [{ buyerId: userId }, { sellerId: userId }] },
+      include: { history: { orderBy: { at: 'asc' } } },
+    });
+    if (!row) throw orderNotFound();
+    const profiles = await this.identity.publicProfiles([row.buyerId, row.sellerId]);
+    return toDto(row, profiles);
+  }
+}
+
+export function orderNotFound(): DomainProblem {
+  return new DomainProblem(HttpStatus.NOT_FOUND, 'order_not_found', 'Order not found.');
+}
+
+function money(minor: bigint, currency: string) {
+  if (!isCurrencyCode(currency)) throw new Error(`Unsupported currency ${currency}`);
+  return Money.of(minor, currency).toJSON();
+}
+
+function toDto(row: OrderRow, profiles: Map<string, { id: string; nickname: string }>): OrderDto {
+  const profile = (id: string) => profiles.get(id) ?? { id, nickname: 'USER' };
+  return {
+    id: row.id,
+    status: row.status as OrderStatus,
+    listingId: row.listingId,
+    title: row.title,
+    pictureUrl: row.pictureUrl,
+    quantity: row.quantity,
+    unitPrice: money(row.unitPriceMinor, row.currency),
+    shipping: money(row.shippingMinor, row.currency),
+    total: money(row.totalMinor, row.currency),
+    shippingAddress: row.shippingAddress as OrderDto['shippingAddress'],
+    buyer: profile(row.buyerId),
+    seller: profile(row.sellerId),
+    createdAt: row.createdAt.toISOString(),
+    paidAt: row.paidAt?.toISOString() ?? null,
+    history: (row.history ?? []).map((h) => ({
+      status: h.status as OrderStatus,
+      note: h.note,
+      at: h.at.toISOString(),
+    })),
+  };
+}

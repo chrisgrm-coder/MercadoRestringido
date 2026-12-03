@@ -2,7 +2,10 @@ import { Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
 import { ConfigModule } from './config/config.module.js';
 import { ENV, type Env } from './config/env.js';
+import { CatalogModule } from './modules/catalog/index.js';
 import { IdentityModule } from './modules/identity/index.js';
+import { OrderingModule } from './modules/ordering/index.js';
+import { PaymentsModule } from './modules/payments/index.js';
 import { SystemModule } from './modules/system/index.js';
 import { SharedModule } from './shared/shared.module.js';
 
@@ -31,6 +34,9 @@ import { SharedModule } from './shared/shared.module.js';
     // Bounded contexts (one Nest module each). Later phases append here.
     SystemModule,
     IdentityModule,
+    CatalogModule,
+    PaymentsModule,
+    OrderingModule,
   ],
 })
 export class AppModule {}

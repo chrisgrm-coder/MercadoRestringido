@@ -22,6 +22,8 @@ export const EnvSchema = z.object({
   SMTP_HOST: z.string().default('localhost'),
   SMTP_PORT: z.coerce.number().int().positive().default(1025),
   MAIL_FROM: z.string().default('MercadoRestringido <no-reply@mercado-restringido.local>'),
+  /** Base URL of the simulated payment provider (apps/fake-psp). */
+  FAKE_PSP_URL: z.url().default('http://127.0.0.1:4100'),
   SITE_CURRENCY: z.enum(['ARS', 'MXN', 'USD', 'BRL', 'CLP', 'COP']).default('ARS'),
 });
 

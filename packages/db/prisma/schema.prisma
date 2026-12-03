@@ -2,9 +2,11 @@
 //
 // One PostgreSQL schema per bounded context keeps module data separated:
 //   identity  - users, sessions, accounts (Better Auth tables + marketplace profile)
+//   catalog   - categories, listings and their pictures
+//   ordering  - orders and their status history
+//   payments  - payments charged through the fake PSP
 //   platform  - cross-cutting infrastructure: transactional outbox, processed events,
 //               simulated clock
-// Business modules (catalog, ordering, payments, ...) add their own schemas in later phases.
 // Rule: no foreign keys across schemas; modules reference each other by id only.
 
 generator client {
@@ -17,7 +19,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["identity", "platform"]
+  schemas  = ["identity", "catalog", "ordering", "payments", "platform"]
 }
 
 // ---------------------------------------------------------------------------
@@ -38,11 +40,18 @@ model User {
   banned        Boolean   @default(false)
   banReason     String?   @map("ban_reason")
   banExpires    DateTime? @map("ban_expires") @db.Timestamptz(3)
+  /// Public handle shown to other users (email and phone never are). Generated at sign-up.
+  nickname      String?   @unique
+  /// Lifecycle: pending_verification -> active <-> suspended -> banned.
+  status        String    @default("pending_verification")
+  phone         String?
+  phoneVerified Boolean   @default(false) @map("phone_verified")
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  sessions Session[]
-  accounts Account[]
+  sessions  Session[]
+  accounts  Account[]
+  addresses Address[]
 
   @@map("users")
   @@schema("identity")
@@ -103,6 +112,167 @@ model Verification {
   @@schema("identity")
 }
 
+/// A shipping address saved by a user. Orders copy it (snapshot), so editing or
+/// deleting an address never changes past orders.
+model Address {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  userId            String   @map("user_id")
+  label             String?
+  contactName       String   @map("contact_name")
+  contactPhone      String   @map("contact_phone")
+  streetName        String   @map("street_name")
+  streetNumber      String   @map("street_number")
+  apartment         String?
+  zipCode           String   @map("zip_code")
+  city              String
+  state             String
+  country           String   @default("AR")
+  references        String?
+  isDefaultShipping Boolean  @default(false) @map("is_default_shipping")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("addresses")
+  @@schema("identity")
+}
+
+// ---------------------------------------------------------------------------
+// catalog
+// ---------------------------------------------------------------------------
+
+/// Category tree. Listings live only in leaf categories.
+model Category {
+  /// Readable, stable id such as "electronics-phones".
+  id       String  @id
+  name     String
+  parentId String? @map("parent_id")
+  position Int     @default(0)
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+  listings Listing[]
+
+  @@index([parentId])
+  @@map("categories")
+  @@schema("catalog")
+}
+
+/// An item for sale. `sellerId` references identity.users by id (no cross-schema FK).
+model Listing {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  sellerId          String   @map("seller_id")
+  categoryId        String   @map("category_id")
+  title             String
+  description       String
+  /// Price in minor units of `currency` (see @mr/money).
+  priceMinor        BigInt   @map("price_minor")
+  currency          String
+  availableQuantity Int      @map("available_quantity")
+  soldQuantity      Int      @default(0) @map("sold_quantity")
+  /// new | used
+  condition         String   @default("new")
+  /// active | paused | closed
+  status            String   @default("active")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  category Category         @relation(fields: [categoryId], references: [id])
+  pictures ListingPicture[]
+
+  @@index([categoryId, status])
+  @@index([sellerId])
+  @@map("listings")
+  @@schema("catalog")
+}
+
+model ListingPicture {
+  id        String @id @default(uuid(7)) @db.Uuid
+  listingId String @map("listing_id") @db.Uuid
+  url       String
+  position  Int    @default(0)
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+  @@map("listing_pictures")
+  @@schema("catalog")
+}
+
+// ---------------------------------------------------------------------------
+// ordering
+// ---------------------------------------------------------------------------
+
+/// A purchase of one listing. Title, price and address are copied at purchase time.
+model Order {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  buyerId         String    @map("buyer_id")
+  sellerId        String    @map("seller_id")
+  listingId       String    @map("listing_id") @db.Uuid
+  /// pending_payment | payment_rejected | paid | cancelled
+  status          String
+  title           String
+  pictureUrl      String?   @map("picture_url")
+  unitPriceMinor  BigInt    @map("unit_price_minor")
+  quantity        Int
+  shippingMinor   BigInt    @map("shipping_minor")
+  totalMinor      BigInt    @map("total_minor")
+  currency        String
+  shippingAddress Json      @map("shipping_address")
+  paidAt          DateTime? @map("paid_at") @db.Timestamptz(3)
+  createdAt       DateTime  @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  history OrderStatusHistory[]
+
+  @@index([buyerId, createdAt])
+  @@index([sellerId, createdAt])
+  @@map("orders")
+  @@schema("ordering")
+}
+
+model OrderStatusHistory {
+  id      String   @id @default(uuid(7)) @db.Uuid
+  orderId String   @map("order_id") @db.Uuid
+  status  String
+  note    String?
+  at      DateTime @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("order_status_history")
+  @@schema("ordering")
+}
+
+// ---------------------------------------------------------------------------
+// payments
+// ---------------------------------------------------------------------------
+
+/// One charge attempt against the fake PSP. `orderId` references ordering.orders by id.
+model Payment {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  orderId        String   @map("order_id") @db.Uuid
+  payerId        String   @map("payer_id")
+  amountMinor    BigInt   @map("amount_minor")
+  currency       String
+  /// processing | approved | pending | rejected
+  status         String
+  statusDetail   String?  @map("status_detail")
+  pspPaymentId   String?  @map("psp_payment_id")
+  /// Client-supplied key: retrying the same request never charges twice.
+  idempotencyKey String   @unique @map("idempotency_key")
+  cardLastFour   String?  @map("card_last_four")
+  createdAt      DateTime @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([orderId])
+  @@map("payments")
+  @@schema("payments")
+}
+
 // ---------------------------------------------------------------------------
 // platform
 // ---------------------------------------------------------------------------
@@ -110,15 +280,15 @@ model Verification {
 /// Transactional outbox: domain events are written in the same transaction as the
 /// state change, then a relay publishes them to pg-boss. No event is ever lost.
 model OutboxEvent {
-  id            String    @id @default(uuid(7)) @db.Uuid
-  type          String
+  id          String    @id @default(uuid(7)) @db.Uuid
+  type        String
   /// Aggregate that produced the event, e.g. "order:0193...".
-  aggregate     String?
-  payload       Json
-  occurredAt    DateTime  @default(now()) @map("occurred_at") @db.Timestamptz(3)
-  publishedAt   DateTime? @map("published_at") @db.Timestamptz(3)
-  attempts      Int       @default(0)
-  lastError     String?   @map("last_error")
+  aggregate   String?
+  payload     Json
+  occurredAt  DateTime  @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  attempts    Int       @default(0)
+  lastError   String?   @map("last_error")
 
   @@index([publishedAt, occurredAt])
   @@map("outbox_events")

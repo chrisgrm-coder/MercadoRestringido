@@ -3,6 +3,7 @@ import {
   createParamDecorator,
   type ExecutionContext,
   ForbiddenException,
+  HttpStatus,
   Inject,
   Injectable,
   SetMetadata,
@@ -10,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { FastifyRequest } from 'fastify';
+import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { AUTH, type Auth, type Role } from '../infrastructure/auth.js';
 
 export interface AuthUser {
@@ -17,15 +19,24 @@ export interface AuthUser {
   name: string;
   email: string;
   emailVerified: boolean;
+  nickname: string | null;
+  status: string;
   roles: Role[];
 }
 
 type RequestWithUser = FastifyRequest & { user?: AuthUser };
 
 const ROLES_KEY = 'identity:roles';
+const VERIFIED_EMAIL_KEY = 'identity:verified-email';
 
 /** Restricts a route to users holding at least one of the given roles. */
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
+
+/**
+ * Requires a verified email (403 `email_not_verified`). Signing in and browsing never
+ * need it; actions with consequences (placing an order, later selling) do.
+ */
+export const RequireVerifiedEmail = () => SetMetadata(VERIFIED_EMAIL_KEY, true);
 
 /** Injects the authenticated user (requires SessionGuard). */
 export const CurrentUser = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
@@ -58,8 +69,22 @@ export class SessionGuard implements CanActivate {
       name: session.user.name,
       email: session.user.email,
       emailVerified: session.user.emailVerified,
+      nickname: session.user.nickname ?? null,
+      status: session.user.status ?? 'pending_verification',
       roles,
     };
+
+    const needsVerifiedEmail = this.reflector.getAllAndOverride<boolean | undefined>(
+      VERIFIED_EMAIL_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (needsVerifiedEmail && !session.user.emailVerified) {
+      throw new DomainProblem(
+        HttpStatus.FORBIDDEN,
+        'email_not_verified',
+        'Verify your email address to continue.',
+      );
+    }
 
     const required = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES_KEY, [
       context.getHandler(),

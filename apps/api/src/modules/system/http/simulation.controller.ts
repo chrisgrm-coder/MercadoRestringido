@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   type AdvanceClockInput,
@@ -9,7 +18,9 @@ import {
 } from '@mr/contracts';
 import { SimClockService } from '../../../shared/clock/sim-clock.service.js';
 import { ApiZodBody, ZodPipe } from '../../../shared/http/zod.js';
-import { Mailer } from '../../../shared/mail/mailer.js';
+import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
+import { type MailMessage, Mailer } from '../../../shared/mail/mailer.js';
+import { MemoryMailer } from '../../../shared/mail/memory-mailer.js';
 import { DevToolsGuard } from './dev-tools.guard.js';
 
 const HOUR_MS = 3_600_000;
@@ -58,6 +69,25 @@ export class SimulationController {
       html: `<p>It works! Simulated time: <strong>${this.clock.now().toISOString()}</strong></p>`,
     });
     return { sent: true };
+  }
+
+  /**
+   * Emails captured in memory (MAIL_TRANSPORT=memory), newest first. Lets automated tests
+   * read verification links without Mailpit; with SMTP, open Mailpit at :8025 instead.
+   */
+  @Get('mail')
+  @ApiOperation({ summary: 'Emails captured in memory (MAIL_TRANSPORT=memory only)' })
+  mail(@Query('to') to?: string): { items: MailMessage[] } {
+    if (!(this.mailer instanceof MemoryMailer)) {
+      throw new DomainProblem(
+        HttpStatus.NOT_FOUND,
+        'memory_inbox_disabled',
+        'Emails go to Mailpit (http://localhost:8025) unless MAIL_TRANSPORT=memory.',
+      );
+    }
+    const wanted = to?.trim().toLowerCase();
+    const items = this.mailer.sent.filter((m) => !wanted || m.to.toLowerCase() === wanted);
+    return { items: [...items].reverse() };
   }
 
   private snapshot(): SimClockDto {

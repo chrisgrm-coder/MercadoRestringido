@@ -1,0 +1,129 @@
+import { randomUUID } from 'node:crypto';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { FastifyInstance } from 'fastify';
+import { createApp } from '../src/app.factory.js';
+import { Mailer } from '../src/shared/mail/mailer.js';
+import type { MemoryMailer } from '../src/shared/mail/memory-mailer.js';
+import { PrismaService } from '../src/shared/prisma/prisma.service.js';
+
+export interface TestContext {
+  app: NestFastifyApplication;
+  http: FastifyInstance;
+  mailer: MemoryMailer;
+  prisma: PrismaService['client'];
+}
+
+export async function startTestApp(): Promise<TestContext> {
+  const app = await createApp({ silent: true });
+  await app.init();
+  const http = app.getHttpAdapter().getInstance();
+  await http.ready();
+  return {
+    app,
+    http,
+    mailer: app.get(Mailer) as MemoryMailer,
+    prisma: app.get(PrismaService).client,
+  };
+}
+
+export async function waitFor<T>(
+  probe: () => T | undefined | Promise<T | undefined>,
+  timeoutMs = 10_000,
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const value = await probe();
+    if (value !== undefined) return value;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('Timed out waiting for condition');
+}
+
+const ORIGIN = { origin: 'http://localhost:3000' };
+
+export interface TestUser {
+  id: string;
+  email: string;
+  cookie: string;
+}
+
+function cookieHeader(setCookie: string | string[] | undefined): string {
+  return (Array.isArray(setCookie) ? setCookie : [setCookie ?? ''])
+    .map((c) => c.split(';')[0])
+    .filter(Boolean)
+    .join('; ');
+}
+
+/** Signs a new user up (Better Auth signs them in right away) and returns their cookie. */
+export async function signUp(
+  ctx: TestContext,
+  options: { verified?: boolean; name?: string } = {},
+): Promise<TestUser> {
+  const email = `user-${randomUUID().slice(0, 8)}@example.com`;
+  const res = await ctx.http.inject({
+    method: 'POST',
+    url: '/api/auth/sign-up/email',
+    headers: ORIGIN,
+    payload: { email, password: 'correct-horse-42', name: options.name ?? 'Test User' },
+  });
+  if (res.statusCode !== 200) throw new Error(`Sign-up failed: ${res.body}`);
+  const user = await ctx.prisma.user.findUniqueOrThrow({ where: { email } });
+  if (options.verified) {
+    await ctx.prisma.user.update({
+      where: { id: user.id },
+      data: { emailVerified: true, status: 'active' },
+    });
+  }
+  return { id: user.id, email, cookie: cookieHeader(res.headers['set-cookie']) };
+}
+
+let listingCounter = 0;
+
+/** A category and an active listing owned by `sellerId`. */
+export async function createListing(
+  ctx: TestContext,
+  sellerId: string,
+  options: { priceMinor?: bigint; stock?: number } = {},
+): Promise<string> {
+  await ctx.prisma.category.upsert({
+    where: { id: 'test-root' },
+    create: { id: 'test-root', name: 'Test root' },
+    update: {},
+  });
+  await ctx.prisma.category.upsert({
+    where: { id: 'test-leaf' },
+    create: { id: 'test-leaf', name: 'Test leaf', parentId: 'test-root' },
+    update: {},
+  });
+  listingCounter++;
+  const listing = await ctx.prisma.listing.create({
+    data: {
+      sellerId,
+      categoryId: 'test-leaf',
+      title: `Test gadget ${listingCounter}`,
+      description: 'A test listing',
+      priceMinor: options.priceMinor ?? 1_000_000n,
+      currency: 'ARS',
+      availableQuantity: options.stock ?? 5,
+      pictures: { create: [{ url: '/api/files/test.svg', position: 0 }] },
+    },
+  });
+  return listing.id;
+}
+
+export const TEST_ADDRESS = {
+  contactName: 'Test Buyer',
+  contactPhone: '+54 11 5555-0000',
+  streetName: 'Main Street',
+  streetNumber: '123',
+  zipCode: 'C1000',
+  city: 'Buenos Aires',
+  state: 'CABA',
+};
+
+export const card = (holderName: string) => ({
+  cardNumber: '4509 9535 6623 3704',
+  holderName,
+  expiry: '11/30',
+  securityCode: '123',
+});

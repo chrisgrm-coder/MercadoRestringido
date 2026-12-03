@@ -1,0 +1,108 @@
+import { z } from 'zod';
+import { MoneySchema } from './common.js';
+import { AddressInputSchema, AddressSchema } from './identity.js';
+
+export const OrderStatusSchema = z.enum([
+  'pending_payment',
+  'payment_rejected',
+  'paid',
+  'cancelled',
+]);
+export type OrderStatus = z.infer<typeof OrderStatusSchema>;
+
+/** Price breakdown shown on the checkout page before placing the order. */
+export const CheckoutQuoteQuerySchema = z.object({
+  listingId: z.uuid(),
+  quantity: z.coerce.number().int().min(1).max(50).default(1),
+});
+export type CheckoutQuoteQuery = z.infer<typeof CheckoutQuoteQuerySchema>;
+
+export const CheckoutQuoteSchema = z.object({
+  listingId: z.string(),
+  title: z.string(),
+  pictureUrl: z.string().nullable(),
+  quantity: z.number().int(),
+  availableQuantity: z.number().int(),
+  unitPrice: MoneySchema,
+  subtotal: MoneySchema,
+  shipping: MoneySchema,
+  total: MoneySchema,
+});
+export type CheckoutQuoteDto = z.infer<typeof CheckoutQuoteSchema>;
+
+/** Place an order: ship to a saved address or to a new one (saved on the way). */
+export const PlaceOrderSchema = z
+  .object({
+    listingId: z.uuid(),
+    quantity: z.number().int().min(1).max(50),
+    addressId: z.uuid().optional(),
+    newAddress: AddressInputSchema.optional(),
+  })
+  .refine((v) => (v.addressId === undefined) !== (v.newAddress === undefined), {
+    message: 'Provide either addressId or newAddress',
+    path: ['addressId'],
+  });
+export type PlaceOrderInput = z.infer<typeof PlaceOrderSchema>;
+
+/**
+ * Simulated card. The cardholder name picks the outcome (APRO approves, OTHE rejects…);
+ * any 13–19 digit number works. Never send real card data: nothing here is a real PSP.
+ */
+export const PayOrderSchema = z.object({
+  cardNumber: z
+    .string()
+    .transform((value) => value.replace(/\s+/g, ''))
+    .pipe(z.string().regex(/^\d{13,19}$/, 'Enter a 13 to 19 digit card number')),
+  holderName: z.string().trim().min(2, 'Enter the cardholder name').max(60),
+  expiry: z
+    .string()
+    .trim()
+    .regex(/^(0[1-9]|1[0-2])\/\d{2}$/, 'Use MM/YY'),
+  securityCode: z.string().regex(/^\d{3,4}$/, 'Enter 3 or 4 digits'),
+});
+export type PayOrderInput = z.infer<typeof PayOrderSchema>;
+
+export const PaymentResultSchema = z.object({
+  paymentId: z.string(),
+  status: z.enum(['approved', 'pending', 'rejected']),
+  statusDetail: z.string().nullable(),
+  orderStatus: OrderStatusSchema,
+});
+export type PaymentResultDto = z.infer<typeof PaymentResultSchema>;
+
+export const ShippingAddressSnapshotSchema = AddressSchema.omit({
+  isDefaultShipping: true,
+}).partial({
+  id: true,
+});
+
+export const OrderSchema = z.object({
+  id: z.string(),
+  status: OrderStatusSchema,
+  listingId: z.string(),
+  title: z.string(),
+  pictureUrl: z.string().nullable(),
+  quantity: z.number().int(),
+  unitPrice: MoneySchema,
+  shipping: MoneySchema,
+  total: MoneySchema,
+  shippingAddress: ShippingAddressSnapshotSchema,
+  buyer: z.object({ id: z.string(), nickname: z.string() }),
+  seller: z.object({ id: z.string(), nickname: z.string() }),
+  createdAt: z.string(),
+  paidAt: z.string().nullable(),
+  history: z.array(
+    z.object({ status: OrderStatusSchema, note: z.string().nullable(), at: z.string() }),
+  ),
+});
+export type OrderDto = z.infer<typeof OrderSchema>;
+
+export const OrderListQuerySchema = z.object({
+  role: z.enum(['buyer', 'seller']).default('buyer'),
+});
+export type OrderListQuery = z.infer<typeof OrderListQuerySchema>;
+
+export const OrderListSchema = z.object({
+  items: z.array(OrderSchema.omit({ history: true, shippingAddress: true })),
+});
+export type OrderListDto = z.infer<typeof OrderListSchema>;

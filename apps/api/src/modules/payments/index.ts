@@ -1,0 +1,8 @@
+// Public API of the payments module. Other modules import only from this file.
+export { PaymentsModule } from './payments.module.js';
+export {
+  type ChargeOrderCommand,
+  type PaymentOutcome,
+  PaymentService,
+} from './application/payment.service.js';
+export type { CardDetails } from './application/payment-gateway.js';

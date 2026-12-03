@@ -20,6 +20,7 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL: testDatabaseUrl,
       MAIL_TRANSPORT: 'memory',
+      FAKE_PSP_URL: 'http://127.0.0.1:4199',
       RUN_WORKERS: 'true',
       ENABLE_DEV_TOOLS: 'true',
       LOG_LEVEL: 'silent',

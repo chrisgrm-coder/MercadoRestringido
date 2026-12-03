@@ -4,6 +4,12 @@
   "private": true,
   "description": "Simulated payment service provider (Mercado Pago-like): hosted checkout, test cards, signed webhooks.",
   "type": "module",
+  "exports": {
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    }
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx watch --clear-screen=false src/main.ts",
