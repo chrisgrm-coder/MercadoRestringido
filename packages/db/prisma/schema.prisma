@@ -151,9 +151,10 @@ model Category {
   parentId String? @map("parent_id")
   position Int     @default(0)
 
-  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
-  children Category[] @relation("CategoryTree")
-  listings Listing[]
+  parent     Category?           @relation("CategoryTree", fields: [parentId], references: [id])
+  children   Category[]          @relation("CategoryTree")
+  listings   Listing[]
+  attributes CategoryAttribute[]
 
   @@index([parentId])
   @@map("categories")
@@ -162,29 +163,106 @@ model Category {
 
 /// An item for sale. `sellerId` references identity.users by id (no cross-schema FK).
 model Listing {
-  id                String   @id @default(uuid(7)) @db.Uuid
-  sellerId          String   @map("seller_id")
-  categoryId        String   @map("category_id")
-  title             String
-  description       String
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  sellerId           String   @map("seller_id")
+  categoryId         String   @map("category_id")
+  title              String
+  description        String
   /// Price in minor units of `currency` (see @mr/money).
-  priceMinor        BigInt   @map("price_minor")
-  currency          String
-  availableQuantity Int      @map("available_quantity")
-  soldQuantity      Int      @default(0) @map("sold_quantity")
+  priceMinor         BigInt   @map("price_minor")
+  /// Previous price shown struck through (a discount). Null when there is no discount.
+  originalPriceMinor BigInt?  @map("original_price_minor")
+  currency           String
+  /// Units on sale. With variations, the sum of the variations' stock (kept in step).
+  availableQuantity  Int      @map("available_quantity")
+  soldQuantity       Int      @default(0) @map("sold_quantity")
   /// new | used
-  condition         String   @default("new")
+  condition          String   @default("new")
   /// active | paused | closed
-  status            String   @default("active")
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  status             String   @default("active")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  category Category         @relation(fields: [categoryId], references: [id])
-  pictures ListingPicture[]
+  category   Category           @relation(fields: [categoryId], references: [id])
+  pictures   ListingPicture[]
+  attributes ListingAttribute[]
+  variations ListingVariation[]
 
   @@index([categoryId, status])
   @@index([sellerId])
   @@map("listings")
+  @@schema("catalog")
+}
+
+/// A characteristic shoppers filter and compare by, e.g. "brand" (Marca) or "size" (Talla).
+model Attribute {
+  /// Readable, stable id such as "brand".
+  id   String  @id
+  /// Name shown to shoppers (site language).
+  name String
+  /// text | number | boolean
+  type String  @default("text")
+  unit String?
+
+  categories CategoryAttribute[]
+  listings   ListingAttribute[]
+
+  @@map("attributes")
+  @@schema("catalog")
+}
+
+/// Which attributes a leaf category uses, and how.
+model CategoryAttribute {
+  categoryId  String  @map("category_id")
+  attributeId String  @map("attribute_id")
+  required    Boolean @default(false)
+  /// Offered as a search facet.
+  filterable  Boolean @default(false)
+  /// Combinations of these attributes create variations (e.g. color x size).
+  isVariation Boolean @default(false) @map("is_variation")
+  position    Int     @default(0)
+
+  category  Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  attribute Attribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+
+  @@id([categoryId, attributeId])
+  @@map("category_attributes")
+  @@schema("catalog")
+}
+
+/// A listing's value for one (non-variation) attribute.
+model ListingAttribute {
+  listingId   String @map("listing_id") @db.Uuid
+  attributeId String @map("attribute_id")
+  /// Display value, e.g. "Nova" or "128 GB".
+  value       String
+  valueNumber Float? @map("value_number")
+
+  listing   Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  attribute Attribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+
+  @@id([listingId, attributeId])
+  @@index([attributeId, value])
+  @@map("listing_attributes")
+  @@schema("catalog")
+}
+
+/// One buyable combination of a listing (e.g. Color: Negro · Talla: 40) with its own stock.
+model ListingVariation {
+  id                String  @id @default(uuid(7)) @db.Uuid
+  listingId         String  @map("listing_id") @db.Uuid
+  /// [{ attributeId, value }] in category attribute order.
+  combination       Json
+  /// Normalised combination, e.g. "color=negro|size=40"; unique per listing.
+  combinationKey    String  @map("combination_key")
+  availableQuantity Int     @map("available_quantity")
+  soldQuantity      Int     @default(0) @map("sold_quantity")
+  pictureUrl        String? @map("picture_url")
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, combinationKey])
+  @@map("listing_variations")
   @@schema("catalog")
 }
 
@@ -211,6 +289,10 @@ model Order {
   buyerId         String    @map("buyer_id")
   sellerId        String    @map("seller_id")
   listingId       String    @map("listing_id") @db.Uuid
+  /// The bought variation, if the listing has variations (catalog.listing_variations by id).
+  variationId     String?   @map("variation_id") @db.Uuid
+  /// Snapshot of the variation, e.g. "Color: Negro · Talla: 40".
+  variationLabel  String?   @map("variation_label")
   /// pending_payment | payment_rejected | paid | cancelled
   status          String
   title           String

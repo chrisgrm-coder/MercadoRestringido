@@ -26,7 +26,9 @@ export default async function setup(): Promise<() => Promise<void>> {
   try {
     await client.query(`
       TRUNCATE identity.users, identity.sessions, identity.accounts, identity.verifications,
-               identity.addresses, catalog.listing_pictures, catalog.listings, catalog.categories,
+               identity.addresses, catalog.listing_pictures, catalog.listing_attributes,
+               catalog.listing_variations, catalog.listings, catalog.category_attributes,
+               catalog.attributes, catalog.categories,
                ordering.order_status_history, ordering.orders, payments.payments,
                platform.outbox_events, platform.processed_events, platform.sim_clock CASCADE;
       DROP SCHEMA IF EXISTS pgboss CASCADE;

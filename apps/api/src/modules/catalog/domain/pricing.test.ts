@@ -1,0 +1,31 @@
+import { Money } from '@mr/money';
+import { discountPercent, installmentPlan } from './pricing.js';
+
+const cop = (major: string) => Money.fromMajor(major, 'COP');
+
+describe('discountPercent', () => {
+  it('rounds the discount to a whole percent', () => {
+    expect(discountPercent(cop('129900'), cop('159900'))).toBe(19);
+    expect(discountPercent(cop('75'), cop('100'))).toBe(25);
+  });
+
+  it('is null without a real discount', () => {
+    expect(discountPercent(cop('100'), null)).toBeNull();
+    expect(discountPercent(cop('100'), cop('100'))).toBeNull();
+    expect(discountPercent(cop('120'), cop('100'))).toBeNull();
+  });
+});
+
+describe('installmentPlan', () => {
+  it('picks the count by price and splits without losing a peso', () => {
+    const plan = installmentPlan(cop('1299900'))!;
+    expect(plan.count).toBe(12);
+    expect(plan.amount.toMajorString()).toBe('108325.00');
+    expect(installmentPlan(cop('259900'))?.count).toBe(6);
+    expect(installmentPlan(cop('64900'))?.count).toBe(3);
+  });
+
+  it('offers no installments for cheap items', () => {
+    expect(installmentPlan(cop('24900'))).toBeNull();
+  });
+});
