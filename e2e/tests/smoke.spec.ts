@@ -1,11 +1,15 @@
 import { expect, test } from '@playwright/test';
 
-test('the home page is a public storefront backed by the API', async ({ page, request }) => {
+test('the home page is a public Spanish storefront backed by the API', async ({
+  page,
+  request,
+}) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Popular right now' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es-CO');
+  await expect(page.getByRole('heading', { name: 'Lo más popular' })).toBeVisible();
   await expect(page.getByTestId('listing-card').first()).toBeVisible();
-  await expect(page.getByRole('searchbox', { name: 'Search products' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Buscar productos' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ingresa' })).toBeVisible();
 
   // Same-origin proxy: the browser-facing origin forwards /api/* to NestJS.
   const health = await request.get('/api/health');

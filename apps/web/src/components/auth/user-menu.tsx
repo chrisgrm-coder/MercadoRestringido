@@ -4,7 +4,10 @@ import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { getDictionary } from '@/i18n';
 import { authClient } from '@/lib/auth-client';
+
+const t = getDictionary().userMenu;
 
 export function UserMenu({ nickname, isSeller }: { nickname: string; isSeller: boolean }) {
   const router = useRouter();
@@ -49,11 +52,11 @@ export function UserMenu({ nickname, isSeller }: { nickname: string; isSeller: b
             href="/account/purchases"
             className="block px-3 py-2 hover:bg-muted"
           >
-            My purchases
+            {t.purchases}
           </Link>
           {isSeller && (
             <Link role="menuitem" href="/account/sales" className="block px-3 py-2 hover:bg-muted">
-              My sales
+              {t.sales}
             </Link>
           )}
           <button
@@ -62,7 +65,7 @@ export function UserMenu({ nickname, isSeller }: { nickname: string; isSeller: b
             onClick={signOut}
             className="block w-full px-3 py-2 text-left hover:bg-muted"
           >
-            Sign out
+            {t.signOut}
           </button>
         </div>
       )}

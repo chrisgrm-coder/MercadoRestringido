@@ -18,18 +18,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authClient } from '@/lib/auth-client';
+import { errorMessage, fill, getDictionary } from '@/i18n';
 import { ApiError, postJson } from '@/lib/client-api';
 import { formatMoney } from '@/lib/format';
 
 type Step = 'address' | 'payment';
 type Errors = Record<string, string>;
 
-const REJECTION_MESSAGES: Record<string, string> = {
-  cc_rejected_other_reason: 'The card was rejected. Try again or use another card.',
-  cc_rejected_insufficient_amount: 'The card has insufficient funds.',
-  cc_rejected_bad_filled_security_code: 'The security code is wrong.',
-  cc_rejected_bad_filled_date: 'The expiry date is wrong.',
-};
+const t = getDictionary().checkout;
+
+/** Field-level messages come from the dictionary, not from the (English) Zod schemas. */
+const FIELD_ERRORS: Record<string, string> = { ...t.address.errors, ...t.payment.errors };
 
 interface Props {
   quote: CheckoutQuoteDto;
@@ -46,7 +45,7 @@ export function CheckoutFlow({ quote, email, emailVerified, addresses, checkoutU
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold">Checkout</h1>
+        <h1 className="text-2xl font-semibold">{t.title}</h1>
         {!emailVerified ? (
           <VerifyEmailStep email={email} checkoutUrl={checkoutUrl} />
         ) : step === 'address' || !order ? (
@@ -81,16 +80,16 @@ function VerifyEmailStep({ email, checkoutUrl }: { email: string; checkoutUrl: s
     <Card data-testid="verify-email-step">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <MailCheck className="size-5 text-primary" /> Confirm your email to buy
+          <MailCheck className="size-5 text-primary" /> {t.verify.title}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         <p>
-          We sent a link to <strong>{email}</strong>. Open it and you will come straight back to
-          this purchase.
+          {t.verify.sentBefore} <strong>{email}</strong>
+          {t.verify.sentAfter}
         </p>
         <p className="text-muted-foreground">
-          Emails are simulated: they arrive in the local inbox at{' '}
+          {t.verify.simulated}{' '}
           <a
             href="http://localhost:8025"
             target="_blank"
@@ -101,15 +100,13 @@ function VerifyEmailStep({ email, checkoutUrl }: { email: string; checkoutUrl: s
           </a>
           .
         </p>
-        {status === 'sent' && <Alert variant="success">We sent you a new link.</Alert>}
-        {status === 'error' && (
-          <Alert variant="error">We could not send the email. Try again.</Alert>
-        )}
+        {status === 'sent' && <Alert variant="success">{t.verify.resent}</Alert>}
+        {status === 'error' && <Alert variant="error">{t.verify.resendError}</Alert>}
         <div className="flex flex-wrap gap-3">
           <Button variant="outline" onClick={resend} disabled={status === 'sending'}>
-            Send the link again
+            {t.verify.resend}
           </Button>
-          <Button onClick={() => router.refresh()}>I have confirmed it</Button>
+          <Button onClick={() => router.refresh()}>{t.verify.confirmed}</Button>
         </div>
       </CardContent>
     </Card>
@@ -158,7 +155,7 @@ function AddressStep({
         }),
       );
     } catch (error) {
-      setFormError(error instanceof ApiError ? error.message : 'Something went wrong.');
+      setFormError(errorMessage(error instanceof ApiError ? error : null));
     } finally {
       setPending(false);
     }
@@ -167,14 +164,14 @@ function AddressStep({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Where should we send it?</CardTitle>
+        <CardTitle>{t.address.title}</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} noValidate className="space-y-4">
           {formError && <Alert variant="error">{formError}</Alert>}
           {addresses.length > 0 && (
             <fieldset className="space-y-2">
-              <legend className="sr-only">Shipping address</legend>
+              <legend className="sr-only">{t.address.legend}</legend>
               {addresses.map((address) => (
                 <label
                   key={address.id}
@@ -193,7 +190,7 @@ function AddressStep({
                     </span>
                     <br />
                     <span className="text-muted-foreground">
-                      {address.zipCode} {address.city}, {address.state} · {address.contactName}
+                      {address.city}, {address.state} · {address.contactName}
                     </span>
                   </span>
                 </label>
@@ -205,13 +202,13 @@ function AddressStep({
                   checked={selected === 'new'}
                   onChange={() => setSelected('new')}
                 />
-                <span className="text-sm font-medium">Use a new address</span>
+                <span className="text-sm font-medium">{t.address.useNew}</span>
               </label>
             </fieldset>
           )}
           {selected === 'new' && <NewAddressFields errors={errors} />}
           <Button type="submit" size="lg" disabled={pending}>
-            {pending ? 'Reserving your item…' : 'Continue to payment'}
+            {pending ? t.address.pending : t.address.submit}
           </Button>
         </form>
       </CardContent>
@@ -220,24 +217,38 @@ function AddressStep({
 }
 
 function NewAddressFields({ errors }: { errors: Errors }) {
+  const f = t.address.fields;
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field name="contactName" label="Recipient" autoComplete="name" errors={errors} />
-      <Field name="contactPhone" label="Phone" autoComplete="tel" errors={errors} type="tel" />
-      <Field name="streetName" label="Street" autoComplete="address-line1" errors={errors} />
+      <Field name="contactName" label={f.contactName} autoComplete="name" errors={errors} />
+      <Field
+        name="contactPhone"
+        label={f.contactPhone}
+        autoComplete="tel"
+        errors={errors}
+        type="tel"
+        placeholder={t.address.placeholders.contactPhone}
+      />
+      <Field
+        name="streetName"
+        label={f.streetName}
+        autoComplete="address-line1"
+        errors={errors}
+        placeholder={t.address.placeholders.streetName}
+      />
       <div className="grid grid-cols-2 gap-4">
-        <Field name="streetNumber" label="Number" errors={errors} />
         <Field
-          name="apartment"
-          label="Apt (optional)"
-          autoComplete="address-line2"
+          name="streetNumber"
+          label={f.streetNumber}
           errors={errors}
+          placeholder={t.address.placeholders.streetNumber}
         />
+        <Field name="apartment" label={f.apartment} autoComplete="address-line2" errors={errors} />
       </div>
-      <Field name="zipCode" label="Postal code" autoComplete="postal-code" errors={errors} />
-      <Field name="city" label="City" autoComplete="address-level2" errors={errors} />
-      <Field name="state" label="State / province" autoComplete="address-level1" errors={errors} />
-      <Field name="references" label="References (optional)" errors={errors} />
+      <Field name="references" label={f.references} errors={errors} />
+      <Field name="city" label={f.city} autoComplete="address-level2" errors={errors} />
+      <Field name="state" label={f.state} autoComplete="address-level1" errors={errors} />
+      <Field name="zipCode" label={f.zipCode} autoComplete="postal-code" errors={errors} />
     </div>
   );
 }
@@ -273,18 +284,16 @@ function PaymentStep({ order }: { order: OrderDto }) {
       }
       setMessage(
         result.status === 'pending'
-          ? { kind: 'info', text: 'Your payment is being processed. Check My purchases later.' }
+          ? { kind: 'info', text: t.payment.pendingMessage }
           : {
               kind: 'error',
-              text:
-                REJECTION_MESSAGES[result.statusDetail ?? ''] ??
-                'The payment was rejected. Try another card.',
+              text: t.payment.rejections[result.statusDetail ?? ''] ?? t.payment.rejected,
             },
       );
     } catch (error) {
       setMessage({
         kind: 'error',
-        text: error instanceof ApiError ? error.message : 'Something went wrong.',
+        text: errorMessage(error instanceof ApiError ? error : null),
       });
     } finally {
       setPending(false);
@@ -295,14 +304,13 @@ function PaymentStep({ order }: { order: OrderDto }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <CheckCircle2 className="size-5 text-success" /> Item reserved. How do you want to pay?
+          <CheckCircle2 className="size-5 text-success" /> {t.payment.title}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <Alert>
-          Test card: any 16-digit number, any future expiry and any 3-digit code. The{' '}
-          <strong>cardholder name</strong> picks the result: <code>APRO</code> approves,{' '}
-          <code>OTHE</code> rejects, <code>CONT</code> stays pending.
+          {t.payment.testCard} <code>APRO</code> {t.payment.approves}, <code>OTHE</code>{' '}
+          {t.payment.rejects}, <code>CONT</code> {t.payment.staysPending}.
         </Alert>
         {message && (
           <Alert
@@ -316,7 +324,7 @@ function PaymentStep({ order }: { order: OrderDto }) {
           <div className="sm:col-span-2">
             <Field
               name="cardNumber"
-              label="Card number"
+              label={t.payment.cardNumber}
               autoComplete="off"
               inputMode="numeric"
               errors={errors}
@@ -324,18 +332,23 @@ function PaymentStep({ order }: { order: OrderDto }) {
             />
           </div>
           <div className="sm:col-span-2">
-            <Field name="holderName" label="Cardholder name" autoComplete="off" errors={errors} />
+            <Field
+              name="holderName"
+              label={t.payment.holderName}
+              autoComplete="off"
+              errors={errors}
+            />
           </div>
           <Field
             name="expiry"
-            label="Expiry (MM/YY)"
+            label={t.payment.expiry}
             autoComplete="off"
             errors={errors}
             placeholder="11/30"
           />
           <Field
             name="securityCode"
-            label="Security code"
+            label={t.payment.securityCode}
             autoComplete="off"
             inputMode="numeric"
             errors={errors}
@@ -343,7 +356,7 @@ function PaymentStep({ order }: { order: OrderDto }) {
           />
           <div className="sm:col-span-2">
             <Button type="submit" size="lg" disabled={pending}>
-              {pending ? 'Paying…' : 'Pay'}
+              {pending ? t.payment.pending : t.payment.submit}
             </Button>
           </div>
         </form>
@@ -356,7 +369,7 @@ function OrderSummary({ quote }: { quote: CheckoutQuoteDto }) {
   return (
     <Card className="h-fit">
       <CardHeader>
-        <CardTitle>Summary</CardTitle>
+        <CardTitle>{t.summary.title}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         <div className="flex gap-3">
@@ -366,19 +379,21 @@ function OrderSummary({ quote }: { quote: CheckoutQuoteDto }) {
           )}
           <div>
             <p className="font-medium">{quote.title}</p>
-            <p className="text-muted-foreground">Quantity: {quote.quantity}</p>
+            <p className="text-muted-foreground">
+              {fill(t.summary.quantity, { count: quote.quantity })}
+            </p>
           </div>
         </div>
         <dl className="space-y-2 border-t pt-4">
-          <Row label="Products">{formatMoney(quote.subtotal)}</Row>
-          <Row label="Shipping">
+          <Row label={t.summary.products}>{formatMoney(quote.subtotal)}</Row>
+          <Row label={t.summary.shipping}>
             {quote.shipping.amount === '0' ? (
-              <span className="text-success">Free</span>
+              <span className="text-success">{t.summary.free}</span>
             ) : (
               formatMoney(quote.shipping)
             )}
           </Row>
-          <Row label={<strong>Total</strong>}>
+          <Row label={<strong>{t.summary.total}</strong>}>
             <strong data-testid="checkout-total">{formatMoney(quote.total)}</strong>
           </Row>
         </dl>
@@ -434,7 +449,7 @@ function toErrors(issues: { path: PropertyKey[]; message: string }[]): Errors {
   const errors: Errors = {};
   for (const issue of issues) {
     const key = String(issue.path[0] ?? 'form');
-    errors[key] ??= issue.message;
+    errors[key] ??= FIELD_ERRORS[key] ?? issue.message;
   }
   return errors;
 }

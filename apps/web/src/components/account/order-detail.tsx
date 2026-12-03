@@ -1,16 +1,13 @@
-import type { OrderDto, OrderStatus } from '@mr/contracts';
+import type { OrderDto } from '@mr/contracts';
 import Link from 'next/link';
 import { OrderStatusBadge } from '@/components/account/order-list';
 import { Alert } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { fill, getDictionary } from '@/i18n';
 import { formatDate, formatMoney } from '@/lib/format';
 
-const HISTORY_LABELS: Record<OrderStatus, string> = {
-  pending_payment: 'Waiting for payment',
-  payment_rejected: 'Payment rejected',
-  paid: 'Paid',
-  cancelled: 'Cancelled',
-};
+const t = getDictionary().account;
+const d = t.detail;
 
 export function OrderDetail({
   order,
@@ -26,11 +23,13 @@ export function OrderDetail({
     <div className="space-y-4">
       {justPaid && (
         <Alert variant="success" data-testid="purchase-confirmed">
-          Payment approved! We emailed you the receipt. The seller has been notified.
+          {d.confirmed}
         </Alert>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{role === 'buyer' ? 'Purchase' : 'Sale'} details</h1>
+        <h1 className="text-2xl font-semibold">
+          {role === 'buyer' ? d.purchaseTitle : d.saleTitle}
+        </h1>
         <span data-testid="order-status">
           <OrderStatusBadge status={order.status} />
         </span>
@@ -52,11 +51,11 @@ export function OrderDetail({
               </p>
               <p className="text-sm text-muted-foreground">
                 {role === 'buyer'
-                  ? `Seller: ${order.seller.nickname}`
-                  : `Buyer: ${order.buyer.nickname}`}
+                  ? fill(d.seller, { nickname: order.seller.nickname })
+                  : fill(d.buyer, { nickname: order.buyer.nickname })}
               </p>
               <p className="text-xs text-muted-foreground">
-                Order {order.id} · placed {formatDate(order.createdAt)}
+                {fill(d.orderLine, { id: order.id, date: formatDate(order.createdAt) })}
               </p>
             </div>
           </CardContent>
@@ -64,12 +63,12 @@ export function OrderDetail({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Payment</CardTitle>
+            <CardTitle className="text-base">{d.payment}</CardTitle>
           </CardHeader>
           <CardContent>
             <dl className="space-y-1 text-sm">
               <div className="flex justify-between">
-                <dt>Products</dt>
+                <dt>{d.products}</dt>
                 <dd>
                   {formatMoney({
                     amount: (BigInt(order.unitPrice.amount) * BigInt(order.quantity)).toString(),
@@ -78,11 +77,11 @@ export function OrderDetail({
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt>Shipping</dt>
-                <dd>{order.shipping.amount === '0' ? 'Free' : formatMoney(order.shipping)}</dd>
+                <dt>{d.shipping}</dt>
+                <dd>{order.shipping.amount === '0' ? d.free : formatMoney(order.shipping)}</dd>
               </div>
               <div className="flex justify-between border-t pt-2 font-medium">
-                <dt>Total</dt>
+                <dt>{d.total}</dt>
                 <dd>{formatMoney(order.total)}</dd>
               </div>
             </dl>
@@ -91,15 +90,17 @@ export function OrderDetail({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Shipping address</CardTitle>
+            <CardTitle className="text-base">{d.shippingAddress}</CardTitle>
           </CardHeader>
           <CardContent className="text-sm">
             <p>
               {address.streetName} {address.streetNumber}
               {address.apartment ? `, ${address.apartment}` : ''}
             </p>
+            {address.references && <p>{address.references}</p>}
             <p>
-              {address.zipCode} {address.city}, {address.state}
+              {address.city}, {address.state}
+              {address.zipCode ? ` · ${address.zipCode}` : ''}
             </p>
             <p className="text-muted-foreground">
               {address.contactName} · {address.contactPhone}
@@ -109,17 +110,14 @@ export function OrderDetail({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">History</CardTitle>
+            <CardTitle className="text-base">{d.history}</CardTitle>
           </CardHeader>
           <CardContent>
             <ol className="space-y-2 text-sm">
               {order.history.map((entry, index) => (
                 <li key={index}>
-                  <p className="font-medium">{HISTORY_LABELS[entry.status]}</p>
-                  <p className="text-muted-foreground">
-                    {formatDate(entry.at)}
-                    {entry.note ? ` · ${entry.note}` : ''}
-                  </p>
+                  <p className="font-medium">{t.status[entry.status]}</p>
+                  <p className="text-muted-foreground">{formatDate(entry.at)}</p>
                 </li>
               ))}
             </ol>

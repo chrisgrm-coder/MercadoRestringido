@@ -2,6 +2,7 @@ import type { CategoryTreeDto, ListingPageDto, ListingSort } from '@mr/contracts
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ListingGrid } from '@/components/catalog/listing-card';
+import { fill, getDictionary, plural } from '@/i18n';
 import { apiGet } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -9,12 +10,11 @@ export const dynamic = 'force-dynamic';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-const SORTS: { value: ListingSort; label: string }[] = [
-  { value: 'relevance', label: 'Most relevant' },
-  { value: 'price_asc', label: 'Lowest price' },
-  { value: 'price_desc', label: 'Highest price' },
-  { value: 'newest', label: 'Newest' },
-];
+const t = getDictionary().search;
+
+const SORTS: { value: ListingSort; label: string }[] = (
+  ['relevance', 'price_asc', 'price_desc', 'newest'] as const
+).map((value) => ({ value, label: t.sorts[value] }));
 
 function one(value: string | string[] | undefined): string | undefined {
   return (Array.isArray(value) ? value[0] : value)?.trim() || undefined;
@@ -26,7 +26,7 @@ export async function generateMetadata({
   searchParams: SearchParams;
 }): Promise<Metadata> {
   const q = one((await searchParams).q);
-  return { title: q ? `Results for "${q}"` : 'Browse' };
+  return { title: q ? fill(t.metaResults, { q }) : t.metaBrowse };
 }
 
 export default async function SearchPage({ searchParams }: { searchParams: SearchParams }) {
@@ -64,23 +64,23 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
       <aside className="space-y-6 text-sm">
         <div>
           <h1 className="text-xl font-semibold">
-            {q ? `“${q}”` : (currentCategory?.name ?? 'All products')}
+            {q ? `“${q}”` : (currentCategory?.name ?? t.allProducts)}
           </h1>
           {results && (
             <p className="text-muted-foreground" data-testid="result-count">
-              {results.total} {results.total === 1 ? 'result' : 'results'}
+              {plural(results.total, t.resultOne, t.resultOther)}
             </p>
           )}
         </div>
-        <nav aria-label="Filter by category" className="space-y-2">
-          <h2 className="font-medium">Categories</h2>
+        <nav aria-label={t.filterByCategory} className="space-y-2">
+          <h2 className="font-medium">{t.categories}</h2>
           <ul className="space-y-1">
             <li>
               <Link
                 href={href({ category: undefined, page: undefined })}
                 className={cn('hover:underline', !category && 'font-medium text-primary')}
               >
-                All
+                {t.all}
               </Link>
             </li>
             {tree?.items.map((root) => (
@@ -117,7 +117,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
-          <span className="text-muted-foreground">Sort by</span>
+          <span className="text-muted-foreground">{t.sortBy}</span>
           {SORTS.map((option) => (
             <Link
               key={option.value}
@@ -135,41 +135,37 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
           ))}
         </div>
 
-        {!results && <p>Search is unavailable right now. Try again in a moment.</p>}
+        {!results && <p>{t.unavailable}</p>}
         {results && results.items.length === 0 && (
           <div className="rounded-xl bg-card p-8 text-center shadow-sm">
-            <p className="font-medium">No products match your search.</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Check the spelling or try fewer words.
-            </p>
+            <p className="font-medium">{t.noResultsTitle}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t.noResultsHint}</p>
           </div>
         )}
         {results && results.items.length > 0 && <ListingGrid listings={results.items} />}
 
         {results && totalPages > 1 && (
-          <nav aria-label="Pages" className="flex items-center justify-center gap-4 text-sm">
+          <nav aria-label={t.pages} className="flex items-center justify-center gap-4 text-sm">
             {page > 1 ? (
               <Link
                 href={href({ page: String(page - 1) })}
                 className="text-primary hover:underline"
               >
-                ← Previous
+                {t.previous}
               </Link>
             ) : (
-              <span className="text-muted-foreground">← Previous</span>
+              <span className="text-muted-foreground">{t.previous}</span>
             )}
-            <span>
-              Page {page} of {totalPages}
-            </span>
+            <span>{fill(t.pageOf, { page, total: totalPages })}</span>
             {page < totalPages ? (
               <Link
                 href={href({ page: String(page + 1) })}
                 className="text-primary hover:underline"
               >
-                Next →
+                {t.next}
               </Link>
             ) : (
-              <span className="text-muted-foreground">Next →</span>
+              <span className="text-muted-foreground">{t.next}</span>
             )}
           </nav>
         )}

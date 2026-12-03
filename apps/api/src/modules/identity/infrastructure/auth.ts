@@ -4,6 +4,7 @@ import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { admin } from 'better-auth/plugins';
 import type { Env } from '../../../config/env.js';
+import { emailTemplates } from '../../../shared/i18n/emails.js';
 import type { Mailer } from '../../../shared/mail/mailer.js';
 import { nicknameBase, nicknameCandidate } from '../domain/nickname.js';
 
@@ -19,6 +20,7 @@ export type Role = (typeof ROLES)[number];
  * Token expiry inside Better Auth uses real time, not the simulated Clock.
  */
 export function createAuth(prisma: PrismaClient, mailer: Mailer, env: Env) {
+  const emails = emailTemplates(env.SITE_LOCALE);
   return betterAuth({
     appName: 'MercadoRestringido',
     secret: env.BETTER_AUTH_SECRET,
@@ -47,9 +49,7 @@ export function createAuth(prisma: PrismaClient, mailer: Mailer, env: Env) {
       sendResetPassword: async ({ user, url }) => {
         sendInBackground(mailer, {
           to: user.email,
-          subject: 'Reset your MercadoRestringido password',
-          html: `<p>Hi ${escapeHtml(user.name)},</p><p>Choose a new password: <a href="${url}">${url}</a></p><p>If you did not ask for this, ignore this email.</p>`,
-          text: `Choose a new password: ${url}`,
+          ...emails.resetPassword({ name: user.name, url }),
         });
       },
     },
@@ -60,9 +60,7 @@ export function createAuth(prisma: PrismaClient, mailer: Mailer, env: Env) {
       sendVerificationEmail: async ({ user, url }) => {
         sendInBackground(mailer, {
           to: user.email,
-          subject: 'Verify your MercadoRestringido account',
-          html: `<p>Hi ${escapeHtml(user.name)},</p><p>Confirm your email address: <a href="${url}">${url}</a></p>`,
-          text: `Confirm your email address: ${url}`,
+          ...emails.verifyEmail({ name: user.name, url }),
         });
       },
       afterEmailVerification: async (user) => {
@@ -108,8 +106,4 @@ function sendInBackground(mailer: Mailer, message: Parameters<Mailer['send']>[0]
   void mailer
     .send(message)
     .catch((error: unknown) => console.error(`Email "${message.subject}" failed`, error));
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 }

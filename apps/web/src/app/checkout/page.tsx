@@ -4,9 +4,12 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { CheckoutFlow } from '@/components/checkout/checkout-flow';
 import { Alert } from '@/components/ui/alert';
+import { getDictionary } from '@/i18n';
 import { apiFetch, apiGet, getCurrentUser } from '@/lib/api';
 
-export const metadata: Metadata = { title: 'Checkout' };
+const t = getDictionary().checkout;
+
+export const metadata: Metadata = { title: t.meta };
 
 export default async function CheckoutPage({
   searchParams,
@@ -32,9 +35,9 @@ export default async function CheckoutPage({
     if (quote.status === 404 || quote.status === 422) notFound();
     return (
       <div className="mx-auto max-w-xl space-y-4">
-        <Alert variant="error">This product is no longer available.</Alert>
+        <Alert variant="error">{t.unavailable}</Alert>
         <Link href="/" className="text-primary hover:underline">
-          Keep browsing
+          {t.keepBrowsing}
         </Link>
       </div>
     );

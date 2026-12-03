@@ -14,7 +14,7 @@ describe('safeNext', () => {
 });
 
 describe('formatMoney', () => {
-  it('formats minor units with the currency', () => {
-    expect(formatMoney({ amount: '38999900', currency: 'ARS' })).toContain('389,999.00');
+  it('formats Colombian pesos without zero cents', () => {
+    expect(formatMoney({ amount: '129990000', currency: 'COP' })).toBe('$ 1.299.900');
   });
 });

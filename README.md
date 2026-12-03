@@ -53,14 +53,15 @@ pnpm dev         # Mailpit + Meilisearch + web + API + fake PSP, all in watch mo
 ## Try v0.1 by hand
 
 v0.1 is the first end-to-end slice: browse → product → buy → sign up → simulated payment → order.
-After `pnpm bootstrap` and `pnpm dev`:
+The storefront works like Mercado Libre's Colombian site: the UI, emails and demo products are in
+Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` and `pnpm dev`:
 
 1. Open http://localhost:3000. The home page and search work without an account.
-2. Open a product and press **Buy now**. You are asked to sign in. Choose **Create an account**
-   and you come back to the checkout.
+2. Open a product and press **Comprar ahora** (buy now). You are asked to sign in. Choose
+   **Crea tu cuenta** (create your account) and you come back to the checkout.
 3. The checkout asks you to confirm your email. Open the link from the Mailpit inbox at
    http://localhost:8025; it brings you back to the checkout.
-4. Enter a shipping address, then pay with a **test card**: any 16-digit number, any future
+4. Enter a Colombian shipping address (postal code optional), then pay with a **test card**: any 16-digit number, any future
    expiry (`11/30`) and any security code. The **cardholder name** picks the outcome:
 
    | Cardholder | Result                         |
@@ -70,19 +71,20 @@ After `pnpm bootstrap` and `pnpm dev`:
    | `CONT`     | pending                        |
    | `FUND`     | rejected, insufficient funds   |
 
-5. After approval you land on the purchase. The receipt and the seller's "You sold" email
-   appear in Mailpit, and the product's stock went down.
-6. Sign in as `seller1@demo.local` and open **My sales** from the user menu.
+5. After approval you land on the purchase. The receipt ("Tu compra está confirmada") and the
+   seller's "¡Vendiste!" email appear in Mailpit, and the product's stock went down.
+6. Sign in as `seller1@demo.local` and open **Mis ventas** (my sales) from the user menu.
 
 Demo users (password `Password123!`, all emails verified):
 
 | Email                                                            | Role                                          |
 | ---------------------------------------------------------------- | --------------------------------------------- |
-| `buyer@demo.local`                                               | buyer                                         |
+| `buyer@demo.local`                                               | buyer (has a saved address in Bogotá)         |
 | `seller1@demo.local`, `seller2@demo.local`, `seller3@demo.local` | sellers (electronics; home; sports and shoes) |
 | `admin@demo.local`                                               | admin                                         |
 
-Re-run `pnpm --filter @mr/api seed:demo` at any time. It only adds what is missing. For a clean
+Re-run `pnpm --filter @mr/api seed:demo` at any time. It adds what is missing and refreshes the
+demo listings' text and prices, keeping stock and sales. For a clean
 slate, run `pnpm db:reset`: it rebuilds the dev database and seeds it again.
 `/status` shows the API status and the simulated time.
 

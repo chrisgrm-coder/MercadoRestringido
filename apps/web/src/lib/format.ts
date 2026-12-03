@@ -1,11 +1,12 @@
 import type { MoneyDto } from '@mr/contracts';
 import { Money } from '@mr/money';
+import { DEFAULT_LOCALE } from '@/i18n/config';
 
-const LOCALE = 'en-US';
+const LOCALE = DEFAULT_LOCALE;
 
-/** Formats a money DTO (integer minor units) for display, e.g. "ARS 389,999.00". */
+/** Formats a money DTO (integer minor units) for display, e.g. "$ 1.299.900" in es-CO. */
 export function formatMoney(value: MoneyDto): string {
-  return Money.fromJSON(value).format(LOCALE);
+  return Money.fromJSON(value).format(LOCALE, { hideZeroFraction: true });
 }
 
 export function formatDate(iso: string): string {

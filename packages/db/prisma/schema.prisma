@@ -123,10 +123,10 @@ model Address {
   streetName        String   @map("street_name")
   streetNumber      String   @map("street_number")
   apartment         String?
-  zipCode           String   @map("zip_code")
+  zipCode           String?  @map("zip_code")
   city              String
   state             String
-  country           String   @default("AR")
+  country           String   @default("CO")
   references        String?
   isDefaultShipping Boolean  @default(false) @map("is_default_shipping")
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

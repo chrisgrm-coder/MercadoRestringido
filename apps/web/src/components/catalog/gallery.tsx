@@ -1,7 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { fill, getDictionary } from '@/i18n';
 import { cn } from '@/lib/utils';
+
+const t = getDictionary().listing;
 
 export function Gallery({ pictures, title }: { pictures: string[]; title: string }) {
   const [selected, setSelected] = useState(0);
@@ -10,14 +13,14 @@ export function Gallery({ pictures, title }: { pictures: string[]; title: string
   return (
     <div className="flex gap-3">
       {pictures.length > 1 && (
-        <ul className="flex flex-col gap-2" aria-label="Pictures">
+        <ul className="flex flex-col gap-2" aria-label={t.pictures}>
           {pictures.map((url, index) => (
             <li key={url}>
               <button
                 type="button"
                 onMouseEnter={() => setSelected(index)}
                 onClick={() => setSelected(index)}
-                aria-label={`Show picture ${index + 1}`}
+                aria-label={fill(t.showPicture, { n: index + 1 })}
                 aria-pressed={index === selected}
                 className={cn(
                   'size-14 overflow-hidden rounded-md border-2',
@@ -36,7 +39,7 @@ export function Gallery({ pictures, title }: { pictures: string[]; title: string
           // eslint-disable-next-line @next/next/no-img-element -- local SVG files
           <img src={current} alt={title} className="max-h-full max-w-full object-contain" />
         ) : (
-          <span className="text-sm text-muted-foreground">No pictures</span>
+          <span className="text-sm text-muted-foreground">{t.noPictures}</span>
         )}
       </div>
     </div>

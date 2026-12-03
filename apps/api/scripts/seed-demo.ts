@@ -2,8 +2,9 @@
  * Demo data for manual testing: users, categories, listings and their pictures.
  *
  * - Users are created through Better Auth, so passwords are hashed exactly as in real sign-ups.
- * - Listings use fixed ids and are only created when missing: re-running keeps stock and
- *   sales made while testing. Run `pnpm db:reset` for a clean slate.
+ * - Listings use fixed ids. Re-running updates their title, description, price and category
+ *   but keeps stock and sales made while testing. Run `pnpm db:reset` for a clean slate.
+ * - Shopper-facing content (names, categories, listings) is Spanish (es-CO) priced in COP.
  * - Pictures are generated SVG placeholders written to storage/seed (no real brands).
  *
  * Usage: pnpm --filter @mr/api seed:demo   (also run by `pnpm bootstrap`)
@@ -11,6 +12,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createPrismaClient } from '@mr/db';
+import { Money } from '@mr/money';
 import { loadDotEnv, parseEnv } from '../src/config/env.js';
 import { createAuth } from '../src/modules/identity/infrastructure/auth.js';
 import type { Mailer } from '../src/shared/mail/mailer.js';
@@ -27,7 +29,7 @@ interface DemoUser {
 }
 
 const USERS: DemoUser[] = [
-  { email: 'buyer@demo.local', name: 'Bruno Buyer', nickname: 'BRUNO_BUYER', role: 'buyer' },
+  { email: 'buyer@demo.local', name: 'Bruno Pérez', nickname: 'BRUNO_COMPRAS', role: 'buyer' },
   {
     email: 'seller1@demo.local',
     name: 'Tech Corner',
@@ -39,79 +41,80 @@ const USERS: DemoUser[] = [
   { email: 'admin@demo.local', name: 'Ada Admin', nickname: 'ADA_ADMIN', role: 'admin' },
 ];
 
+/** Category ids are technical (English slugs); names are what shoppers see (es-CO). */
 const CATEGORIES: { id: string; name: string; children: [string, string][] }[] = [
   {
     id: 'electronics',
-    name: 'Electronics',
+    name: 'Tecnología',
     children: [
-      ['electronics-phones', 'Phones'],
-      ['electronics-laptops', 'Laptops'],
+      ['electronics-phones', 'Celulares y accesorios'],
+      ['electronics-laptops', 'Computadores'],
       ['electronics-audio', 'Audio'],
     ],
   },
   {
     id: 'home',
-    name: 'Home',
+    name: 'Hogar y Muebles',
     children: [
-      ['home-kitchen', 'Kitchen'],
-      ['home-furniture', 'Furniture'],
+      ['home-kitchen', 'Cocina'],
+      ['home-furniture', 'Muebles'],
     ],
   },
   {
     id: 'sports',
-    name: 'Sports',
+    name: 'Deportes y Fitness',
     children: [
       ['sports-fitness', 'Fitness'],
-      ['sports-cycling', 'Cycling'],
+      ['sports-cycling', 'Ciclismo'],
     ],
   },
-  { id: 'fashion', name: 'Fashion', children: [['fashion-shoes', 'Shoes']] },
+  { id: 'fashion', name: 'Ropa y Calzado', children: [['fashion-shoes', 'Calzado']] },
 ];
 
-/** [category, seller (1-3), title, price in ARS, stock, condition] */
+/** [category, seller (1-3), title, price in major units of the site currency (COP), stock, condition] */
 type ListingSeed = [string, 1 | 2 | 3, string, string, number, 'new' | 'used'];
 
 const LISTINGS: ListingSeed[] = [
-  ['electronics-phones', 1, 'Smartphone Nova X 128 GB, 6.5" display', '389999.00', 12, 'new'],
-  ['electronics-phones', 1, 'Smartphone Nova Lite 64 GB, dual SIM', '229999.00', 25, 'new'],
-  ['electronics-phones', 1, 'Smartphone Orion Pro 256 GB, triple camera', '749999.00', 5, 'new'],
-  ['electronics-phones', 1, 'Smartphone Nova X 128 GB, refurbished', '279999.00', 3, 'used'],
-  ['electronics-phones', 1, 'Fast charger 33 W with USB-C cable', '18999.00', 80, 'new'],
-  ['electronics-phones', 1, 'Shockproof phone case, transparent', '6499.00', 150, 'new'],
-  ['electronics-laptops', 1, 'Laptop Atlas 14" 16 GB RAM 512 GB SSD', '1149999.00', 6, 'new'],
-  ['electronics-laptops', 1, 'Laptop Atlas 15" 8 GB RAM 256 GB SSD', '849999.00', 9, 'new'],
-  ['electronics-laptops', 1, 'Ultrabook Zephyr 13" aluminium, 1 kg', '1499999.00', 2, 'new'],
-  ['electronics-laptops', 1, 'Laptop stand, adjustable aluminium', '24999.00', 40, 'new'],
-  ['electronics-audio', 1, 'Wireless earbuds with noise cancelling', '89999.00', 30, 'new'],
-  ['electronics-audio', 1, 'Over-ear headphones, 40 h battery', '119999.00', 14, 'new'],
-  ['electronics-audio', 1, 'Portable speaker, waterproof IPX7', '64999.00', 22, 'new'],
-  ['electronics-audio', 1, 'Turntable with built-in preamp', '259999.00', 1, 'used'],
-  ['home-kitchen', 2, 'Non-stick frying pan set, 3 pieces', '45999.00', 35, 'new'],
-  ['home-kitchen', 2, 'Electric kettle 1.7 L, stainless steel', '32999.00', 28, 'new'],
-  ['home-kitchen', 2, 'Espresso machine 15 bar with milk frother', '289999.00', 7, 'new'],
-  ['home-kitchen', 2, 'Chef knife 20 cm, forged steel', '27999.00', 18, 'new'],
-  ['home-kitchen', 2, 'Glass food containers, set of 5', '21999.00', 60, 'new'],
-  ['home-kitchen', 2, 'Stand mixer 5 L, 10 speeds', '199999.00', 4, 'new'],
-  ['home-furniture', 2, 'Ergonomic office chair with lumbar support', '239999.00', 10, 'new'],
-  ['home-furniture', 2, 'Solid pine bookshelf, 5 shelves', '129999.00', 8, 'new'],
-  ['home-furniture', 2, 'Coffee table, oak finish', '99999.00', 5, 'new'],
-  ['home-furniture', 2, 'Standing desk, electric, 140 x 70 cm', '459999.00', 3, 'new'],
-  ['home-furniture', 2, 'Vintage armchair, restored', '149999.00', 1, 'used'],
-  ['sports-fitness', 3, 'Adjustable dumbbells 2 x 20 kg', '159999.00', 9, 'new'],
-  ['sports-fitness', 3, 'Yoga mat 6 mm, non-slip', '19999.00', 70, 'new'],
-  ['sports-fitness', 3, 'Resistance bands, set of 5 levels', '12999.00', 90, 'new'],
-  ['sports-fitness', 3, 'Folding treadmill, 12 km/h', '699999.00', 2, 'new'],
-  ['sports-fitness', 3, 'Kettlebell 12 kg, cast iron', '34999.00', 16, 'new'],
-  ['sports-cycling', 3, 'Mountain bike 29", 21 speeds', '549999.00', 4, 'new'],
-  ['sports-cycling', 3, 'Urban bike 28", 7 speeds, with basket', '399999.00', 6, 'new'],
-  ['sports-cycling', 3, 'Cycling helmet with rear light', '42999.00', 25, 'new'],
-  ['sports-cycling', 3, 'Floor pump with pressure gauge', '15999.00', 30, 'new'],
-  ['sports-cycling', 3, 'Road bike 54 cm, carbon fork', '899999.00', 1, 'used'],
-  ['fashion-shoes', 3, 'Running shoes, breathable mesh', '79999.00', 40, 'new'],
-  ['fashion-shoes', 3, 'Trail running shoes, waterproof', '109999.00', 15, 'new'],
-  ['fashion-shoes', 3, 'Canvas sneakers, classic white', '39999.00', 55, 'new'],
-  ['fashion-shoes', 3, 'Leather boots, lace-up', '139999.00', 8, 'new'],
-  ['fashion-shoes', 3, 'Hiking boots, size 42, lightly used', '59999.00', 1, 'used'],
+  ['electronics-phones', 1, 'Celular Nova X 128 GB, pantalla de 6,5"', '1299900', 12, 'new'],
+  ['electronics-phones', 1, 'Celular Nova Lite 64 GB, dual SIM', '749900', 25, 'new'],
+  ['electronics-phones', 1, 'Celular Orion Pro 256 GB, triple cámara', '2499900', 5, 'new'],
+  ['electronics-phones', 1, 'Celular Nova X 128 GB, reacondicionado', '899900', 3, 'used'],
+  ['electronics-phones', 1, 'Cargador rápido 33 W con cable USB-C', '59900', 80, 'new'],
+  ['electronics-phones', 1, 'Funda antigolpes para celular, transparente', '24900', 150, 'new'],
+  ['electronics-laptops', 1, 'Portátil Atlas 14" 16 GB RAM 512 GB SSD', '3799900', 6, 'new'],
+  ['electronics-laptops', 1, 'Portátil Atlas 15" 8 GB RAM 256 GB SSD', '2799900', 9, 'new'],
+  ['electronics-laptops', 1, 'Ultrabook Zephyr 13" en aluminio, 1 kg', '4999900', 2, 'new'],
+  ['electronics-laptops', 1, 'Soporte para portátil en aluminio, ajustable', '89900', 40, 'new'],
+  ['electronics-audio', 1, 'Audífonos inalámbricos con cancelación de ruido', '299900', 30, 'new'],
+  ['electronics-audio', 1, 'Audífonos de diadema, 40 h de batería', '399900', 14, 'new'],
+  ['electronics-audio', 1, 'Parlante portátil resistente al agua IPX7', '219900', 22, 'new'],
+  ['electronics-audio', 1, 'Tornamesa con preamplificador integrado', '849900', 1, 'used'],
+  ['home-kitchen', 2, 'Juego de sartenes antiadherentes, 3 piezas', '149900', 35, 'new'],
+  ['home-kitchen', 2, 'Hervidor eléctrico 1,7 L en acero inoxidable', '109900', 28, 'new'],
+  ['home-kitchen', 2, 'Cafetera espresso 15 bar con espumador', '949900', 7, 'new'],
+  ['home-kitchen', 2, 'Cuchillo de chef 20 cm en acero forjado', '89900', 18, 'new'],
+  ['home-kitchen', 2, 'Recipientes de vidrio para alimentos, set de 5', '69900', 60, 'new'],
+  ['home-kitchen', 2, 'Batidora de pedestal 5 L, 10 velocidades', '649900', 4, 'new'],
+  ['home-furniture', 2, 'Silla ergonómica de oficina con soporte lumbar', '789900', 10, 'new'],
+  ['home-furniture', 2, 'Biblioteca en pino macizo, 5 entrepaños', '429900', 8, 'new'],
+  ['home-furniture', 2, 'Mesa de centro con acabado en roble', '329900', 5, 'new'],
+  ['home-furniture', 2, 'Escritorio eléctrico de pie, 140 x 70 cm', '1499900', 3, 'new'],
+  ['home-furniture', 2, 'Poltrona vintage restaurada', '489900', 1, 'used'],
+  ['sports-fitness', 3, 'Mancuernas ajustables 2 x 20 kg', '529900', 9, 'new'],
+  ['sports-fitness', 3, 'Tapete de yoga 6 mm antideslizante', '64900', 70, 'new'],
+  ['sports-fitness', 3, 'Bandas de resistencia, set de 5 niveles', '42900', 90, 'new'],
+  ['sports-fitness', 3, 'Caminadora plegable, 12 km/h', '2299900', 2, 'new'],
+  ['sports-fitness', 3, 'Pesa rusa (kettlebell) 12 kg en hierro fundido', '114900', 16, 'new'],
+  ['sports-cycling', 3, 'Bicicleta todoterreno rin 29, 21 cambios', '1799900', 4, 'new'],
+  ['sports-cycling', 3, 'Bicicleta urbana rin 28, 7 cambios, con canasta', '1299900', 6, 'new'],
+  ['sports-cycling', 3, 'Casco de ciclismo con luz trasera', '139900', 25, 'new'],
+  ['sports-cycling', 3, 'Bomba de piso con manómetro', '52900', 30, 'new'],
+  ['sports-cycling', 3, 'Bicicleta de ruta talla 54, horquilla de carbono', '2949900', 1, 'used'],
+  ['fashion-shoes', 3, 'Tenis para correr en malla transpirable', '259900', 40, 'new'],
+  ['fashion-shoes', 3, 'Tenis de trail running impermeables', '359900', 15, 'new'],
+  ['fashion-shoes', 3, 'Tenis de lona blancos clásicos', '129900', 55, 'new'],
+  ['fashion-shoes', 3, 'Botas de cuero con cordones', '459900', 8, 'new'],
+  ['fashion-shoes', 3, 'Botas de senderismo talla 42, poco uso', '194900', 1, 'used'],
 ];
 
 const PALETTE = ['#0f766e', '#b45309', '#1d4ed8', '#7c3aed', '#be123c', '#047857', '#4338ca'];
@@ -135,7 +138,7 @@ function pictureSvg(title: string, category: string, variant: number, color: str
   <rect width="800" height="800" fill="${variant === 0 ? '#f5f5f4' : '#e7e5e4'}"/>
   <circle cx="400" cy="340" r="${variant === 0 ? 190 : 150}" fill="${color}" opacity="0.9"/>
   <text x="400" y="355" text-anchor="middle" font-family="system-ui, sans-serif" font-size="44" font-weight="700" fill="#ffffff">${escape(words)}</text>
-  <text x="400" y="640" text-anchor="middle" font-family="system-ui, sans-serif" font-size="30" fill="#57534e">${escape(category)} · demo picture ${variant + 1}</text>
+  <text x="400" y="640" text-anchor="middle" font-family="system-ui, sans-serif" font-size="30" fill="#57534e">${escape(category)} · foto de demostración ${variant + 1}</text>
 </svg>`;
 }
 
@@ -164,6 +167,26 @@ async function main(): Promise<void> {
       userIds.set(user.email, row.id);
     }
 
+    // The demo buyer can check out without typing an address.
+    const buyerId = userIds.get('buyer@demo.local')!;
+    if ((await prisma.address.count({ where: { userId: buyerId } })) === 0) {
+      await prisma.address.create({
+        data: {
+          userId: buyerId,
+          contactName: 'Bruno Pérez',
+          contactPhone: '+57 300 555 0101',
+          streetName: 'Carrera 7',
+          streetNumber: '# 72-41',
+          apartment: 'Apto 502',
+          city: 'Bogotá',
+          state: 'Cundinamarca',
+          country: env.SITE_COUNTRY,
+          references: 'Barrio Quinta Camacho',
+          isDefaultShipping: true,
+        },
+      });
+    }
+
     for (const [position, root] of CATEGORIES.entries()) {
       await prisma.category.upsert({
         where: { id: root.id },
@@ -183,6 +206,7 @@ async function main(): Promise<void> {
       CATEGORIES.flatMap((root) => root.children.map(([id, name]) => [id, name] as const)),
     );
     let created = 0;
+    let updated = 0;
     for (const [
       index,
       [categoryId, seller, title, price, stock, condition],
@@ -197,20 +221,26 @@ async function main(): Promise<void> {
         );
         return { url: `/api/files/seed/${file}`, position: variant };
       });
+      const content = {
+        categoryId,
+        title,
+        description: `${title}.\n\nPublicación de demostración de MercadoRestringido. No es un producto real y toda compra es simulada.`,
+        priceMinor: Money.fromMajor(price, env.SITE_CURRENCY).amount,
+        currency: env.SITE_CURRENCY,
+        condition,
+      };
       const exists = await prisma.listing.findUnique({ where: { id }, select: { id: true } });
-      if (exists) continue;
-      const [whole = '0', fraction = ''] = price.split('.');
+      if (exists) {
+        await prisma.listing.update({ where: { id }, data: content });
+        updated++;
+        continue;
+      }
       await prisma.listing.create({
         data: {
           id,
           sellerId: userIds.get(`seller${seller}@demo.local`)!,
-          categoryId,
-          title,
-          description: `${title}.\n\nDemo listing for MercadoRestringido. Nothing here is a real product, and every purchase is simulated.`,
-          priceMinor: BigInt(whole + fraction.padEnd(2, '0')),
-          currency: env.SITE_CURRENCY,
+          ...content,
           availableQuantity: stock,
-          condition,
           pictures: { create: pictures },
         },
       });
@@ -220,7 +250,8 @@ async function main(): Promise<void> {
     // eslint-disable-next-line no-console -- CLI output
     console.log(
       `Demo seed complete: ${USERS.length} users (password "${DEMO_PASSWORD}"), ` +
-        `${CATEGORIES.length} root categories, ${created} new listings (${LISTINGS.length} total).`,
+        `${CATEGORIES.length} root categories, ${created} new and ${updated} updated listings ` +
+        `(${LISTINGS.length} total, ${env.SITE_CURRENCY}).`,
     );
   } finally {
     await prisma.$disconnect();

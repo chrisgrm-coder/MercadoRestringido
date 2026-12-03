@@ -2,12 +2,17 @@
 
 import type { ProblemDetails } from '@mr/contracts';
 
+/** An RFC 9457 error from the API. Show it with `errorMessage(error)` from `@/i18n`. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly problem: Partial<ProblemDetails>,
   ) {
     super(problem.detail ?? problem.title ?? `Request failed (${status})`);
+  }
+
+  get code(): string | undefined {
+    return this.problem.code;
   }
 }
 

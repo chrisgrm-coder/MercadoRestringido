@@ -2,8 +2,13 @@
 
 ## Language
 
-- The team talks in Spanish, but **every artifact is in English**: code, identifiers, comments,
-  docs, ADRs, commit messages, PR descriptions, UI strings and seed data.
+- The team talks in Spanish. **Technical artifacts are in English**: code, identifiers, comments,
+  docs, ADRs, commit messages, PR descriptions, API error `detail`, route paths and test names.
+- **Everything the shopper sees is in Spanish (es-CO, Colombia, "tú")**: UI, emails, user-facing
+  error messages and seed content (products, categories). The site currency is COP.
+- UI text lives in i18n dictionaries (`apps/web/src/i18n/dictionaries/`, API emails in
+  `apps/api/src/shared/i18n/`), never hardcoded in components, so more countries/languages can be added.
+  The UI maps problem `code`s to messages; it never shows the English `detail`.
 
 ## Scope
 

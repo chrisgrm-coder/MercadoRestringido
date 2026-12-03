@@ -2,10 +2,13 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AuthForm } from '@/components/auth/auth-form';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { getDictionary } from '@/i18n';
 import { getCurrentUser } from '@/lib/api';
 import { safeNext } from '@/lib/format';
 
-export const metadata: Metadata = { title: 'Create account' };
+const t = getDictionary().auth;
+
+export const metadata: Metadata = { title: t.metaSignUp };
 
 export default async function RegisterPage({
   searchParams,
@@ -19,7 +22,7 @@ export default async function RegisterPage({
     <div className="mx-auto max-w-md">
       <Card>
         <CardHeader>
-          <CardTitle>Create your account</CardTitle>
+          <CardTitle>{t.signUpTitle}</CardTitle>
         </CardHeader>
         <CardContent>
           <AuthForm mode="sign-up" next={next} />

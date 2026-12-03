@@ -1,6 +1,8 @@
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { Money, isCurrencyCode } from '@mr/money';
+import { ENV, type Env } from '../../../config/env.js';
 import { EventBus } from '../../../shared/events/event-bus.service.js';
+import { emailTemplates } from '../../../shared/i18n/emails.js';
 import { Mailer } from '../../../shared/mail/mailer.js';
 import { IdentityReader } from '../../identity/index.js';
 import { ORDER_PAID, type OrderPaidPayload } from './checkout.service.js';
@@ -17,9 +19,11 @@ export class OrderPaidNotifier implements OnModuleInit {
     private readonly bus: EventBus,
     private readonly mailer: Mailer,
     private readonly identity: IdentityReader,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   onModuleInit(): void {
+    const emails = emailTemplates(this.env.SITE_LOCALE);
     this.bus.subscribe<OrderPaidPayload>(ORDER_PAID, OrderPaidNotifier.NAME, async (event) => {
       const { orderId, buyerId, sellerId, title, quantity, total } = event.payload;
       const [buyer, seller] = await Promise.all([
@@ -27,30 +31,37 @@ export class OrderPaidNotifier implements OnModuleInit {
         this.identity.contact(sellerId),
       ]);
       const amount = isCurrencyCode(total.currency)
-        ? Money.of(BigInt(total.amount), total.currency).format()
+        ? Money.of(BigInt(total.amount), total.currency).format(this.env.SITE_LOCALE, {
+            hideZeroFraction: true,
+          })
         : `${total.amount} ${total.currency}`;
-      const item = `${quantity} × ${escapeHtml(title)}`;
 
       if (buyer) {
         await this.mailer.send({
           to: buyer.email,
-          subject: `Your purchase is confirmed: ${title}`,
-          html: `<p>Hi ${escapeHtml(buyer.name)},</p><p>We received your payment of <strong>${amount}</strong> for ${item}.</p><p>Seller: ${escapeHtml(seller?.nickname ?? 'the seller')}. Order <code>${orderId}</code>.</p>`,
-          text: `Payment of ${amount} received for ${quantity} x ${title}. Order ${orderId}.`,
+          ...emails.purchaseConfirmed({
+            name: buyer.name,
+            title,
+            quantity,
+            amount,
+            sellerNickname: seller?.nickname,
+            orderId,
+          }),
         });
       }
       if (seller) {
         await this.mailer.send({
           to: seller.email,
-          subject: `You sold ${title}`,
-          html: `<p>Hi ${escapeHtml(seller.name)},</p><p>${escapeHtml(buyer?.nickname ?? 'A buyer')} bought ${item} for <strong>${amount}</strong>.</p><p>Order <code>${orderId}</code>.</p>`,
-          text: `${buyer?.nickname ?? 'A buyer'} bought ${quantity} x ${title} for ${amount}. Order ${orderId}.`,
+          ...emails.youSold({
+            name: seller.name,
+            title,
+            quantity,
+            amount,
+            buyerNickname: buyer?.nickname,
+            orderId,
+          }),
         });
       }
     });
   }
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 }

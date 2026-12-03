@@ -1,21 +1,20 @@
 import type { OrderListDto, OrderStatus } from '@mr/contracts';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
+import { fill, getDictionary } from '@/i18n';
 import { formatDate, formatMoney } from '@/lib/format';
 
-const STATUS: Record<
-  OrderStatus,
-  { label: string; variant: 'success' | 'warning' | 'danger' | 'default' }
-> = {
-  paid: { label: 'Paid', variant: 'success' },
-  pending_payment: { label: 'Waiting for payment', variant: 'warning' },
-  payment_rejected: { label: 'Payment rejected', variant: 'danger' },
-  cancelled: { label: 'Cancelled', variant: 'default' },
+const t = getDictionary().account;
+
+const VARIANT: Record<OrderStatus, 'success' | 'warning' | 'danger' | 'default'> = {
+  paid: 'success',
+  pending_payment: 'warning',
+  payment_rejected: 'danger',
+  cancelled: 'default',
 };
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
-  const { label, variant } = STATUS[status];
-  return <Badge variant={variant}>{label}</Badge>;
+  return <Badge variant={VARIANT[status]}>{t.status[status]}</Badge>;
 }
 
 export function OrderList({
@@ -28,12 +27,10 @@ export function OrderList({
   if (orders.length === 0) {
     return (
       <div className="rounded-xl bg-card p-8 text-center shadow-sm">
-        <p className="font-medium">
-          {role === 'buyer' ? 'You have not bought anything yet.' : 'No sales yet.'}
-        </p>
+        <p className="font-medium">{role === 'buyer' ? t.emptyBuyer : t.emptySeller}</p>
         {role === 'buyer' && (
           <Link href="/" className="mt-2 inline-block text-sm text-primary hover:underline">
-            Start browsing
+            {t.startBrowsing}
           </Link>
         )}
       </div>
@@ -58,8 +55,8 @@ export function OrderList({
               <p className="text-sm text-muted-foreground">
                 {order.quantity} × {formatMoney(order.unitPrice)} ·{' '}
                 {role === 'buyer'
-                  ? `Seller ${order.seller.nickname}`
-                  : `Buyer ${order.buyer.nickname}`}{' '}
+                  ? fill(t.sellerLine, { nickname: order.seller.nickname })
+                  : fill(t.buyerLine, { nickname: order.buyer.nickname })}{' '}
                 · {formatDate(order.createdAt)}
               </p>
             </div>

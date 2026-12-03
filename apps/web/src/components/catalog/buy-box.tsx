@@ -4,6 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { fill, getDictionary } from '@/i18n';
+
+const t = getDictionary().listing;
 
 const MAX_PER_ORDER = 50;
 
@@ -26,13 +29,15 @@ export function BuyBox({
     <div className="space-y-3">
       <p className="text-sm">
         {availableQuantity === 1 ? (
-          <span className="font-medium">Last one available!</span>
+          <span className="font-medium">{t.lastOne}</span>
         ) : (
-          <span className="text-muted-foreground">{availableQuantity} available</span>
+          <span className="text-muted-foreground">
+            {fill(t.available, { count: availableQuantity })}
+          </span>
         )}
       </p>
       <div className="flex items-center gap-3">
-        <Label htmlFor="quantity">Quantity</Label>
+        <Label htmlFor="quantity">{t.quantity}</Label>
         <select
           id="quantity"
           value={quantity}
@@ -51,11 +56,9 @@ export function BuyBox({
         className="w-full"
         onClick={() => router.push(`/checkout?listing=${listingId}&qty=${quantity}`)}
       >
-        Buy now
+        {t.buyNow}
       </Button>
-      <p className="text-xs text-muted-foreground">
-        Simulated purchase: pay with a test card, nothing is really charged.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.simulatedNote}</p>
     </div>
   );
 }

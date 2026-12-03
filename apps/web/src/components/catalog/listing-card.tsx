@@ -1,6 +1,9 @@
 import type { ListingSummaryDto } from '@mr/contracts';
 import Link from 'next/link';
+import { getDictionary } from '@/i18n';
 import { formatMoney } from '@/lib/format';
+
+const t = getDictionary().listing;
 
 export function ListingCard({ listing }: { listing: ListingSummaryDto }) {
   return (
@@ -25,7 +28,9 @@ export function ListingCard({ listing }: { listing: ListingSummaryDto }) {
         <p className="line-clamp-2 text-sm text-muted-foreground group-hover:text-foreground">
           {listing.title}
         </p>
-        {listing.condition === 'used' && <p className="text-xs text-muted-foreground">Used</p>}
+        {listing.condition === 'used' && (
+          <p className="text-xs text-muted-foreground">{t.conditionUsed}</p>
+        )}
       </div>
     </Link>
   );

@@ -8,7 +8,10 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { errorMessage, getDictionary } from '@/i18n';
 import { authClient } from '@/lib/auth-client';
+
+const t = getDictionary().auth;
 
 type Mode = 'sign-in' | 'sign-up';
 type FieldErrors = Partial<Record<'name' | 'email' | 'password', string>>;
@@ -33,7 +36,7 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
       const fieldErrors: FieldErrors = {};
       for (const issue of parsed.error.issues) {
         const key = issue.path[0] as keyof FieldErrors;
-        fieldErrors[key] ??= issue.message;
+        fieldErrors[key] ??= t.fieldErrors[key];
       }
       setErrors(fieldErrors);
       return;
@@ -47,11 +50,7 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
       : await authClient.signIn.email({ ...SignInSchema.parse(values), callbackURL });
     setPending(false);
     if (error) {
-      setFormError(
-        error.status === 401
-          ? 'Wrong email or password.'
-          : (error.message ?? 'Something went wrong. Try again.'),
-      );
+      setFormError(errorMessage(error));
       return;
     }
     router.push(next);
@@ -63,23 +62,23 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       {formError && <Alert variant="error">{formError}</Alert>}
-      {isSignUp && <Field label="Full name" name="name" autoComplete="name" error={errors.name} />}
-      <Field label="Email" name="email" type="email" autoComplete="email" error={errors.email} />
+      {isSignUp && <Field label={t.fullName} name="name" autoComplete="name" error={errors.name} />}
+      <Field label={t.email} name="email" type="email" autoComplete="email" error={errors.email} />
       <Field
-        label="Password"
+        label={t.password}
         name="password"
         type="password"
         autoComplete={isSignUp ? 'new-password' : 'current-password'}
         error={errors.password}
-        hint={isSignUp ? 'At least 8 characters.' : undefined}
+        hint={isSignUp ? t.passwordHint : undefined}
       />
       <Button type="submit" size="lg" className="w-full" disabled={pending}>
-        {pending ? 'Please wait…' : isSignUp ? 'Create account' : 'Sign in'}
+        {pending ? t.pending : isSignUp ? t.submitSignUp : t.submitSignIn}
       </Button>
       <p className="text-center text-sm text-muted-foreground">
-        {isSignUp ? 'Already have an account?' : 'New here?'}{' '}
+        {isSignUp ? t.haveAccount : t.newHere}{' '}
         <Link href={otherHref} className="text-primary hover:underline">
-          {isSignUp ? 'Sign in' : 'Create an account'}
+          {isSignUp ? t.toSignIn : t.toSignUp}
         </Link>
       </p>
     </form>

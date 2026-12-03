@@ -63,7 +63,7 @@ describe('catalog (public)', () => {
     const detail = await ctx.http.inject({ method: 'GET', url: `/api/v1/listings/${listingId}` });
     expect(detail.json()).toMatchObject({
       id: listingId,
-      price: { amount: '1000000', currency: 'ARS' },
+      price: { amount: '1000000', currency: 'COP' },
       categoryPath: [{ id: 'test-root' }, { id: 'test-leaf' }],
     });
     // Only the public nickname is exposed, never the email.
@@ -96,8 +96,8 @@ describe('checkout', () => {
     });
     expect(res.json()).toMatchObject({
       subtotal: { amount: '2000000' },
-      shipping: { amount: '250000' },
-      total: { amount: '2250000' },
+      shipping: { amount: '990000' },
+      total: { amount: '2990000' },
     });
   });
 
@@ -108,7 +108,7 @@ describe('checkout', () => {
     expect(placed.statusCode).toBe(201);
     const order = placed.json();
     expect(order).toMatchObject({ status: 'pending_payment', quantity: 2 });
-    expect(order.shippingAddress).toMatchObject({ city: 'Buenos Aires' });
+    expect(order.shippingAddress).toMatchObject({ city: 'Bogotá', country: 'CO' });
     expect(await stockOf(listingId)).toBe(1);
 
     const rejected = await pay(buyer, order.id, 'OTHE');
@@ -141,10 +141,12 @@ describe('checkout', () => {
 
     await ctx.app.get(OutboxRelay).relayBatch();
     await waitFor(() =>
-      ctx.mailer.sent.find((m) => m.to === buyer.email && m.subject.startsWith('Your purchase')),
+      ctx.mailer.sent.find(
+        (m) => m.to === buyer.email && m.subject.startsWith('Tu compra está confirmada'),
+      ),
     );
     await waitFor(() =>
-      ctx.mailer.sent.find((m) => m.to === seller.email && m.subject.startsWith('You sold')),
+      ctx.mailer.sent.find((m) => m.to === seller.email && m.subject.startsWith('¡Vendiste!')),
     );
   });
 
@@ -223,6 +225,7 @@ describe('identity for v0.1', () => {
     expect(me.json().nickname).toMatch(/^LUCIAFERNANDEZ\d+$/);
 
     const email = await waitFor(() => ctx.mailer.sent.find((m) => m.to === user.email));
+    expect(email.subject).toBe('Verifica tu cuenta de MercadoRestringido');
     const link = /href="([^"]+)"/.exec(email.html)?.[1];
     expect(link).toBeTruthy();
     const url = new URL(link!);
@@ -242,7 +245,9 @@ describe('identity for v0.1', () => {
         headers: { cookie: user.cookie },
         payload: TEST_ADDRESS,
       });
-    expect((await create()).json().isDefaultShipping).toBe(true);
+    const first = (await create()).json();
+    expect(first).toMatchObject({ isDefaultShipping: true, country: 'CO', city: 'Bogotá' });
+    expect(first.zipCode).toBeUndefined();
     expect((await create()).json().isDefaultShipping).toBe(false);
     const list = await ctx.http.inject({
       method: 'GET',

@@ -96,6 +96,24 @@ Better Auth with email + password and database sessions (httpOnly cookie), mount
 | Search       | Meilisearch behind a `SearchIndex` port; PostgreSQL FTS fallback adapter                                                                                                                                                           |
 | File storage | `ObjectStorage` port → local `storage/` folder; images processed with sharp                                                                                                                                                        |
 
+## Sites and languages (i18n)
+
+The storefront works like one of Mercado Libre's country sites. Today there is one site,
+**Colombia**: Spanish (`es-CO`), COP, addresses stored with country `CO`.
+
+- **Technical artifacts stay in English** (code, docs, API error `detail`, routes). Everything
+  the shopper sees is in the site language.
+- Web copy lives in `apps/web/src/i18n/dictionaries/<locale>.ts`. The `Dictionary` type is derived
+  from `es-CO`, so a new language must provide every key. Use `getDictionary()`,
+  `fill()`/`plural()` and `errorMessage()`; the UI maps problem `code`s to messages and
+  never shows `detail`.
+- Emails are rendered from `apps/api/src/shared/i18n/emails.ts` for `SITE_LOCALE`.
+- Money is shown with `Money.format(locale, { hideZeroFraction: true })`, e.g. `$ 1.299.900`.
+- Site settings: `SITE_CURRENCY`, `SITE_LOCALE`, `SITE_COUNTRY` (API env) and `SITES` in
+  `apps/web/src/i18n/config.ts`.
+- **Not built yet:** several sites at once. The plan is a `[site]` route segment detected in
+  `proxy.ts`, a `siteId` on listings and orders, and per-site seeds and shipping rates.
+
 ## Testing strategy
 
 | Level       | Tool                                      | Notes                                                                   |

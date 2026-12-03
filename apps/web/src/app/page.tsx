@@ -2,11 +2,13 @@ import type { CategoryTreeDto, ListingPageDto } from '@mr/contracts';
 import Link from 'next/link';
 import { ListingGrid } from '@/components/catalog/listing-card';
 import { Alert } from '@/components/ui/alert';
+import { getDictionary } from '@/i18n';
 import { apiGet } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
+  const t = getDictionary().home;
   const [popular, newest, categories] = await Promise.all([
     apiGet<ListingPageDto>('/api/v1/listings?sort=relevance&limit=8'),
     apiGet<ListingPageDto>('/api/v1/listings?sort=newest&limit=8'),
@@ -16,26 +18,20 @@ export default async function HomePage() {
   return (
     <div className="space-y-10">
       <section className="rounded-xl bg-gradient-to-r from-primary to-primary/80 px-8 py-10 text-primary-foreground shadow-sm">
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Find it, buy it, it&apos;s simulated
-        </h1>
-        <p className="mt-2 max-w-2xl text-primary-foreground/85">
-          Browse the demo catalog and check out with a test card. No real money, parcels or emails
-          ever leave this machine.
-        </p>
+        <h1 className="text-3xl font-semibold tracking-tight">{t.heroTitle}</h1>
+        <p className="mt-2 max-w-2xl text-primary-foreground/85">{t.heroBody}</p>
       </section>
 
       {!popular && (
         <Alert variant="error">
-          The catalog is unavailable. Is the API running? Start everything with{' '}
-          <code>pnpm dev</code>.
+          {t.catalogUnavailable} <code>pnpm dev</code>.
         </Alert>
       )}
 
       {categories && categories.items.length > 0 && (
         <section aria-labelledby="categories-heading" className="space-y-3">
           <h2 id="categories-heading" className="text-xl font-medium">
-            Categories
+            {t.categories}
           </h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {categories.items.map((category) => (
@@ -57,7 +53,7 @@ export default async function HomePage() {
       {popular && popular.items.length > 0 && (
         <section aria-labelledby="popular-heading" className="space-y-3">
           <h2 id="popular-heading" className="text-xl font-medium">
-            Popular right now
+            {t.popular}
           </h2>
           <ListingGrid listings={popular.items} />
         </section>
@@ -67,10 +63,10 @@ export default async function HomePage() {
         <section aria-labelledby="newest-heading" className="space-y-3">
           <div className="flex items-baseline justify-between">
             <h2 id="newest-heading" className="text-xl font-medium">
-              Just listed
+              {t.newest}
             </h2>
             <Link href="/search?sort=newest" className="text-sm text-primary hover:underline">
-              See all
+              {t.seeAll}
             </Link>
           </div>
           <ListingGrid listings={newest.items} />

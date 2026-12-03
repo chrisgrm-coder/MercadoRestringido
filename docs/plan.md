@@ -73,11 +73,11 @@ v0.1 pulled forward parts of phases 1, 2, 5, 6, 7 and 9, so the remaining MVP to
   - A clock advance reaches its handler through outbox → pg-boss.
 - **v0.1 (done)** is accepted when the Playwright journey in `e2e/tests/purchase.spec.ts` passes:
   1. A guest searches and opens a product.
-  2. "Buy now" asks them to sign up.
+  2. "Comprar ahora" (buy now) asks them to sign up.
   3. They confirm their email from the link.
   4. They enter an address.
   5. An `OTHE` card is rejected and an `APRO` card is approved.
-  6. The order shows up in My purchases and the receipt email arrives.
+  6. The order shows up in "Mis compras" (my purchases) and the receipt email arrives.
 - **MVP** is accepted when this Playwright journey passes:
   1. A seller publishes a listing.
   2. A buyer searches, filters, asks a question and adds items from two sellers to the cart.
@@ -98,7 +98,7 @@ v0.1 pulled forward parts of phases 1, 2, 5, 6, 7 and 9, so the remaining MVP to
 - **payments**: a `PaymentGateway` port with a fake PSP adapter. Every attempt is stored and keyed
   by `Idempotency-Key`, so retries never charge twice.
 - **ordering**:
-  - A quote with flat simulated shipping (ARS 2,500, free from ARS 60,000).
+  - A quote with flat simulated shipping per currency (COP 9,900, free from COP 79,900).
   - Placing an order reserves stock and snapshots title, price and address.
   - Paying: a rejection returns the stock, a retry reserves it again, and an approval emits
     `ordering.order_paid` through the outbox, which emails the buyer and the seller.

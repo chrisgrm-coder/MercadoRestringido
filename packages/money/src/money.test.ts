@@ -66,6 +66,13 @@ describe('Money', () => {
   it('formats for display', () => {
     expect(Money.of(123456, 'USD').format('en-US')).toBe('$1,234.56');
   });
+
+  it('formats Colombian pesos like a storefront', () => {
+    const price = Money.fromMajor('1299900', 'COP');
+    expect(price.format('es-CO', { hideZeroFraction: true })).toBe('$ 1.299.900');
+    expect(price.format('es-CO')).toBe('$ 1.299.900,00');
+    expect(Money.of(150, 'COP').format('es-CO', { hideZeroFraction: true })).toBe('$ 1,50');
+  });
 });
 
 describe('divideHalfEven', () => {

@@ -103,7 +103,7 @@ export async function createListing(
       title: `Test gadget ${listingCounter}`,
       description: 'A test listing',
       priceMinor: options.priceMinor ?? 1_000_000n,
-      currency: 'ARS',
+      currency: 'COP',
       availableQuantity: options.stock ?? 5,
       pictures: { create: [{ url: '/api/files/test.svg', position: 0 }] },
     },
@@ -111,14 +111,15 @@ export async function createListing(
   return listing.id;
 }
 
+/** A Colombian address: no postal code, as most buyers leave it empty. */
 export const TEST_ADDRESS = {
   contactName: 'Test Buyer',
-  contactPhone: '+54 11 5555-0000',
-  streetName: 'Main Street',
-  streetNumber: '123',
-  zipCode: 'C1000',
-  city: 'Buenos Aires',
-  state: 'CABA',
+  contactPhone: '+57 300 123 4567',
+  streetName: 'Calle 93',
+  streetNumber: '# 11-26',
+  city: 'Bogotá',
+  state: 'Cundinamarca',
+  references: 'Chicó Norte',
 };
 
 export const card = (holderName: string) => ({

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { LOCALES } from '../shared/i18n/emails.js';
 
 const booleanString = z
   .enum(['true', 'false', '1', '0'])
@@ -24,7 +25,14 @@ export const EnvSchema = z.object({
   MAIL_FROM: z.string().default('MercadoRestringido <no-reply@mercado-restringido.local>'),
   /** Base URL of the simulated payment provider (apps/fake-psp). */
   FAKE_PSP_URL: z.url().default('http://127.0.0.1:4100'),
-  SITE_CURRENCY: z.enum(['ARS', 'MXN', 'USD', 'BRL', 'CLP', 'COP']).default('ARS'),
+  /** The site works like one Mercado Libre country site: one currency, language and country. */
+  SITE_CURRENCY: z.enum(['ARS', 'MXN', 'USD', 'BRL', 'CLP', 'COP']).default('COP'),
+  SITE_LOCALE: z.enum(LOCALES).default('es-CO'),
+  /** ISO 3166-1 alpha-2 country of the site, stored on new addresses. */
+  SITE_COUNTRY: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .default('CO'),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

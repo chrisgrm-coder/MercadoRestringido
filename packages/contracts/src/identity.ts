@@ -39,12 +39,15 @@ export const AddressInputSchema = z.object({
   streetName: z.string().trim().min(2, 'Enter the street').max(80),
   streetNumber: z.string().trim().min(1, 'Enter the number').max(10),
   apartment: z.string().trim().max(20).optional(),
+  /** Optional: most Colombian buyers do not use postal codes. */
   zipCode: z
     .string()
     .trim()
-    .regex(/^[A-Za-z0-9 -]{3,10}$/, 'Enter a valid postal code'),
+    .regex(/^[A-Za-z0-9 -]{3,10}$/, 'Enter a valid postal code')
+    .optional(),
   city: z.string().trim().min(2, 'Enter the city').max(60),
-  state: z.string().trim().min(2, 'Enter the state or province').max(60),
+  /** Department (CO), state or province. */
+  state: z.string().trim().min(2, 'Enter the department, state or province').max(60),
   references: z.string().trim().max(120).optional(),
 });
 export type AddressInput = z.infer<typeof AddressInputSchema>;

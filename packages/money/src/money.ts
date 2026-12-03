@@ -160,15 +160,20 @@ export class Money {
     return `${negative ? '-' : ''}${whole}${fraction}`;
   }
 
-  /** Locale-aware display string, e.g. "$1,234.56". */
-  format(locale = 'en-US'): string {
+  /**
+   * Locale-aware display string, e.g. "$1,234.56".
+   * `hideZeroFraction` drops ",00" on whole amounts, as storefronts do ("$ 1.299.900").
+   */
+  format(locale = 'en-US', options: { hideZeroFraction?: boolean } = {}): string {
     const exponent = exponentOf(this.currency);
+    const whole = exponent === 0 || this.amount % 10n ** BigInt(exponent) === 0n;
+    const digits = options.hideZeroFraction && whole ? 0 : exponent;
     // Intl accepts decimal strings, which keeps full precision for large amounts.
     const formatter = new Intl.NumberFormat(locale, {
       style: 'currency',
       currency: this.currency,
-      minimumFractionDigits: exponent,
-      maximumFractionDigits: exponent,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
     });
     return formatter.format(this.toMajorString() as Intl.StringNumericLiteral);
   }
