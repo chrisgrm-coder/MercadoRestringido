@@ -118,6 +118,7 @@ pnpm lint            # ESLint (includes module-boundary rules)
 pnpm typecheck
 pnpm test            # unit + integration tests (uses the mercado_test database)
 pnpm test:e2e        # Playwright; run `pnpm build` first, and once: pnpm --filter @mr/e2e install-browsers
+                     # a run that fails and then passes? see docs/known-issues.md (KI-001) first
 pnpm build
 pnpm db:migrate      # create/apply a migration after editing packages/db/prisma/schema.prisma
 pnpm db:studio       # browse the database
