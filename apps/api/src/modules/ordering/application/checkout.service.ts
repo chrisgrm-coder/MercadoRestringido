@@ -48,11 +48,17 @@ export class CheckoutService {
     private readonly orders: OrderQueryService,
   ) {}
 
-  async quote(listingId: string, quantity: number): Promise<CheckoutQuoteDto> {
-    const listing = await this.catalog.purchasable(listingId);
+  async quote(
+    listingId: string,
+    quantity: number,
+    variationId?: string,
+  ): Promise<CheckoutQuoteDto> {
+    const listing = await this.catalog.purchasable(listingId, undefined, variationId);
     const pricing = priceOrder(listing.price, quantity);
     return {
       listingId: listing.id,
+      variationId: listing.variation?.id ?? null,
+      variationLabel: listing.variation?.label ?? null,
       title: listing.title,
       pictureUrl: listing.pictureUrl,
       quantity,
@@ -71,7 +77,7 @@ export class CheckoutService {
     const { isDefaultShipping: _default, ...shippingAddress } = address;
 
     const orderId = await this.prisma.client.$transaction(async (tx) => {
-      const listing = await this.catalog.purchasable(input.listingId, tx);
+      const listing = await this.catalog.purchasable(input.listingId, tx, input.variationId);
       if (listing.sellerId === buyerId) {
         throw new DomainProblem(
           HttpStatus.CONFLICT,
@@ -79,7 +85,7 @@ export class CheckoutService {
           'You cannot buy your own listing.',
         );
       }
-      await this.catalog.reserveStock(tx, listing.id, input.quantity);
+      await this.catalog.reserveStock(tx, listing.id, input.quantity, listing.variation?.id);
       const pricing = priceOrder(listing.price, input.quantity);
       const now = this.clock.now();
       const order = await tx.order.create({
@@ -87,6 +93,8 @@ export class CheckoutService {
           buyerId,
           sellerId: listing.sellerId,
           listingId: listing.id,
+          variationId: listing.variation?.id ?? null,
+          variationLabel: listing.variation?.label ?? null,
           status: 'pending_payment',
           title: listing.title,
           pictureUrl: listing.pictureUrl,
@@ -126,7 +134,7 @@ export class CheckoutService {
       }
       if (status === 'payment_rejected') {
         // The stock went back when the last attempt failed: take it again before charging.
-        await this.catalog.reserveStock(tx, row.listingId, row.quantity);
+        await this.catalog.reserveStock(tx, row.listingId, row.quantity, row.variationId);
         await this.transition(tx, row.id, 'pending_payment', 'Payment retried');
       }
       return row;
@@ -169,7 +177,7 @@ export class CheckoutService {
       const now = this.clock.now();
       if (next === 'paid') {
         await this.transition(tx, order.id, 'paid', 'Payment approved', { paidAt: now });
-        await this.catalog.recordSale(tx, order.listingId, order.quantity);
+        await this.catalog.recordSale(tx, order.listingId, order.quantity, order.variationId);
         await this.outbox.append<OrderPaidPayload>(tx, {
           type: ORDER_PAID,
           aggregate: `order:${order.id}`,
@@ -177,7 +185,8 @@ export class CheckoutService {
             orderId: order.id,
             buyerId: order.buyerId,
             sellerId: order.sellerId,
-            title: order.title,
+            // The emails name what was bought, variation included.
+            title: order.variationLabel ? `${order.title} (${order.variationLabel})` : order.title,
             quantity: order.quantity,
             total: { amount: order.totalMinor.toString(), currency: order.currency },
           },
@@ -189,7 +198,7 @@ export class CheckoutService {
           'payment_rejected',
           `Payment rejected (${outcome.statusDetail ?? 'unknown reason'})`,
         );
-        await this.catalog.releaseStock(tx, order.listingId, order.quantity);
+        await this.catalog.releaseStock(tx, order.listingId, order.quantity, order.variationId);
       }
       return next;
     });

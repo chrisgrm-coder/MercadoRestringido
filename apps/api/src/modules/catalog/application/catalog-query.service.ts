@@ -9,6 +9,8 @@ import { Prisma } from '@mr/db';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { IdentityReader } from '../../identity/index.js';
+import type { CombinationPart } from '../domain/variation.js';
+import { installmentPlan } from '../domain/pricing.js';
 import { listingPricing } from './listing-pricing.js';
 
 /** The listing fields a summary card needs. */
@@ -52,7 +54,15 @@ export class CatalogQueryService {
       where: { id },
       include: {
         pictures: { orderBy: { position: 'asc' } },
-        category: { include: { parent: true } },
+        category: {
+          include: {
+            parent: true,
+            attributes: { orderBy: { position: 'asc' }, include: { attribute: true } },
+          },
+        },
+        attributes: { include: { attribute: true } },
+        // uuid7 ids sort by creation, so variations keep the order the seller gave them.
+        variations: { orderBy: { id: 'asc' } },
       },
     });
     if (!row) {
@@ -60,8 +70,25 @@ export class CatalogQueryService {
     }
     const seller = (await this.identity.publicProfiles([row.sellerId])).get(row.sellerId);
     const { category } = row;
+    const summary = toSummary({ ...row, pictures: row.pictures.slice(0, 1) });
+    const position = new Map(category.attributes.map((link) => [link.attributeId, link.position]));
+    const variations = row.variations.map((variation) => ({
+      id: variation.id,
+      combination: variation.combination as unknown as CombinationPart[],
+      availableQuantity: variation.availableQuantity,
+      pictureUrl: variation.pictureUrl,
+    }));
+    // Values each variation attribute offers, in the order the variations list them.
+    const offered = new Map<string, Set<string>>();
+    for (const variation of variations) {
+      for (const part of variation.combination) {
+        const values = offered.get(part.attributeId) ?? new Set<string>();
+        offered.set(part.attributeId, values.add(part.value));
+      }
+    }
+    const installments = installmentPlan(listingPricing(row).price);
     return {
-      ...toSummary({ ...row, pictures: row.pictures.slice(0, 1) }),
+      ...summary,
       description: row.description,
       soldQuantity: row.soldQuantity,
       status: row.status as ListingDetailDto['status'],
@@ -71,6 +98,21 @@ export class CatalogQueryService {
         { id: category.id, name: category.name },
       ],
       seller: seller ?? { id: row.sellerId, nickname: 'USER' },
+      attributes: row.attributes
+        .map((value) => ({ id: value.attributeId, name: value.attribute.name, value: value.value }))
+        .sort((a, b) => (position.get(a.id) ?? 999) - (position.get(b.id) ?? 999)),
+      variationAttributes: category.attributes
+        .filter((link) => offered.has(link.attributeId))
+        .map((link) => ({
+          id: link.attributeId,
+          name: link.attribute.name,
+          values: [...offered.get(link.attributeId)!],
+        })),
+      variations,
+      installments: installments && {
+        count: installments.count,
+        amount: installments.amount.toJSON(),
+      },
     };
   }
 }

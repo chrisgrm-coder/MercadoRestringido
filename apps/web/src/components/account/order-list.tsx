@@ -52,6 +52,9 @@ export function OrderList({
             )}
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{order.title}</p>
+              {order.variationLabel && (
+                <p className="truncate text-sm text-muted-foreground">{order.variationLabel}</p>
+              )}
               <p className="text-sm text-muted-foreground">
                 {order.quantity} × {formatMoney(order.unitPrice)} ·{' '}
                 {role === 'buyer'

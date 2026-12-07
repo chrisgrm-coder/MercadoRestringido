@@ -6,6 +6,7 @@ import { CheckoutFlow } from '@/components/checkout/checkout-flow';
 import { Alert } from '@/components/ui/alert';
 import { getDictionary } from '@/i18n';
 import { apiFetch, apiGet, getCurrentUser } from '@/lib/api';
+import { checkoutHref } from '@/lib/checkout';
 
 const t = getDictionary().checkout;
 
@@ -14,19 +15,23 @@ export const metadata: Metadata = { title: t.meta };
 export default async function CheckoutPage({
   searchParams,
 }: {
-  searchParams: Promise<{ listing?: string; qty?: string }>;
+  searchParams: Promise<{ listing?: string; qty?: string; variation?: string }>;
 }) {
-  const { listing, qty } = await searchParams;
+  const { listing, qty, variation } = await searchParams;
   if (!listing) notFound();
   const quantity = Math.min(50, Math.max(1, Number(qty) || 1));
-  const checkoutUrl = `/checkout?listing=${encodeURIComponent(listing)}&qty=${quantity}`;
+  const checkoutUrl = checkoutHref(listing, quantity, variation);
 
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(checkoutUrl)}`);
 
   const [quote, addresses] = await Promise.all([
     apiFetch<CheckoutQuoteDto>(
-      `/api/v1/checkout/quote?listingId=${encodeURIComponent(listing)}&quantity=${quantity}`,
+      `/api/v1/checkout/quote?${new URLSearchParams({
+        listingId: listing,
+        quantity: String(quantity),
+        ...(variation ? { variationId: variation } : {}),
+      })}`,
     ),
     apiGet<AddressListDto>('/api/v1/me/addresses'),
   ]);

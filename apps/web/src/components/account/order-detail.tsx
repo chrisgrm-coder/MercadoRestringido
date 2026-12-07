@@ -45,6 +45,11 @@ export function OrderDetail({
             <div className="space-y-1">
               <Link href={`/listing/${order.listingId}`} className="font-medium hover:underline">
                 {order.title}
+                {order.variationLabel && (
+                  <span className="block text-sm font-normal text-muted-foreground">
+                    {order.variationLabel}
+                  </span>
+                )}
               </Link>
               <p className="text-sm text-muted-foreground">
                 {order.quantity} × {formatMoney(order.unitPrice)}

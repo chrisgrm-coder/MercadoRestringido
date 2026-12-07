@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { FastifyInstance } from 'fastify';
 import { createApp } from '../src/app.factory.js';
+import { combinationKey } from '../src/modules/catalog/domain/variation.js';
 import { SearchIndexer } from '../src/modules/search/index.js';
 import { Mailer } from '../src/shared/mail/mailer.js';
 import type { MemoryMailer } from '../src/shared/mail/memory-mailer.js';
@@ -89,6 +90,8 @@ export interface TestListingOptions {
   /** Defaults to `test-leaf` (child of `test-root`); any other category must exist. */
   categoryId?: string;
   attributes?: Record<string, string>;
+  /** Variations, each with its own stock; the listing's stock becomes their sum. */
+  variations?: { combination: Record<string, string>; stock: number; pictureUrl?: string }[];
 }
 
 /**
@@ -121,13 +124,29 @@ export async function createListing(
       originalPriceMinor: options.originalPriceMinor ?? null,
       currency: 'COP',
       condition: options.condition ?? 'new',
-      availableQuantity: options.stock ?? 5,
+      availableQuantity: options.variations
+        ? options.variations.reduce((sum, v) => sum + v.stock, 0)
+        : (options.stock ?? 5),
       pictures: { create: [{ url: '/api/files/test.svg', position: 0 }] },
       attributes: {
         create: Object.entries(options.attributes ?? {}).map(([attributeId, value]) => ({
           attributeId,
           value,
         })),
+      },
+      variations: {
+        create: (options.variations ?? []).map((variation) => {
+          const combination = Object.entries(variation.combination).map(([attributeId, value]) => ({
+            attributeId,
+            value,
+          }));
+          return {
+            combination,
+            combinationKey: combinationKey(combination),
+            availableQuantity: variation.stock,
+            pictureUrl: variation.pictureUrl ?? null,
+          };
+        }),
       },
     },
   });

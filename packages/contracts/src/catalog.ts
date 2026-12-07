@@ -128,6 +128,18 @@ export const ListingPageSchema = z.object({
 });
 export type ListingPageDto = z.infer<typeof ListingPageSchema>;
 
+/** One attribute value of a variation: { attributeId: 'size', value: '40' }. */
+export const CombinationPartSchema = z.object({ attributeId: z.string(), value: z.string() });
+
+/** A buyable version of a listing (size, colour…) with its own stock and picture. */
+export const VariationSchema = z.object({
+  id: z.string(),
+  combination: z.array(CombinationPartSchema),
+  availableQuantity: z.number().int(),
+  pictureUrl: z.string().nullable(),
+});
+export type VariationDto = z.infer<typeof VariationSchema>;
+
 export const ListingDetailSchema = ListingSummarySchema.extend({
   description: z.string(),
   soldQuantity: z.number().int(),
@@ -136,6 +148,16 @@ export const ListingDetailSchema = ListingSummarySchema.extend({
   categoryPath: z.array(z.object({ id: z.string(), name: z.string() })),
   seller: z.object({ id: z.string(), nickname: z.string() }),
   status: z.enum(['active', 'paused', 'closed']),
+  /** Specifications ("Características"), in the category's display order. */
+  attributes: z.array(z.object({ id: z.string(), name: z.string(), value: z.string() })),
+  /** The attributes a buyer picks (e.g. Color, Talla), with every value offered. */
+  variationAttributes: z.array(
+    z.object({ id: z.string(), name: z.string(), values: z.array(z.string()) }),
+  ),
+  /** Empty when the listing is sold as a single item. */
+  variations: z.array(VariationSchema),
+  /** Simulated interest-free installments ("Mismo precio en 6 cuotas de…"). */
+  installments: z.object({ count: z.number().int(), amount: MoneySchema }).nullable(),
 });
 export type ListingDetailDto = z.infer<typeof ListingDetailSchema>;
 

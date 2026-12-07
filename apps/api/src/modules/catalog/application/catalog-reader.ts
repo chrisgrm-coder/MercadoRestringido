@@ -4,6 +4,7 @@ import type { Tx } from '../../../shared/events/domain-event.js';
 import { OutboxService } from '../../../shared/events/outbox.service.js';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
+import { type CombinationPart, variationLabel } from '../domain/variation.js';
 import { type ListingPricing, listingPricing, toMoney } from './listing-pricing.js';
 
 /** Something a shopper sees in a listing changed (stock, sales, content, status). */
@@ -38,19 +39,33 @@ export interface SearchableCategory {
   filterableAttributes: { id: string; name: string }[];
 }
 
+export interface PurchasableVariation {
+  id: string;
+  /** "Color: Negro · Talla: 40", kept on the order. */
+  label: string;
+  availableQuantity: number;
+  pictureUrl: string | null;
+}
+
 export interface PurchasableListing {
   id: string;
   sellerId: string;
   title: string;
   price: Money;
+  /** The variation's stock when one was chosen, else the listing's. */
   availableQuantity: number;
+  /** The variation's picture when it has one. */
   pictureUrl: string | null;
+  variation: PurchasableVariation | null;
 }
 
 /**
  * What other modules (ordering) may ask the catalog: listing facts needed to buy, and
  * stock reservation. Stock changes run inside the caller's transaction so the order and
  * the stock movement commit (or roll back) together.
+ *
+ * A listing with variations is bought one variation at a time. Its own stock is the sum of
+ * its variations', so every movement updates both in the same transaction.
  */
 @Injectable()
 export class CatalogReader {
@@ -59,12 +74,22 @@ export class CatalogReader {
     private readonly outbox: OutboxService,
   ) {}
 
-  /** An active listing, or 404 `listing_not_found` / 409 `listing_unavailable`. */
-  async purchasable(listingId: string, tx?: Tx): Promise<PurchasableListing> {
+  /**
+   * An active listing (and the chosen variation), or 404 `listing_not_found` /
+   * `variation_not_found`, 409 `listing_unavailable`, 422 `variation_required`.
+   */
+  async purchasable(
+    listingId: string,
+    tx?: Tx,
+    variationId?: string | null,
+  ): Promise<PurchasableListing> {
     const db = tx ?? this.prisma.client;
     const row = await db.listing.findUnique({
       where: { id: listingId },
-      include: { pictures: { orderBy: { position: 'asc' }, take: 1 } },
+      include: {
+        pictures: { orderBy: { position: 'asc' }, take: 1 },
+        _count: { select: { variations: true } },
+      },
     });
     if (!row) {
       throw new DomainProblem(HttpStatus.NOT_FOUND, 'listing_not_found', 'Listing not found.');
@@ -76,21 +101,73 @@ export class CatalogReader {
         'This listing is not available for sale.',
       );
     }
-    return {
+    const listing: PurchasableListing = {
       id: row.id,
       sellerId: row.sellerId,
       title: row.title,
       price: toMoney(row.priceMinor, row.currency),
       availableQuantity: row.availableQuantity,
       pictureUrl: row.pictures[0]?.url ?? null,
+      variation: null,
+    };
+    if (!variationId) {
+      if (row._count.variations > 0) {
+        throw new DomainProblem(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'variation_required',
+          'Choose a variation of this listing.',
+        );
+      }
+      return listing;
+    }
+    const variation = await db.listingVariation.findFirst({
+      where: { id: variationId, listingId },
+    });
+    if (!variation) {
+      throw new DomainProblem(
+        HttpStatus.NOT_FOUND,
+        'variation_not_found',
+        'This listing has no such variation.',
+      );
+    }
+    const combination = variation.combination as unknown as CombinationPart[];
+    const names = await db.attribute.findMany({
+      where: { id: { in: combination.map((part) => part.attributeId) } },
+    });
+    const label = variationLabel(combination, new Map(names.map((a) => [a.id, a.name])));
+    return {
+      ...listing,
+      availableQuantity: variation.availableQuantity,
+      pictureUrl: variation.pictureUrl ?? listing.pictureUrl,
+      variation: {
+        id: variation.id,
+        label,
+        availableQuantity: variation.availableQuantity,
+        pictureUrl: variation.pictureUrl,
+      },
     };
   }
 
   /**
-   * Atomically takes `quantity` units: a single conditional UPDATE, so two buyers can
-   * never both get the last unit. Throws 409 `out_of_stock` when not enough is left.
+   * Atomically takes `quantity` units (of the variation, if given): conditional UPDATEs, so
+   * two buyers can never both get the last unit. Throws 409 `out_of_stock` when not enough
+   * is left.
    */
-  async reserveStock(tx: Tx, listingId: string, quantity: number): Promise<void> {
+  async reserveStock(
+    tx: Tx,
+    listingId: string,
+    quantity: number,
+    variationId?: string | null,
+  ): Promise<void> {
+    if (variationId) {
+      const takenVariation = await tx.$executeRaw`
+        UPDATE catalog.listing_variations
+           SET available_quantity = available_quantity - ${quantity}
+         WHERE id = ${variationId}::uuid
+           AND listing_id = ${listingId}::uuid
+           AND available_quantity >= ${quantity}`;
+      if (takenVariation === 0) throw outOfStock();
+    }
     const taken = await tx.$executeRaw`
       UPDATE catalog.listings
          SET available_quantity = available_quantity - ${quantity},
@@ -98,18 +175,23 @@ export class CatalogReader {
        WHERE id = ${listingId}::uuid
          AND status = 'active'
          AND available_quantity >= ${quantity}`;
-    if (taken === 0) {
-      throw new DomainProblem(
-        HttpStatus.CONFLICT,
-        'out_of_stock',
-        'There is not enough stock for that quantity.',
-      );
-    }
+    if (taken === 0) throw outOfStock();
     await this.changed(tx, listingId);
   }
 
   /** Gives reserved units back (e.g. the payment was rejected). */
-  async releaseStock(tx: Tx, listingId: string, quantity: number): Promise<void> {
+  async releaseStock(
+    tx: Tx,
+    listingId: string,
+    quantity: number,
+    variationId?: string | null,
+  ): Promise<void> {
+    if (variationId) {
+      await tx.listingVariation.update({
+        where: { id: variationId },
+        data: { availableQuantity: { increment: quantity } },
+      });
+    }
     await tx.listing.update({
       where: { id: listingId },
       data: { availableQuantity: { increment: quantity } },
@@ -118,7 +200,18 @@ export class CatalogReader {
   }
 
   /** Counts a completed sale (used for "relevance" ordering). */
-  async recordSale(tx: Tx, listingId: string, quantity: number): Promise<void> {
+  async recordSale(
+    tx: Tx,
+    listingId: string,
+    quantity: number,
+    variationId?: string | null,
+  ): Promise<void> {
+    if (variationId) {
+      await tx.listingVariation.update({
+        where: { id: variationId },
+        data: { soldQuantity: { increment: quantity } },
+      });
+    }
     await tx.listing.update({
       where: { id: listingId },
       data: { soldQuantity: { increment: quantity } },
@@ -201,4 +294,12 @@ export class CatalogReader {
       payload: { listingId },
     });
   }
+}
+
+function outOfStock(): DomainProblem {
+  return new DomainProblem(
+    HttpStatus.CONFLICT,
+    'out_of_stock',
+    'There is not enough stock for that quantity.',
+  );
 }

@@ -60,6 +60,7 @@ function toDto(row: OrderRow, profiles: Map<string, { id: string; nickname: stri
     status: row.status as OrderStatus,
     listingId: row.listingId,
     title: row.title,
+    variationLabel: row.variationLabel,
     pictureUrl: row.pictureUrl,
     quantity: row.quantity,
     unitPrice: money(row.unitPriceMinor, row.currency),

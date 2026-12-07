@@ -1,0 +1,57 @@
+import type { VariationDto } from '@mr/contracts';
+import { describe, expect, it } from 'vitest';
+import {
+  choose,
+  existsInStock,
+  initialSelection,
+  isAvailable,
+  selectedVariation,
+} from './variations';
+
+const variation = (id: string, color: string, size: string, stock: number): VariationDto => ({
+  id,
+  combination: [
+    { attributeId: 'color', value: color },
+    { attributeId: 'size', value: size },
+  ],
+  availableQuantity: stock,
+  pictureUrl: null,
+});
+
+const VARIATIONS = [
+  variation('a', 'Negro', '40', 0),
+  variation('b', 'Negro', '41', 2),
+  variation('c', 'Blanco', '40', 1),
+  variation('d', 'Rojo', '42', 0),
+];
+
+describe('variation picker', () => {
+  it('starts on the first variation in stock', () => {
+    expect(initialSelection(VARIATIONS)).toEqual({ color: 'Negro', size: '41' });
+    expect(initialSelection([])).toEqual({});
+  });
+
+  it('finds the chosen variation', () => {
+    expect(selectedVariation(VARIATIONS, { color: 'Blanco', size: '40' })?.id).toBe('c');
+    expect(selectedVariation(VARIATIONS, { color: 'Blanco' })).toBeUndefined();
+  });
+
+  it('knows which values can be bought with the other choices', () => {
+    const selection = { color: 'Negro', size: '41' };
+    expect(isAvailable(VARIATIONS, selection, 'size', '40')).toBe(false);
+    expect(isAvailable(VARIATIONS, selection, 'color', 'Blanco')).toBe(false);
+    expect(existsInStock(VARIATIONS, 'color', 'Blanco')).toBe(true);
+    expect(existsInStock(VARIATIONS, 'color', 'Rojo')).toBe(false);
+  });
+
+  it('moves the other attributes when a choice breaks the combination', () => {
+    expect(choose(VARIATIONS, { color: 'Negro', size: '41' }, 'color', 'Blanco')).toEqual({
+      color: 'Blanco',
+      size: '40',
+    });
+    expect(choose(VARIATIONS, { color: 'Blanco', size: '40' }, 'color', 'Negro')).toEqual({
+      color: 'Negro',
+      size: '41',
+    });
+  });
+});

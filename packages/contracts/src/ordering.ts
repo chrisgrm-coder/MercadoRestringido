@@ -13,12 +13,17 @@ export type OrderStatus = z.infer<typeof OrderStatusSchema>;
 /** Price breakdown shown on the checkout page before placing the order. */
 export const CheckoutQuoteQuerySchema = z.object({
   listingId: z.uuid(),
+  /** Required when the listing has variations. */
+  variationId: z.uuid().optional(),
   quantity: z.coerce.number().int().min(1).max(50).default(1),
 });
 export type CheckoutQuoteQuery = z.infer<typeof CheckoutQuoteQuerySchema>;
 
 export const CheckoutQuoteSchema = z.object({
   listingId: z.string(),
+  variationId: z.string().nullable(),
+  /** "Color: Negro · Talla: 40"; null without variations. */
+  variationLabel: z.string().nullable(),
   title: z.string(),
   pictureUrl: z.string().nullable(),
   quantity: z.number().int(),
@@ -34,6 +39,8 @@ export type CheckoutQuoteDto = z.infer<typeof CheckoutQuoteSchema>;
 export const PlaceOrderSchema = z
   .object({
     listingId: z.uuid(),
+    /** Required when the listing has variations. */
+    variationId: z.uuid().optional(),
     quantity: z.number().int().min(1).max(50),
     addressId: z.uuid().optional(),
     newAddress: AddressInputSchema.optional(),
@@ -81,6 +88,7 @@ export const OrderSchema = z.object({
   status: OrderStatusSchema,
   listingId: z.string(),
   title: z.string(),
+  variationLabel: z.string().nullable(),
   pictureUrl: z.string().nullable(),
   quantity: z.number().int(),
   unitPrice: MoneySchema,

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { fill, getDictionary } from '@/i18n';
+import { checkoutHref } from '@/lib/checkout';
 
 const t = getDictionary().listing;
 
@@ -16,9 +17,12 @@ const MAX_PER_ORDER = 50;
  */
 export function BuyBox({
   listingId,
+  variationId,
   availableQuantity,
 }: {
   listingId: string;
+  /** The chosen variation, for listings that have them. */
+  variationId?: string | undefined;
   availableQuantity: number;
 }) {
   const router = useRouter();
@@ -54,7 +58,7 @@ export function BuyBox({
       <Button
         size="lg"
         className="w-full"
-        onClick={() => router.push(`/checkout?listing=${listingId}&qty=${quantity}`)}
+        onClick={() => router.push(checkoutHref(listingId, quantity, variationId))}
       >
         {t.buyNow}
       </Button>

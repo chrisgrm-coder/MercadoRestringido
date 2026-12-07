@@ -150,6 +150,7 @@ function AddressStep({
       onPlaced(
         await postJson<OrderDto>('/api/v1/orders', {
           listingId: quote.listingId,
+          ...(quote.variationId ? { variationId: quote.variationId } : {}),
           quantity: quote.quantity,
           ...target,
         }),
@@ -379,6 +380,11 @@ function OrderSummary({ quote }: { quote: CheckoutQuoteDto }) {
           )}
           <div>
             <p className="font-medium">{quote.title}</p>
+            {quote.variationLabel && (
+              <p className="text-sm text-muted-foreground" data-testid="checkout-variation">
+                {quote.variationLabel}
+              </p>
+            )}
             <p className="text-muted-foreground">
               {fill(t.summary.quantity, { count: quote.quantity })}
             </p>

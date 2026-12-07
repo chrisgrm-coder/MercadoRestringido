@@ -55,7 +55,7 @@ export class OrdersController {
   quote(
     @Query(new ZodPipe(CheckoutQuoteQuerySchema)) query: CheckoutQuoteQuery,
   ): Promise<CheckoutQuoteDto> {
-    return this.checkout.quote(query.listingId, query.quantity);
+    return this.checkout.quote(query.listingId, query.quantity, query.variationId);
   }
 
   @Post('orders')
