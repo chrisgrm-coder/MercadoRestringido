@@ -1,5 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type {
+  CategoryAttributeDto,
+  CategoryAttributesDto,
   CategoryDto,
   ListingCondition,
   ListingDetailDto,
@@ -11,7 +13,11 @@ import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { IdentityReader } from '../../identity/index.js';
 import type { CombinationPart } from '../domain/variation.js';
 import { installmentPlan } from '../domain/pricing.js';
+import { FeeSchedule } from './fee-schedule.js';
 import { listingPricing } from './listing-pricing.js';
+
+/** How many suggested values the listing form offers per attribute. */
+const SUGGESTED_VALUES = 30;
 
 /** The listing fields a summary card needs. */
 type SummaryRow = Prisma.ListingGetPayload<{
@@ -34,6 +40,7 @@ export class CatalogQueryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly identity: IdentityReader,
+    private readonly fees: FeeSchedule,
   ) {}
 
   async categoryTree(): Promise<CategoryDto[]> {
@@ -47,6 +54,52 @@ export class CatalogQueryService {
         .filter((c) => c.parentId === root.id)
         .map((c) => ({ id: c.id, name: c.name, parentId: c.parentId })),
     }));
+  }
+
+  /** The attributes a listing form asks for in a leaf category, with suggested values. */
+  async categoryAttributes(categoryId: string): Promise<CategoryAttributesDto> {
+    const category = await this.fees.leafCategory(categoryId);
+    const links = await this.prisma.client.categoryAttribute.findMany({
+      where: { categoryId },
+      orderBy: { position: 'asc' },
+      include: { attribute: true },
+    });
+    // The most used values of each attribute in this category (specifications and variations).
+    const used = await this.prisma.client.$queryRaw<{ attribute_id: string; value: string }[]>`
+      SELECT attribute_id, value FROM (
+        SELECT attribute_id, value,
+               row_number() OVER (PARTITION BY attribute_id ORDER BY count(*) DESC, value) AS rank
+          FROM (
+            SELECT a.attribute_id, a.value
+              FROM catalog.listing_attributes a
+              JOIN catalog.listings l ON l.id = a.listing_id
+             WHERE l.category_id = ${categoryId}
+            UNION ALL
+            SELECT part->>'attributeId', part->>'value'
+              FROM catalog.listing_variations v
+              JOIN catalog.listings l ON l.id = v.listing_id
+              CROSS JOIN jsonb_array_elements(v.combination) AS part
+             WHERE l.category_id = ${categoryId}
+          ) AS uses
+         GROUP BY attribute_id, value
+      ) AS ranked
+      WHERE rank <= ${SUGGESTED_VALUES}
+      ORDER BY attribute_id, rank`;
+    return {
+      category: { id: category.id, name: category.name },
+      path: category.path,
+      items: links.map((link) => ({
+        id: link.attributeId,
+        name: link.attribute.name,
+        type: link.attribute.type as CategoryAttributeDto['type'],
+        unit: link.attribute.unit,
+        required: link.required,
+        isVariation: link.isVariation,
+        suggestedValues: used
+          .filter((row) => row.attribute_id === link.attributeId)
+          .map((row) => row.value),
+      })),
+    };
   }
 
   async detail(id: string): Promise<ListingDetailDto> {
@@ -86,12 +139,15 @@ export class CatalogQueryService {
         offered.set(part.attributeId, values.add(part.value));
       }
     }
-    const installments = installmentPlan(listingPricing(row).price);
+    // Interest-free installments are what Premium pays for.
+    const installments =
+      row.listingType === 'premium' ? installmentPlan(listingPricing(row).price) : null;
     return {
       ...summary,
       description: row.description,
       soldQuantity: row.soldQuantity,
       status: row.status as ListingDetailDto['status'],
+      listingType: row.listingType as ListingDetailDto['listingType'],
       pictures: row.pictures.map((p) => p.url),
       categoryPath: [
         ...(category.parent ? [{ id: category.parent.id, name: category.parent.name }] : []),

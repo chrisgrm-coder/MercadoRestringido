@@ -5,18 +5,17 @@ import { OutboxService } from '../../../shared/events/outbox.service.js';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { type CombinationPart, variationLabel } from '../domain/variation.js';
+import { appendListingChanged } from './listing-events.js';
 import { type ListingPricing, listingPricing, toMoney } from './listing-pricing.js';
 
-/** Something a shopper sees in a listing changed (stock, sales, content, status). */
-export const LISTING_CHANGED = 'catalog.listing_changed';
-export interface ListingChangedPayload {
-  listingId: string;
-}
+export { LISTING_CHANGED, type ListingChangedPayload } from './listing-events.js';
 
 /** What search needs to index a listing. */
 export interface ListingSearchFacts extends ListingPricing {
   id: string;
   title: string;
+  /** classic | premium: Premium ranks first in relevance order. */
+  listingType: string;
   /** Only active listings can be found. */
   status: string;
   /** Leaf first, then its root. */
@@ -265,6 +264,7 @@ export class CatalogReader {
         id: row.id,
         title: row.title,
         status: row.status,
+        listingType: row.listingType,
         categoryIds: categories.map((c) => c.id),
         categoryNames: categories.map((c) => c.name),
         condition: row.condition,
@@ -307,11 +307,7 @@ export class CatalogReader {
   }
 
   private async changed(tx: Tx, listingId: string): Promise<void> {
-    await this.outbox.append<ListingChangedPayload>(tx, {
-      type: LISTING_CHANGED,
-      aggregate: `listing:${listingId}`,
-      payload: { listingId },
-    });
+    await appendListingChanged(this.outbox, tx, listingId);
   }
 }
 

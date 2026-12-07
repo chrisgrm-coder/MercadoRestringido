@@ -183,8 +183,11 @@ model Listing {
   soldQuantity       Int      @default(0) @map("sold_quantity")
   /// new | used
   condition          String   @default("new")
-  /// active | paused | closed
+  /// active | paused | closed (closed is final: the seller publishes again instead)
   status             String   @default("active")
+  /// classic | premium: Premium pays a higher fee (FeeRule) for more exposure in search and
+  /// interest-free installments on the product page.
+  listingType        String   @default("classic") @map("listing_type")
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -268,6 +271,29 @@ model ListingVariation {
 
   @@unique([listingId, combinationKey])
   @@map("listing_variations")
+  @@schema("catalog")
+}
+
+/**
+ * Selling fee per listing type, charged per unit sold. The most specific rule wins: the
+ * listing's leaf category, then its root, then the default (categoryId null).
+ * Rates are basis points (1200 = 12 %). Cheap items also pay a fixed fee per unit.
+ */
+model FeeRule {
+  id                 String  @id @default(uuid(7)) @db.Uuid
+  currency           String
+  /// classic | premium
+  listingType        String  @map("listing_type")
+  /// A root or leaf category; null for the default rule of the currency.
+  categoryId         String? @map("category_id")
+  rateBp             Int     @map("rate_bp")
+  /// Fixed fee per unit (minor units) for prices below `fixedFeeBelowMinor`.
+  fixedFeeMinor      BigInt  @default(0) @map("fixed_fee_minor")
+  fixedFeeBelowMinor BigInt  @default(0) @map("fixed_fee_below_minor")
+
+  /// NULLS NOT DISTINCT in the migration: one default rule per currency and type.
+  @@unique([currency, listingType, categoryId])
+  @@map("fee_rules")
   @@schema("catalog")
 }
 
@@ -420,6 +446,8 @@ model SearchListingDocument {
   freeShipping    Boolean  @map("free_shipping")
   hasDiscount     Boolean  @map("has_discount")
   soldQuantity    Int      @map("sold_quantity")
+  /// 2 for Premium, 1 for Classic: ranks first in relevance order.
+  exposure        Int      @default(1)
   listedAt        DateTime @map("listed_at") @db.Timestamptz(3)
   /// { attributeId: [values] }, variation values included.
   attrs           Json

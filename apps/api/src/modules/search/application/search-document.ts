@@ -25,6 +25,8 @@ export interface SearchDocument {
   condition: ListingCondition;
   availableQuantity: number;
   soldQuantity: number;
+  /** 2 for Premium, 1 for Classic: ranks first in relevance order. */
+  exposure: number;
   /** Epoch milliseconds. */
   listedAt: number;
   pictureUrl: string | null;
@@ -60,6 +62,7 @@ export function toSearchDocument(facts: ListingSearchFacts): SearchDocument {
     condition: facts.condition as ListingCondition,
     availableQuantity: facts.availableQuantity,
     soldQuantity: facts.soldQuantity,
+    exposure: facts.listingType === 'premium' ? 2 : 1,
     listedAt: facts.listedAt.getTime(),
     pictureUrl: facts.pictureUrl,
     attrs,

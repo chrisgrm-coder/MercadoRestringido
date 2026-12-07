@@ -92,6 +92,14 @@ export class SessionGuard implements CanActivate {
       context.getClass(),
     ]);
     if (required?.length && !required.some((role) => roles.includes(role))) {
+      // Selling is open to anyone: the UI sends them to turn seller mode on.
+      if (required.includes('seller')) {
+        throw new DomainProblem(
+          HttpStatus.FORBIDDEN,
+          'seller_mode_required',
+          'Turn seller mode on to do this.',
+        );
+      }
       throw new ForbiddenException('You do not have permission to do this.');
     }
     return true;

@@ -1,7 +1,7 @@
 /**
- * Questions and answers are public and must keep the sale inside the platform, so contact
- * details are not allowed (as on large marketplaces). Plain regexes: cheap, predictable and
- * easy to explain to the shopper; a determined user can still get around them.
+ * Questions, answers and listings are public and must keep the sale inside the platform, so
+ * contact details are not allowed (as on large marketplaces). Plain regexes: cheap, predictable
+ * and easy to explain to the user; a determined user can still get around them.
  */
 export type ContactKind = 'email' | 'phone' | 'url' | 'social';
 

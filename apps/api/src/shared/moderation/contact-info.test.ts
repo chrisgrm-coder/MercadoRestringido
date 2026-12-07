@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findContactInfo } from './moderation.js';
+import { findContactInfo } from './contact-info.js';
 
 describe('findContactInfo', () => {
   it.each([

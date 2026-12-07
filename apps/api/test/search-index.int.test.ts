@@ -28,6 +28,7 @@ function doc(overrides: Partial<SearchDocument> & Pick<SearchDocument, 'title'>)
     condition: 'new',
     availableQuantity: 5,
     soldQuantity: 0,
+    exposure: 1,
     listedAt: Date.UTC(2026, 0, seq),
     pictureUrl: null,
     attrs: {},
@@ -56,6 +57,7 @@ const DOCS: SearchDocument[] = [
   doc({
     title: 'Tenis Niño Kora usados',
     brand: 'Kora',
+    exposure: 2, // Premium
     price: 30_000,
     condition: 'used',
     attrs: { brand: ['Kora'], size: ['32'] },
@@ -104,14 +106,14 @@ function contract(
       expect(await index.count()).toBe(DOCS.length);
     });
 
-    it('browses by relevance (best sellers first) without text', async () => {
+    it('browses by relevance (Premium, then best sellers) without text', async () => {
       const result = await index.search(request());
       expect(result.total).toBe(4);
       expect(titles(result.hits)).toEqual([
+        'Tenis Niño Kora usados',
         'Teléfono Nova X',
         'Tenis Running Nova',
         'Tenis Urbanos Kora',
-        'Tenis Niño Kora usados',
       ]);
     });
 

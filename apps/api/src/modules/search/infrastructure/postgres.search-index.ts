@@ -11,7 +11,7 @@ import {
 } from '../application/search-index.js';
 
 const ORDER_BY: Record<ListingSort, Prisma.Sql> = {
-  relevance: Prisma.sql`sold_quantity DESC, listed_at DESC, id ASC`,
+  relevance: Prisma.sql`exposure DESC, sold_quantity DESC, listed_at DESC, id ASC`,
   price_asc: Prisma.sql`price ASC, id ASC`,
   price_desc: Prisma.sql`price DESC, id ASC`,
   newest: Prisma.sql`listed_at DESC, id ASC`,
@@ -199,6 +199,7 @@ function toRow(doc: SearchDocument): Prisma.SearchListingDocumentCreateInput {
     freeShipping: doc.freeShipping,
     hasDiscount: doc.hasDiscount,
     soldQuantity: doc.soldQuantity,
+    exposure: doc.exposure,
     listedAt: new Date(doc.listedAt),
     attrs: doc.attrs,
     document: doc as unknown as Prisma.InputJsonValue,

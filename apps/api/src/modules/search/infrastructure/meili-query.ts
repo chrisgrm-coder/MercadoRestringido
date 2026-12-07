@@ -26,6 +26,7 @@ export const MEILI_SETTINGS: Settings = {
     'attribute',
     'sort',
     'exactness',
+    'exposure:desc',
     'soldQuantity:desc',
     'listedAt:desc',
   ],

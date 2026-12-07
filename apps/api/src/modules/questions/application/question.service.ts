@@ -11,7 +11,7 @@ import { OutboxService } from '../../../shared/events/outbox.service.js';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { CatalogReader } from '../../catalog/index.js';
-import { findContactInfo } from '../domain/moderation.js';
+import { findContactInfo } from '../../../shared/moderation/contact-info.js';
 
 export const QUESTION_ASKED = 'questions.question_asked';
 export interface QuestionAskedPayload {

@@ -54,6 +54,7 @@ beforeAll(async () => {
   shoesId = await createListing(ctx, seller.id, {
     title: 'Tenis Aurora',
     categoryId: 'pd-shoes',
+    listingType: 'premium',
     priceMinor: 25_000_000n,
     originalPriceMinor: 30_000_000n,
     attributes: { pd_material: 'Lona' },
@@ -71,7 +72,7 @@ afterAll(async () => {
 });
 
 describe('GET /v1/listings/:id', () => {
-  it('shows specifications, variations, installments and the discount', async () => {
+  it('shows specifications, variations, Premium installments and the discount', async () => {
     const res = await ctx.http.inject({ method: 'GET', url: `/api/v1/listings/${shoesId}` });
     expect(res.statusCode).toBe(200);
     const detail = res.json();
@@ -85,6 +86,7 @@ describe('GET /v1/listings/:id', () => {
         { id: 'pd_color', name: 'Color', values: ['Negro', 'Blanco'] },
         { id: 'pd_size', name: 'Talla', values: ['40', '41'] },
       ],
+      listingType: 'premium',
       // COP 250,000: 6 interest-free installments of 41,666.67.
       installments: { count: 6, amount: { amount: '4166667', currency: 'COP' } },
     });

@@ -54,6 +54,46 @@ function slug(value: string): string {
     .replace(/[^a-z0-9]+/g, '-');
 }
 
+/**
+ * Premium for every listing with variations and one in three of the rest, so search shows a
+ * mix and the product page shows installments on Premium listings.
+ */
+function demoListingType(listing: SeedListing): 'classic' | 'premium' {
+  return listing.variations.length > 0 || Number(listing.id.slice(-12)) % 3 === 0
+    ? 'premium'
+    : 'classic';
+}
+
+/** Simulated per-category fees (basis points) on top of the defaults the migration adds. */
+const DEMO_FEE_OVERRIDES: { categoryId: string; classic: number; premium: number }[] = [
+  { categoryId: 'electronics', classic: 1100, premium: 1550 },
+  { categoryId: 'fashion', classic: 1400, premium: 1850 },
+  { categoryId: 'beauty', classic: 1300, premium: 1750 },
+];
+
+async function seedFeeRules(prisma: PrismaClient, currency: string): Promise<void> {
+  const defaults = await prisma.feeRule.findMany({ where: { currency, categoryId: null } });
+  for (const override of DEMO_FEE_OVERRIDES) {
+    for (const listingType of ['classic', 'premium'] as const) {
+      const base = defaults.find((rule) => rule.listingType === listingType);
+      if (!base) throw new Error(`Missing default ${listingType} fee rule for ${currency}`);
+      await prisma.feeRule.deleteMany({
+        where: { currency, listingType, categoryId: override.categoryId },
+      });
+      await prisma.feeRule.create({
+        data: {
+          currency,
+          listingType,
+          categoryId: override.categoryId,
+          rateBp: override[listingType],
+          fixedFeeMinor: base.fixedFeeMinor,
+          fixedFeeBelowMinor: base.fixedFeeBelowMinor,
+        },
+      });
+    }
+  }
+}
+
 const DEMO_SELLER_SINCE = new Date('2025-03-01T15:00:00Z');
 
 async function seedUsers(prisma: PrismaClient, auth: ReturnType<typeof createAuth>) {
@@ -174,6 +214,7 @@ async function seedListing(
       : null,
     currency,
     condition: listing.condition,
+    listingType: demoListingType(listing),
   };
 
   const exists = await prisma.listing.findUnique({
@@ -285,6 +326,7 @@ async function main(): Promise<void> {
     }
 
     await seedCatalogStructure(prisma);
+    await seedFeeRules(prisma, env.SITE_CURRENCY);
 
     const categoryNames = new Map(
       CATALOG.flatMap((root) => root.leaves.map((leaf) => [leaf.id, leaf.name] as const)),

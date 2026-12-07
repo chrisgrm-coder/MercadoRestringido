@@ -85,6 +85,9 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
    see). A nickname someone else has is refused.
 3. **Direcciones** (addresses): add, edit, delete and pick the default address. Past orders
    keep the address they were sent to.
+4. Listings are **Clásica** (classic) or **Premium**: Premium pays a higher simulated fee, shows
+   first in search and offers interest-free installments. Until the listing wizard arrives, the
+   selling API can be tried from http://localhost:4000/docs (tag `selling`).
 
 Demo users (password `Password123!`, all emails verified):
 

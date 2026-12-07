@@ -30,16 +30,16 @@
 
 ## Releases
 
-| Release  | Scope                                                                                                                                                | Hours | Weekly Pro % | Status      |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------ | ----------- |
-| Phase 0  | Foundations: monorepo, Nest/Next, Prisma, auth base, Money, outbox + event bus, pg-boss, simulated clock, Mailpit, CI, lint                          | 30    | ~90 %        | ✅ done     |
-| **v0.1** | Vertical slice: public home, search, product page; sign-up/sign-in on demand; checkout with email check, address, simulated card; my purchases/sales | 24    | ~72 %        | ✅ done     |
-| v0.1.1   | Spanish (es-CO) storefront with COP, i18n dictionaries, Colombian addresses                                                                          | 9     | ~27 %        | ✅ done     |
-| v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | ✅ done     |
-| v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       | ⏳ A of A–E |
-| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       |             |
-| v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |             |
-| v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |             |
+| Release  | Scope                                                                                                                                                | Hours | Weekly Pro % | Status        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------ | ------------- |
+| Phase 0  | Foundations: monorepo, Nest/Next, Prisma, auth base, Money, outbox + event bus, pg-boss, simulated clock, Mailpit, CI, lint                          | 30    | ~90 %        | ✅ done       |
+| **v0.1** | Vertical slice: public home, search, product page; sign-up/sign-in on demand; checkout with email check, address, simulated card; my purchases/sales | 24    | ~72 %        | ✅ done       |
+| v0.1.1   | Spanish (es-CO) storefront with COP, i18n dictionaries, Colombian addresses                                                                          | 9     | ~27 %        | ✅ done       |
+| v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | ✅ done       |
+| v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       | ⏳ A–B of A–E |
+| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       |               |
+| v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |               |
+| v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |               |
 
 The order follows [fidelity-gaps.md](fidelity-gaps.md): the releases that make the site feel most
 like Mercado Libre per hour come first. v0.1.1 was not in the original estimate (+9 h).
@@ -151,6 +151,14 @@ Known limitations added in v0.2:
   simultaneous questions can exceed it by one.
 - Search freshness depends on the outbox relay: a stock change shows up in search a moment later.
 
+Known limitations added in v0.3:
+
+- A seller's stock edit sets an absolute number; a payment rejected afterwards still gives its
+  reserved units back on top of it.
+- A listing that sells its last unit stays active with no stock (no automatic "paused: out of
+  stock" yet).
+- The sale fee is shown to the seller but not yet charged: the wallet and ledger come in v0.4.
+
 ## v0.3 — progress
 
 **"Anyone can sell"** (phases 1 and 3), one commit per block:
@@ -163,7 +171,20 @@ Known limitations added in v0.2:
     default). Someone else's address answers 404.
   - Web: public **Vender** page that asks only for what is missing (account → verified email →
     terms), "Mi cuenta" side navigation, **Mi perfil** and **Direcciones**.
-- B. `FeeRule` Classic/Premium fees (basis points) and the listing create/edit/pause API.
+- ✅ B. Listing types, fees and the seller's listing API:
+  - `catalog.fee_rules`: rate in basis points plus a fixed fee per unit below a price, per
+    currency and listing type; the leaf category's rule wins, then the root's, then the default.
+    The migration adds the COP defaults (Classic 12 %, Premium 16.5 %, COP 2,900 below
+    COP 60,000); the demo seed adds overrides for electronics, fashion and beauty.
+  - Premium ranks first in relevance (`exposure` in both search backends) and is the only
+    type with interest-free installments on the product page.
+  - `GET /listing-types` (fee, net and installments for a price), `GET /categories/:id/attributes`
+    (with suggested values), `POST /listings`, `PATCH /listings/:id`,
+    `POST /listings/:id/{pause,activate,close}`, `GET /me/listings` (fees and status counts).
+  - Rules: leaf categories only, the category's attributes (required ones, numbers parsed),
+    consistent and unique variations, no contact details, discount above the price, title and
+    condition locked after the first sale, closed is final, activating needs stock. Non-sellers
+    get 403 `seller_mode_required`; someone else's listing answers 404.
 - C. Picture upload processed locally with sharp (resize, WebP) to local disk.
 - D. Listing wizard and "Mis publicaciones" (pause, reactivate, quick edit of price and stock).
 - E. E2E: a new user becomes a seller, publishes, and the listing shows up in search.

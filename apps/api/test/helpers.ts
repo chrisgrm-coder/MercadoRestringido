@@ -87,6 +87,8 @@ export interface TestListingOptions {
   stock?: number;
   title?: string;
   condition?: 'new' | 'used';
+  /** Defaults to classic (no installments on the product page). */
+  listingType?: 'classic' | 'premium';
   /** Defaults to `test-leaf` (child of `test-root`); any other category must exist. */
   categoryId?: string;
   attributes?: Record<string, string>;
@@ -124,6 +126,7 @@ export async function createListing(
       originalPriceMinor: options.originalPriceMinor ?? null,
       currency: 'COP',
       condition: options.condition ?? 'new',
+      listingType: options.listingType ?? 'classic',
       availableQuantity: options.variations
         ? options.variations.reduce((sum, v) => sum + v.stock, 0)
         : (options.stock ?? 5),
