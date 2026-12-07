@@ -147,7 +147,7 @@ describe('fees and category attributes (public)', () => {
         fixedFee: null,
         fee: cop(16_500),
         net: cop(83_500),
-        installments: { count: 3, amount: { amount: '3333334', currency: 'COP' } },
+        installments: { count: 3, amount: { amount: '3333400', currency: 'COP' } },
       },
     ]);
   });

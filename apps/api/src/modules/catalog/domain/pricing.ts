@@ -1,4 +1,4 @@
-import { type CurrencyCode, Money } from '@mr/money';
+import { cashUnitOf, type CurrencyCode, Money } from '@mr/money';
 
 /**
  * Whole-number discount shown as "% OFF", or null when there is no real discount.
@@ -31,7 +31,10 @@ const INSTALLMENT_TIERS: Partial<Record<CurrencyCode, [minMajor: string, count: 
 
 export interface InstallmentPlan {
   count: number;
-  /** The largest installment (remainders go to the first ones, so this is what is shown). */
+  /**
+   * The largest installment, in whole cash units (pesos for COP): remainders go to the first
+   * ones, so this is what is shown.
+   */
   amount: Money;
 }
 
@@ -41,5 +44,8 @@ export function installmentPlan(price: Money): InstallmentPlan | null {
   );
   if (!tier) return null;
   const [, count] = tier;
-  return { count, amount: price.splitInto(count)[0]! };
+  const unit = BigInt(cashUnitOf(price.currency));
+  const units = (price.amount + unit - 1n) / unit; // a price with cents counts as the next peso
+  const largest = (units + BigInt(count) - 1n) / BigInt(count);
+  return { count, amount: Money.of(largest * unit, price.currency) };
 }

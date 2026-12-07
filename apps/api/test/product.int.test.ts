@@ -88,7 +88,7 @@ describe('GET /v1/listings/:id', () => {
       ],
       listingType: 'premium',
       // COP 250,000: 6 interest-free installments of 41,666.67.
-      installments: { count: 6, amount: { amount: '4166667', currency: 'COP' } },
+      installments: { count: 6, amount: { amount: '4166700', currency: 'COP' } },
     });
     expect(detail.variations).toHaveLength(3);
     expect(detail.variations[0]).toMatchObject({ availableQuantity: 2, pictureUrl: '/negro.svg' });

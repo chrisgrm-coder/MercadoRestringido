@@ -21,6 +21,8 @@ describe('installmentPlan', () => {
     const plan = installmentPlan(cop('1299900'))!;
     expect(plan.count).toBe(12);
     expect(plan.amount.toMajorString()).toBe('108325.00');
+    // 259,900 / 6 = 43,316.67: whole pesos, so the first ones are 43,317
+    expect(installmentPlan(cop('259900'))?.amount.toMajorString()).toBe('43317.00');
     expect(installmentPlan(cop('259900'))?.count).toBe(6);
     expect(installmentPlan(cop('64900'))?.count).toBe(3);
   });

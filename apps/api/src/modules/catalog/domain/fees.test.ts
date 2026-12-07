@@ -27,10 +27,15 @@ describe('saleFee', () => {
     expect(fixedFee?.equals(cop('2900'))).toBe(true);
   });
 
-  it('rounds half-even to the minor unit', () => {
-    // 1,650 bp of COP 999.99 = 164.99835 -> 165.00
-    const { fee } = saleFee(cop('999.99'), rule({ rateBp: 1650, fixedFee: cop('0') }));
-    expect(fee.equals(cop('165'))).toBe(true);
+  it('rounds half-even to whole pesos', () => {
+    // 1,650 bp of COP 92,900 = 15,328.50 -> 15,328; of 92,700 = 15,295.50 -> 15,296
+    const free = rule({ rateBp: 1650, fixedFee: cop('0') });
+    expect(saleFee(cop('92900'), free).fee.equals(cop('15328'))).toBe(true);
+    expect(saleFee(cop('92700'), free).fee.equals(cop('15296'))).toBe(true);
+    // 1,200 bp of COP 999.99 = 119.99988 -> 120, and the seller keeps 879.99
+    const { fee, net } = saleFee(cop('999.99'), rule({ fixedFee: cop('0') }));
+    expect(fee.equals(cop('120'))).toBe(true);
+    expect(net.equals(cop('879.99'))).toBe(true);
   });
 
   it('never charges more than the price', () => {

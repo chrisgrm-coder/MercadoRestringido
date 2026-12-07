@@ -180,7 +180,9 @@ Known limitations added in v0.3:
   - `catalog.fee_rules`: rate in basis points plus a fixed fee per unit below a price, per
     currency and listing type; the leaf category's rule wins, then the root's, then the default.
     The migration adds the COP defaults (Classic 12 %, Premium 16.5 %, COP 2,900 below
-    COP 60,000); the demo seed adds overrides for electronics, fashion and beauty.
+    COP 60,000); the demo seed adds overrides for electronics, fashion and beauty. Fees and
+    installments are whole pesos (`@mr/money` cash unit; half-even for fees, the first
+    installments take the remainder).
   - Premium ranks first in relevance (`exposure` in both search backends) and is the only
     type with interest-free installments on the product page.
   - `GET /listing-types` (fee, net and installments for a price), `GET /categories/:id/attributes`

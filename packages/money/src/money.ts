@@ -1,4 +1,4 @@
-import { type CurrencyCode, exponentOf, isCurrencyCode } from './currency.js';
+import { cashUnitOf, type CurrencyCode, exponentOf, isCurrencyCode } from './currency.js';
 
 /** Basis points: 1 bp = 0.01 %, so 10_000 bps = 100 %. Used for fees and rates. */
 export type BasisPoints = number;
@@ -85,6 +85,13 @@ export class Money {
   percentage(bps: BasisPoints): Money {
     if (!Number.isInteger(bps)) throw new RangeError(`Basis points must be an integer, got ${bps}`);
     return new Money(divideHalfEven(this.amount * BigInt(bps), 10_000n), this.currency);
+  }
+
+  /** Rounds half-even to the currency's cash unit (whole pesos for COP). */
+  roundToCashUnit(): Money {
+    const unit = BigInt(cashUnitOf(this.currency));
+    if (unit === 1n) return this;
+    return new Money(divideHalfEven(this.amount, unit) * unit, this.currency);
   }
 
   /**

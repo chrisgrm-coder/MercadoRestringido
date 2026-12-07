@@ -88,3 +88,13 @@ describe('divideHalfEven', () => {
     expect(divideHalfEven(n, d)).toBe(expected);
   });
 });
+
+describe('roundToCashUnit', () => {
+  it('rounds COP to whole pesos, half to even, and leaves other currencies alone', () => {
+    expect(Money.of(7_850_050, 'COP').roundToCashUnit().amount).toBe(7_850_000n); // 78.500,50
+    expect(Money.of(7_850_150, 'COP').roundToCashUnit().amount).toBe(7_850_200n); // 78.501,50
+    expect(Money.of(7_850_051, 'COP').roundToCashUnit().amount).toBe(7_850_100n);
+    expect(Money.of(-150, 'COP').roundToCashUnit().amount).toBe(-200n);
+    expect(Money.of(1_999, 'USD').roundToCashUnit().amount).toBe(1_999n);
+  });
+});

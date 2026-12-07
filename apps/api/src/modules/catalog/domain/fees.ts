@@ -40,11 +40,14 @@ export interface SaleFee {
   net: Money;
 }
 
-/** Fee per unit: the percentage (half-even rounding) plus the fixed fee for cheap items. */
+/**
+ * Fee per unit: the percentage, rounded half-even to the currency's cash unit (whole pesos for
+ * COP), plus the fixed fee for cheap items.
+ */
 export function saleFee(unitPrice: Money, rule: FeeRule): SaleFee {
   const fixedFee =
     unitPrice.lessThan(rule.fixedFeeBelow) && rule.fixedFee.isPositive() ? rule.fixedFee : null;
-  let fee = unitPrice.percentage(rule.rateBp);
+  let fee = unitPrice.percentage(rule.rateBp).roundToCashUnit();
   if (fixedFee) fee = fee.add(fixedFee);
   if (fee.greaterThan(unitPrice)) fee = unitPrice;
   return { fee, fixedFee, net: unitPrice.subtract(fee) };
