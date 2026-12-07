@@ -1,6 +1,6 @@
 import type { ListingSummaryDto } from '@mr/contracts';
 import Link from 'next/link';
-import { getDictionary } from '@/i18n';
+import { fill, getDictionary } from '@/i18n';
 import { formatMoney } from '@/lib/format';
 
 const t = getDictionary().listing;
@@ -24,7 +24,23 @@ export function ListingCard({ listing }: { listing: ListingSummaryDto }) {
         )}
       </div>
       <div className="space-y-1 border-t p-3">
-        <p className="text-xl font-medium">{formatMoney(listing.price)}</p>
+        {listing.originalPrice && (
+          <p className="text-xs text-muted-foreground">
+            <span className="sr-only">{t.previousPrice} </span>
+            <s>{formatMoney(listing.originalPrice)}</s>
+          </p>
+        )}
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-xl font-medium">{formatMoney(listing.price)}</span>
+          {listing.discountPercent !== null && (
+            <span className="text-sm text-success">
+              {fill(t.discountOff, { percent: listing.discountPercent })}
+            </span>
+          )}
+        </p>
+        {listing.freeShipping && (
+          <p className="text-sm font-medium text-success">{t.freeShipping}</p>
+        )}
         <p className="line-clamp-2 text-sm text-muted-foreground group-hover:text-foreground">
           {listing.title}
         </p>

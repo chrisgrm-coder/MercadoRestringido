@@ -1,9 +1,11 @@
-import type { CategoryTreeDto, ListingPageDto, ListingSort } from '@mr/contracts';
+import type { ListingPageDto } from '@mr/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ListingGrid } from '@/components/catalog/listing-card';
+import { AppliedFilters, SearchFilters } from '@/components/search/search-filters';
 import { fill, getDictionary, plural } from '@/i18n';
 import { apiGet } from '@/lib/api';
+import { SORTS, parseSearchState, searchHref, toQuery } from '@/lib/search-params';
 import { cn } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
@@ -11,126 +13,58 @@ export const dynamic = 'force-dynamic';
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 const t = getDictionary().search;
-
-const SORTS: { value: ListingSort; label: string }[] = (
-  ['relevance', 'price_asc', 'price_desc', 'newest'] as const
-).map((value) => ({ value, label: t.sorts[value] }));
-
-function one(value: string | string[] | undefined): string | undefined {
-  return (Array.isArray(value) ? value[0] : value)?.trim() || undefined;
-}
+const PAGE_SIZE = 24;
 
 export async function generateMetadata({
   searchParams,
 }: {
   searchParams: SearchParams;
 }): Promise<Metadata> {
-  const q = one((await searchParams).q);
+  const { q } = parseSearchState(await searchParams);
   return { title: q ? fill(t.metaResults, { q }) : t.metaBrowse };
 }
 
 export default async function SearchPage({ searchParams }: { searchParams: SearchParams }) {
-  const params = await searchParams;
-  const q = one(params.q);
-  const category = one(params.category);
-  const sort = (SORTS.find((s) => s.value === one(params.sort))?.value ??
-    'relevance') as ListingSort;
-  const page = Math.max(1, Number(one(params.page)) || 1);
+  const state = parseSearchState(await searchParams);
+  const results = await apiGet<ListingPageDto>(
+    `/api/v1/listings?${toQuery(state, { limit: String(PAGE_SIZE) })}`,
+  );
 
-  const query = new URLSearchParams({ sort, page: String(page), limit: '24' });
-  if (q) query.set('q', q);
-  if (category) query.set('category', category);
-
-  const [results, tree] = await Promise.all([
-    apiGet<ListingPageDto>(`/api/v1/listings?${query}`),
-    apiGet<CategoryTreeDto>('/api/v1/categories'),
-  ]);
-
-  const href = (changes: Record<string, string | undefined>) => {
-    const next = new URLSearchParams();
-    const merged = { q, category, sort, ...changes };
-    for (const [key, value] of Object.entries(merged)) {
-      if (value && !(key === 'sort' && value === 'relevance')) next.set(key, value);
-    }
-    return `/search?${next}`;
-  };
-
-  const flat = tree?.items.flatMap((root) => [root, ...(root.children ?? [])]) ?? [];
-  const currentCategory = flat.find((c) => c.id === category);
+  const categoryName = results?.appliedFilters.find((f) => f.param === 'category')?.label;
+  const title = state.q ? `“${state.q}”` : (categoryName ?? t.allProducts);
   const totalPages = results ? Math.max(1, Math.ceil(results.total / results.limit)) : 1;
 
   return (
-    <div className="grid gap-8 md:grid-cols-[220px_1fr]">
+    <div className="grid gap-8 md:grid-cols-[240px_1fr]">
       <aside className="space-y-6 text-sm">
         <div>
-          <h1 className="text-xl font-semibold">
-            {q ? `“${q}”` : (currentCategory?.name ?? t.allProducts)}
-          </h1>
+          <h1 className="text-xl font-semibold">{title}</h1>
           {results && (
             <p className="text-muted-foreground" data-testid="result-count">
               {plural(results.total, t.resultOne, t.resultOther)}
             </p>
           )}
         </div>
-        <nav aria-label={t.filterByCategory} className="space-y-2">
-          <h2 className="font-medium">{t.categories}</h2>
-          <ul className="space-y-1">
-            <li>
-              <Link
-                href={href({ category: undefined, page: undefined })}
-                className={cn('hover:underline', !category && 'font-medium text-primary')}
-              >
-                {t.all}
-              </Link>
-            </li>
-            {tree?.items.map((root) => (
-              <li key={root.id}>
-                <Link
-                  href={href({ category: root.id, page: undefined })}
-                  className={cn(
-                    'hover:underline',
-                    category === root.id && 'font-medium text-primary',
-                  )}
-                >
-                  {root.name}
-                </Link>
-                <ul className="ml-3 mt-1 space-y-1">
-                  {root.children?.map((child) => (
-                    <li key={child.id}>
-                      <Link
-                        href={href({ category: child.id, page: undefined })}
-                        className={cn(
-                          'text-muted-foreground hover:underline',
-                          category === child.id && 'font-medium text-primary',
-                        )}
-                      >
-                        {child.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        {results && <AppliedFilters state={state} applied={results.appliedFilters} />}
+        {results && <SearchFilters state={state} results={results} />}
       </aside>
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
           <span className="text-muted-foreground">{t.sortBy}</span>
-          {SORTS.map((option) => (
+          {SORTS.map((sort) => (
             <Link
-              key={option.value}
-              href={href({ sort: option.value, page: undefined })}
-              aria-current={sort === option.value ? 'true' : undefined}
+              key={sort}
+              href={searchHref(state, { sort })}
+              aria-current={state.sort === sort ? 'true' : undefined}
               className={cn(
                 'rounded-full px-3 py-1',
-                sort === option.value
+                state.sort === sort
                   ? 'bg-primary text-primary-foreground'
                   : 'bg-card hover:bg-muted',
               )}
             >
-              {option.label}
+              {t.sorts[sort]}
             </Link>
           ))}
         </div>
@@ -146,9 +80,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 
         {results && totalPages > 1 && (
           <nav aria-label={t.pages} className="flex items-center justify-center gap-4 text-sm">
-            {page > 1 ? (
+            {state.page > 1 ? (
               <Link
-                href={href({ page: String(page - 1) })}
+                href={searchHref(state, { page: state.page - 1 })}
                 className="text-primary hover:underline"
               >
                 {t.previous}
@@ -156,10 +90,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             ) : (
               <span className="text-muted-foreground">{t.previous}</span>
             )}
-            <span>{fill(t.pageOf, { page, total: totalPages })}</span>
-            {page < totalPages ? (
+            <span>{fill(t.pageOf, { page: state.page, total: totalPages })}</span>
+            {state.page < totalPages ? (
               <Link
-                href={href({ page: String(page + 1) })}
+                href={searchHref(state, { page: state.page + 1 })}
                 className="text-primary hover:underline"
               >
                 {t.next}

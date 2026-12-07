@@ -1,8 +1,7 @@
 import type { CategoryTreeDto } from '@mr/contracts';
-import { Search } from 'lucide-react';
 import Link from 'next/link';
 import { UserMenu } from '@/components/auth/user-menu';
-import { Button } from '@/components/ui/button';
+import { SearchBox } from '@/components/search/search-box';
 import { getDictionary } from '@/i18n';
 import { apiGet, getCurrentUser } from '@/lib/api';
 
@@ -19,28 +18,14 @@ export async function SiteHeader() {
         <Link href="/" className="text-lg font-bold tracking-tight">
           Mercado<span className="text-accent">Restringido</span>
         </Link>
-        <form
-          action="/search"
-          role="search"
-          className="flex flex-1 items-center rounded-md bg-card shadow-sm"
-        >
-          <input
-            name="q"
-            type="search"
-            placeholder={t.searchPlaceholder}
-            aria-label={t.searchLabel}
-            className="h-10 flex-1 rounded-md bg-transparent px-3 text-sm text-foreground outline-none"
-          />
-          <Button
-            type="submit"
-            variant="ghost"
-            size="icon"
-            aria-label={t.searchButton}
-            className="text-muted-foreground"
-          >
-            <Search className="size-4" />
-          </Button>
-        </form>
+        <SearchBox
+          copy={{
+            placeholder: t.searchPlaceholder,
+            label: t.searchLabel,
+            button: t.searchButton,
+            suggestions: getDictionary().search.suggestions,
+          }}
+        />
         <nav className="flex items-center gap-4 text-sm" aria-label={t.accountNav}>
           {user ? (
             <UserMenu

@@ -13,7 +13,7 @@ test('a guest finds a product, signs up at checkout and buys it', async ({ page,
   // Browse and search: no sign-in needed.
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Lo más popular' })).toBeVisible();
-  await page.getByRole('searchbox', { name: 'Buscar productos' }).fill('funda');
+  await page.getByRole('combobox', { name: 'Buscar productos' }).fill('funda');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/search\?q=funda/);
   await page.getByTestId('listing-card').filter({ hasText: 'Funda antigolpes' }).click();

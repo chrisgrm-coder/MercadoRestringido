@@ -8,7 +8,7 @@ test('the home page is a public Spanish storefront backed by the API', async ({
   await expect(page.locator('html')).toHaveAttribute('lang', 'es-CO');
   await expect(page.getByRole('heading', { name: 'Lo más popular' })).toBeVisible();
   await expect(page.getByTestId('listing-card').first()).toBeVisible();
-  await expect(page.getByRole('searchbox', { name: 'Buscar productos' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Buscar productos' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ingresa' })).toBeVisible();
 
   // Same-origin proxy: the browser-facing origin forwards /api/* to NestJS.

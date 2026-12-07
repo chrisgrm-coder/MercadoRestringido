@@ -1,6 +1,6 @@
 import type { MoneyDto } from '@mr/contracts';
 import { Money } from '@mr/money';
-import { DEFAULT_LOCALE } from '@/i18n/config';
+import { DEFAULT_LOCALE, DEFAULT_SITE, SITES } from '@/i18n/config';
 
 const LOCALE = DEFAULT_LOCALE;
 
@@ -19,4 +19,11 @@ export function formatDate(iso: string): string {
 export function safeNext(next: string | null | undefined, fallback = '/'): string {
   if (!next || !next.startsWith('/') || next.startsWith('//')) return fallback;
   return next;
+}
+
+/** Formats a whole amount in the site currency's major units, e.g. 110000 -> "$ 110.000". */
+export function formatMajor(value: number): string {
+  return Money.fromMajor(String(Math.round(value)), SITES[DEFAULT_SITE].currency).format(LOCALE, {
+    hideZeroFraction: true,
+  });
 }

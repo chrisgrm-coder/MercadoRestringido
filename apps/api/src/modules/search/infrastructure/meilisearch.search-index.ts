@@ -55,7 +55,11 @@ export class MeilisearchSearchIndex extends SearchIndex {
   async replaceAll(documents: SearchDocument[]): Promise<void> {
     await this.index();
     const staging = `${this.uid}_staging`;
-    await this.call(() => this.client.deleteIndexIfExists(staging));
+    // A leftover from an interrupted rebuild. Deleting a missing index logs an error in
+    // Meilisearch, so check first.
+    if (await this.exists(staging)) {
+      await this.call(() => this.client.deleteIndexIfExists(staging));
+    }
     await this.run(this.client.createIndex(staging, { primaryKey: 'id' }), true);
     const index = this.client.index<SearchDocument>(staging);
     await this.run(index.updateSettings(MEILI_SETTINGS), true);
@@ -155,13 +159,20 @@ export class MeilisearchSearchIndex extends SearchIndex {
     return this.client.index<SearchDocument>(this.uid);
   }
 
-  private async ensureIndex(): Promise<void> {
+  private async exists(uid: string): Promise<boolean> {
     try {
-      await this.client.index(this.uid).getRawInfo();
+      await this.client.index(uid).getRawInfo();
+      return true;
     } catch (error) {
-      if (!(error instanceof MeilisearchApiError) || error.cause?.code !== 'index_not_found') {
-        throw this.unavailable(error);
+      if (error instanceof MeilisearchApiError && error.cause?.code === 'index_not_found') {
+        return false;
       }
+      throw this.unavailable(error);
+    }
+  }
+
+  private async ensureIndex(): Promise<void> {
+    if (!(await this.exists(this.uid))) {
       await this.run(this.client.createIndex(this.uid, { primaryKey: 'id' }), true);
     }
     // Settings updates are idempotent: an unchanged setting costs nothing.
