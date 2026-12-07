@@ -30,16 +30,16 @@
 
 ## Releases
 
-| Release  | Scope                                                                                                                                                | Hours | Weekly Pro % | Status      |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------ | ----------- |
-| Phase 0  | Foundations: monorepo, Nest/Next, Prisma, auth base, Money, outbox + event bus, pg-boss, simulated clock, Mailpit, CI, lint                          | 30    | ~90 %        | ✅ done     |
-| **v0.1** | Vertical slice: public home, search, product page; sign-up/sign-in on demand; checkout with email check, address, simulated card; my purchases/sales | 24    | ~72 %        | ✅ done     |
-| v0.1.1   | Spanish (es-CO) storefront with COP, i18n dictionaries, Colombian addresses                                                                          | 9     | ~27 %        | ✅ done     |
-| v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | in progress |
-| v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       |             |
-| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       |             |
-| v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |             |
-| v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |             |
+| Release  | Scope                                                                                                                                                | Hours | Weekly Pro % | Status  |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------ | ------- |
+| Phase 0  | Foundations: monorepo, Nest/Next, Prisma, auth base, Money, outbox + event bus, pg-boss, simulated clock, Mailpit, CI, lint                          | 30    | ~90 %        | ✅ done |
+| **v0.1** | Vertical slice: public home, search, product page; sign-up/sign-in on demand; checkout with email check, address, simulated card; my purchases/sales | 24    | ~72 %        | ✅ done |
+| v0.1.1   | Spanish (es-CO) storefront with COP, i18n dictionaries, Colombian addresses                                                                          | 9     | ~27 %        | ✅ done |
+| v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | done    |
+| v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       |         |
+| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       |         |
+| v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |         |
+| v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |         |
 
 The order follows [fidelity-gaps.md](fidelity-gaps.md): the releases that make the site feel most
 like Mercado Libre per hour come first. v0.1.1 was not in the original estimate (+9 h).
@@ -140,7 +140,10 @@ Known limitations, to be addressed in later releases:
 - ✅ Questions and answers (phase 10): verified buyers ask, only the seller answers (once), regex
   moderation rejects contact details, emails on both sides, a seller inbox at
   `/account/questions`.
-- ⏳ Category mega-menu and footer.
+- ✅ Category mega-menu (hover, click and keyboard), shortcuts (deals, free shipping, newest)
+  and a footer with categories, account and project links.
+- ✅ Forms (sign-in, checkout, questions) use React form actions: a submit before hydration is
+  replayed instead of being sent natively (which put the text, or a password, in the URL).
 
 Known limitations added in v0.2:
 

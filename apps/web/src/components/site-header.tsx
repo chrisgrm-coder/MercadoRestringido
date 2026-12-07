@@ -1,9 +1,17 @@
 import type { CategoryTreeDto } from '@mr/contracts';
 import Link from 'next/link';
 import { UserMenu } from '@/components/auth/user-menu';
+import { CategoryMenu } from '@/components/category-menu';
 import { SearchBox } from '@/components/search/search-box';
 import { getDictionary } from '@/i18n';
 import { apiGet, getCurrentUser } from '@/lib/api';
+
+/** Shortcuts next to the mega-menu: searches every shopper uses. */
+const QUICK_LINKS = [
+  { href: '/search?discount=1', label: 'deals' },
+  { href: '/search?shipping=free', label: 'freeShipping' },
+  { href: '/search?sort=newest', label: 'newest' },
+] as const;
 
 export async function SiteHeader() {
   const t = getDictionary().header;
@@ -44,22 +52,26 @@ export async function SiteHeader() {
           )}
         </nav>
       </div>
-      {categories && (
-        <nav
-          aria-label={t.categoriesNav}
-          className="mx-auto flex max-w-6xl gap-5 px-4 pb-2 text-sm"
-        >
-          {categories.items.map((category) => (
-            <Link
-              key={category.id}
-              href={`/search?category=${category.id}`}
-              className="text-primary-foreground/85 hover:text-primary-foreground hover:underline"
-            >
-              {category.name}
-            </Link>
-          ))}
-        </nav>
-      )}
+      <nav
+        aria-label={t.categoriesNav}
+        className="mx-auto flex max-w-6xl items-center gap-5 px-4 pb-2 text-sm"
+      >
+        {categories && categories.items.length > 0 && (
+          <CategoryMenu
+            categories={categories.items}
+            copy={{ label: t.categoriesNav, seeAll: t.seeAllCategory }}
+          />
+        )}
+        {QUICK_LINKS.map(({ href, label }) => (
+          <Link
+            key={href}
+            href={href}
+            className="text-primary-foreground/85 hover:text-primary-foreground hover:underline"
+          >
+            {t.quickLinks[label]}
+          </Link>
+        ))}
+      </nav>
     </header>
   );
 }

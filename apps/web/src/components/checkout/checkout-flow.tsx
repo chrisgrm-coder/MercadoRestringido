@@ -11,16 +11,18 @@ import {
 } from '@mr/contracts';
 import { CheckCircle2, MailCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SubmitButton } from '@/components/ui/submit-button';
 import { authClient } from '@/lib/auth-client';
 import { errorMessage, fill, getDictionary } from '@/i18n';
 import { ApiError, postJson } from '@/lib/client-api';
 import { formatMoney } from '@/lib/format';
+import { useKeptValues } from '@/lib/use-kept-values';
 
 type Step = 'address' | 'payment';
 type Errors = Record<string, string>;
@@ -125,19 +127,18 @@ function AddressStep({
   const [selected, setSelected] = useState<string>(addresses[0]?.id ?? 'new');
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const kept = useKeptValues();
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  // Form actions (not onSubmit): a submit before hydration is replayed, never sent natively.
+  async function submit(formData: FormData) {
     setFormError(null);
     let target: { addressId: string } | { newAddress: AddressInput };
     if (selected === 'new') {
-      const raw = Object.fromEntries(
-        [...new FormData(event.currentTarget)].filter(([, v]) => v !== ''),
-      );
+      const raw = Object.fromEntries([...formData].filter(([, v]) => v !== ''));
       const parsed = AddressInputSchema.safeParse(raw);
       if (!parsed.success) {
         setErrors(toErrors(parsed.error.issues));
+        kept.keep(formData);
         return;
       }
       target = { newAddress: parsed.data };
@@ -145,7 +146,6 @@ function AddressStep({
       target = { addressId: selected };
     }
     setErrors({});
-    setPending(true);
     try {
       onPlaced(
         await postJson<OrderDto>('/api/v1/orders', {
@@ -157,8 +157,7 @@ function AddressStep({
       );
     } catch (error) {
       setFormError(errorMessage(error instanceof ApiError ? error : null));
-    } finally {
-      setPending(false);
+      kept.keep(formData);
     }
   }
 
@@ -168,7 +167,7 @@ function AddressStep({
         <CardTitle>{t.address.title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={onSubmit} noValidate className="space-y-4">
+        <form key={kept.key} action={submit} noValidate className="space-y-4">
           {formError && <Alert variant="error">{formError}</Alert>}
           {addresses.length > 0 && (
             <fieldset className="space-y-2">
@@ -207,23 +206,34 @@ function AddressStep({
               </label>
             </fieldset>
           )}
-          {selected === 'new' && <NewAddressFields errors={errors} />}
-          <Button type="submit" size="lg" disabled={pending}>
-            {pending ? t.address.pending : t.address.submit}
-          </Button>
+          {selected === 'new' && <NewAddressFields errors={errors} value={kept.value} />}
+          <SubmitButton size="lg" label={t.address.submit} pendingLabel={t.address.pending} />
         </form>
       </CardContent>
     </Card>
   );
 }
 
-function NewAddressFields({ errors }: { errors: Errors }) {
+function NewAddressFields({
+  errors,
+  value,
+}: {
+  errors: Errors;
+  value: (name: string) => string | undefined;
+}) {
   const f = t.address.fields;
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field name="contactName" label={f.contactName} autoComplete="name" errors={errors} />
+      <Field
+        name="contactName"
+        defaultValue={value('contactName')}
+        label={f.contactName}
+        autoComplete="name"
+        errors={errors}
+      />
       <Field
         name="contactPhone"
+        defaultValue={value('contactPhone')}
         label={f.contactPhone}
         autoComplete="tel"
         errors={errors}
@@ -232,6 +242,7 @@ function NewAddressFields({ errors }: { errors: Errors }) {
       />
       <Field
         name="streetName"
+        defaultValue={value('streetName')}
         label={f.streetName}
         autoComplete="address-line1"
         errors={errors}
@@ -240,16 +251,46 @@ function NewAddressFields({ errors }: { errors: Errors }) {
       <div className="grid grid-cols-2 gap-4">
         <Field
           name="streetNumber"
+          defaultValue={value('streetNumber')}
           label={f.streetNumber}
           errors={errors}
           placeholder={t.address.placeholders.streetNumber}
         />
-        <Field name="apartment" label={f.apartment} autoComplete="address-line2" errors={errors} />
+        <Field
+          name="apartment"
+          defaultValue={value('apartment')}
+          label={f.apartment}
+          autoComplete="address-line2"
+          errors={errors}
+        />
       </div>
-      <Field name="references" label={f.references} errors={errors} />
-      <Field name="city" label={f.city} autoComplete="address-level2" errors={errors} />
-      <Field name="state" label={f.state} autoComplete="address-level1" errors={errors} />
-      <Field name="zipCode" label={f.zipCode} autoComplete="postal-code" errors={errors} />
+      <Field
+        name="references"
+        defaultValue={value('references')}
+        label={f.references}
+        errors={errors}
+      />
+      <Field
+        name="city"
+        defaultValue={value('city')}
+        label={f.city}
+        autoComplete="address-level2"
+        errors={errors}
+      />
+      <Field
+        name="state"
+        defaultValue={value('state')}
+        label={f.state}
+        autoComplete="address-level1"
+        errors={errors}
+      />
+      <Field
+        name="zipCode"
+        defaultValue={value('zipCode')}
+        label={f.zipCode}
+        autoComplete="postal-code"
+        errors={errors}
+      />
     </div>
   );
 }
@@ -258,18 +299,19 @@ function PaymentStep({ order }: { order: OrderDto }) {
   const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
-  const [pending, setPending] = useState(false);
+  const kept = useKeptValues();
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submit(formData: FormData) {
     setMessage(null);
-    const parsed = PayOrderSchema.safeParse(Object.fromEntries(new FormData(event.currentTarget)));
+    // After a failed attempt the card stays filled in, except the security code.
+    const keepCard = () => kept.keep(formData, ['securityCode']);
+    const parsed = PayOrderSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) {
       setErrors(toErrors(parsed.error.issues));
+      keepCard();
       return;
     }
     setErrors({});
-    setPending(true);
     try {
       // A new key per attempt: a double click or a network retry of *this* attempt is
       // deduplicated by the API, while a deliberate retry after a rejection is a new charge.
@@ -283,6 +325,7 @@ function PaymentStep({ order }: { order: OrderDto }) {
         router.refresh();
         return;
       }
+      keepCard();
       setMessage(
         result.status === 'pending'
           ? { kind: 'info', text: t.payment.pendingMessage }
@@ -292,12 +335,11 @@ function PaymentStep({ order }: { order: OrderDto }) {
             },
       );
     } catch (error) {
+      keepCard();
       setMessage({
         kind: 'error',
         text: errorMessage(error instanceof ApiError ? error : null),
       });
-    } finally {
-      setPending(false);
     }
   }
 
@@ -321,10 +363,11 @@ function PaymentStep({ order }: { order: OrderDto }) {
             {message.text}
           </Alert>
         )}
-        <form onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
+        <form key={kept.key} action={submit} noValidate className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <Field
               name="cardNumber"
+              defaultValue={kept.value('cardNumber')}
               label={t.payment.cardNumber}
               autoComplete="off"
               inputMode="numeric"
@@ -335,6 +378,7 @@ function PaymentStep({ order }: { order: OrderDto }) {
           <div className="sm:col-span-2">
             <Field
               name="holderName"
+              defaultValue={kept.value('holderName')}
               label={t.payment.holderName}
               autoComplete="off"
               errors={errors}
@@ -342,6 +386,7 @@ function PaymentStep({ order }: { order: OrderDto }) {
           </div>
           <Field
             name="expiry"
+            defaultValue={kept.value('expiry')}
             label={t.payment.expiry}
             autoComplete="off"
             errors={errors}
@@ -356,9 +401,7 @@ function PaymentStep({ order }: { order: OrderDto }) {
             placeholder="123"
           />
           <div className="sm:col-span-2">
-            <Button type="submit" size="lg" disabled={pending}>
-              {pending ? t.payment.pending : t.payment.submit}
-            </Button>
+            <SubmitButton size="lg" label={t.payment.submit} pendingLabel={t.payment.pending} />
           </div>
         </form>
       </CardContent>
@@ -430,6 +473,7 @@ function Field({
   autoComplete?: string;
   inputMode?: 'numeric';
   placeholder?: string;
+  defaultValue?: string | undefined;
 }) {
   const error = errors[name];
   return (

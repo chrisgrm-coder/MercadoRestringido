@@ -3,13 +3,14 @@
 import { SignInSchema, SignUpSchema } from '@mr/contracts';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SubmitButton } from '@/components/ui/submit-button';
 import { errorMessage, getDictionary } from '@/i18n';
 import { authClient } from '@/lib/auth-client';
+import { useKeptValues } from '@/lib/use-kept-values';
 
 const t = getDictionary().auth;
 
@@ -24,13 +25,13 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
   const router = useRouter();
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const kept = useKeptValues();
   const isSignUp = mode === 'sign-up';
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  // A form action, so a submit before hydration never puts the password in the URL.
+  async function submit(formData: FormData) {
     setFormError(null);
-    const values = Object.fromEntries(new FormData(event.currentTarget));
+    const values = Object.fromEntries(formData);
     const parsed = (isSignUp ? SignUpSchema : SignInSchema).safeParse(values);
     if (!parsed.success) {
       const fieldErrors: FieldErrors = {};
@@ -39,18 +40,18 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
         fieldErrors[key] ??= t.fieldErrors[key];
       }
       setErrors(fieldErrors);
+      kept.keep(formData, ['password']);
       return;
     }
     setErrors({});
-    setPending(true);
     // The verification link brings the user back to where they were going.
     const callbackURL = next;
     const { error } = isSignUp
       ? await authClient.signUp.email({ ...SignUpSchema.parse(values), callbackURL })
       : await authClient.signIn.email({ ...SignInSchema.parse(values), callbackURL });
-    setPending(false);
     if (error) {
       setFormError(errorMessage(error));
+      kept.keep(formData, ['password']);
       return;
     }
     router.push(next);
@@ -60,10 +61,25 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
   const otherHref = `${isSignUp ? '/login' : '/register'}?next=${encodeURIComponent(next)}`;
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
+    <form key={kept.key} action={submit} noValidate className="space-y-4">
       {formError && <Alert variant="error">{formError}</Alert>}
-      {isSignUp && <Field label={t.fullName} name="name" autoComplete="name" error={errors.name} />}
-      <Field label={t.email} name="email" type="email" autoComplete="email" error={errors.email} />
+      {isSignUp && (
+        <Field
+          label={t.fullName}
+          name="name"
+          autoComplete="name"
+          error={errors.name}
+          defaultValue={kept.value('name')}
+        />
+      )}
+      <Field
+        label={t.email}
+        name="email"
+        type="email"
+        autoComplete="email"
+        error={errors.email}
+        defaultValue={kept.value('email')}
+      />
       <Field
         label={t.password}
         name="password"
@@ -72,9 +88,12 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
         error={errors.password}
         hint={isSignUp ? t.passwordHint : undefined}
       />
-      <Button type="submit" size="lg" className="w-full" disabled={pending}>
-        {pending ? t.pending : isSignUp ? t.submitSignUp : t.submitSignIn}
-      </Button>
+      <SubmitButton
+        size="lg"
+        className="w-full"
+        label={isSignUp ? t.submitSignUp : t.submitSignIn}
+        pendingLabel={t.pending}
+      />
       <p className="text-center text-sm text-muted-foreground">
         {isSignUp ? t.haveAccount : t.newHere}{' '}
         <Link href={otherHref} className="text-primary hover:underline">
@@ -98,6 +117,7 @@ function Field({
   hint?: string | undefined;
   type?: string;
   autoComplete?: string;
+  defaultValue?: string | undefined;
 }) {
   const describedBy = error ? `${name}-error` : hint ? `${name}-hint` : undefined;
   return (
