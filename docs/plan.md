@@ -36,7 +36,7 @@
 | **v0.1** | Vertical slice: public home, search, product page; sign-up/sign-in on demand; checkout with email check, address, simulated card; my purchases/sales | 24    | ~72 %        | ✅ done       |
 | v0.1.1   | Spanish (es-CO) storefront with COP, i18n dictionaries, Colombian addresses                                                                          | 9     | ~27 %        | ✅ done       |
 | v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | ✅ done       |
-| v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       | ⏳ A–C of A–E |
+| v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       | ⏳ A–D of A–E |
 | v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       |               |
 | v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |               |
 | v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |               |
@@ -159,6 +159,8 @@ Known limitations added in v0.3:
   stock" yet).
 - The sale fee is shown to the seller but not yet charged: the wallet and ledger come in v0.4.
 - Uploaded pictures that never end up on a listing stay on disk (no clean-up job yet).
+- The web edits price and stock only; title, description, characteristics and pictures can be
+  changed through the API (`PATCH /listings/:id`) but not yet from "Publicaciones".
 - The Next.js proxy cuts request bodies at 10 MB with a plain 500, so the web form checks the
   size before uploading; the API's own limit answers 413 `picture_too_large`.
 
@@ -194,5 +196,9 @@ Known limitations added in v0.3:
   WebP of at most 1200 px in `storage/listings/<sellerId>/` (`STORAGE_DIR` overrides the
   folder; tests use a temporary one). Listings accept only the seller's own uploads, plus the
   pictures a listing already has when it is edited.
-- D. Listing wizard and "Mis publicaciones" (pause, reactivate, quick edit of price and stock).
+- ✅ D. Web listing wizard at `/sell/new` (category → characteristics and variations →
+  price, condition and listing type with the live fee quote → pictures → preview) and
+  "Publicaciones" at `/account/listings` (status tabs with counts, search, pause, reactivate,
+  close, quick edit of price and stock per variation). The draft lives in the browser until
+  "Publicar"; a reload starts it over.
 - E. E2E: a new user becomes a seller, publishes, and the listing shows up in search.

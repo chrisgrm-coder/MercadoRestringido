@@ -44,7 +44,11 @@ export function AccountNav({ isSeller }: { isSeller: boolean }) {
       {group(
         t.selling,
         isSeller
-          ? [item('/account/sales', t.sales), item('/account/questions', t.questions)]
+          ? [
+              item('/account/listings', t.listings),
+              item('/account/sales', t.sales),
+              item('/account/questions', t.questions),
+            ]
           : [item('/sell', t.startSelling)],
       )}
       {group(t.account, [

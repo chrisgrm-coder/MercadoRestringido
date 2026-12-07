@@ -61,8 +61,13 @@ export default async function SellPage() {
             {profile.sellerSince && (
               <p>{fill(t.sellerSince, { date: formatDay(profile.sellerSince) })}</p>
             )}
-            <p className="text-muted-foreground">{t.publishSoon}</p>
             <div className="flex flex-wrap gap-3">
+              <Link href="/sell/new" className={buttonVariants({ size: 'lg' })}>
+                {t.publish}
+              </Link>
+              <Link href="/account/listings" className={buttonVariants({ variant: 'outline' })}>
+                {t.goListings}
+              </Link>
               <Link href="/account/sales" className={buttonVariants({ variant: 'outline' })}>
                 {t.goSales}
               </Link>

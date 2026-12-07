@@ -43,3 +43,21 @@ export function postJson<T>(
 ): Promise<T> {
   return sendJson<T>('POST', path, body, headers);
 }
+
+/** Browser-side GET of a same-origin JSON endpoint. Throws ApiError on failure. */
+export async function getJson<T>(path: string): Promise<T> {
+  const response = await fetch(path, { headers: { accept: 'application/json' } });
+  const data = (await response.json().catch(() => undefined)) as unknown;
+  if (!response.ok) throw new ApiError(response.status, (data ?? {}) as Partial<ProblemDetails>);
+  return data as T;
+}
+
+/** Uploads one file as multipart/form-data in the "file" field. Throws ApiError on failure. */
+export async function uploadFile<T>(path: string, file: File): Promise<T> {
+  const body = new FormData();
+  body.append('file', file);
+  const response = await fetch(path, { method: 'POST', body });
+  const data = (await response.json().catch(() => undefined)) as unknown;
+  if (!response.ok) throw new ApiError(response.status, (data ?? {}) as Partial<ProblemDetails>);
+  return data as T;
+}

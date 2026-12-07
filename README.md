@@ -85,10 +85,18 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
    see). A nickname someone else has is refused.
 3. **Direcciones** (addresses): add, edit, delete and pick the default address. Past orders
    keep the address they were sent to.
-4. Listings are **Clásica** (classic) or **Premium**: Premium pays a higher simulated fee, shows
-   first in search and offers interest-free installments. Until the listing wizard arrives, the
-   selling API can be tried from http://localhost:4000/docs (tag `selling`): upload a picture
-   with `POST /api/v1/pictures`, then use its URL in `POST /api/v1/listings`.
+4. Back on **Vender**, press **Publicar un producto**. The wizard asks for the category, its
+   characteristics (required ones have `*`; tick the variations box to sell several colours or
+   sizes, each with its own stock), title, condition and price, then pictures (at least
+   500 × 500 px, up to 10 MB; the first one is the cover) and shows a preview before
+   **Publicar**. Leaving a required field empty, a tiny picture or a 0 price are refused with a
+   message on the field.
+5. The listing type is **Clásica** (classic) or **Premium**: the wizard shows the simulated fee
+   and what you receive per unit for each one. Premium pays more, shows first in search and
+   offers interest-free installments.
+6. **Publicaciones** (my listings) opens after publishing: filter by status, search, pause and
+   reactivate, change price and stock (per variation too) with **Modificar**, or **Finalizar**
+   for good. The selling API is also on http://localhost:4000/docs (tag `selling`).
 
 Demo users (password `Password123!`, all emails verified):
 

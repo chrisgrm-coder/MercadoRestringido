@@ -58,6 +58,13 @@ export function UserMenu({ nickname, isSeller }: { nickname: string; isSeller: b
             <>
               <Link
                 role="menuitem"
+                href="/account/listings"
+                className="block px-3 py-2 hover:bg-muted"
+              >
+                {t.listings}
+              </Link>
+              <Link
+                role="menuitem"
                 href="/account/sales"
                 className="block px-3 py-2 hover:bg-muted"
               >
