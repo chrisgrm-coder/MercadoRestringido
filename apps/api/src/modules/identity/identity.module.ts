@@ -4,6 +4,7 @@ import { Mailer } from '../../shared/mail/mailer.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { AddressService } from './application/address.service.js';
 import { IdentityReader } from './application/identity-reader.js';
+import { ProfileService } from './application/profile.service.js';
 import { AddressesController } from './http/addresses.controller.js';
 import { MeController } from './http/me.controller.js';
 import { SessionGuard } from './http/session.guard.js';
@@ -23,6 +24,7 @@ import { AuthRoutes } from './infrastructure/auth-routes.js';
     SessionGuard,
     AddressService,
     IdentityReader,
+    ProfileService,
   ],
   exports: [AUTH, SessionGuard, AddressService, IdentityReader],
 })

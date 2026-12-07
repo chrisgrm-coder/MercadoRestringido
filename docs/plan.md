@@ -30,16 +30,16 @@
 
 ## Releases
 
-| Release  | Scope                                                                                                                                                | Hours | Weekly Pro % | Status  |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------ | ------- |
-| Phase 0  | Foundations: monorepo, Nest/Next, Prisma, auth base, Money, outbox + event bus, pg-boss, simulated clock, Mailpit, CI, lint                          | 30    | ~90 %        | ✅ done |
-| **v0.1** | Vertical slice: public home, search, product page; sign-up/sign-in on demand; checkout with email check, address, simulated card; my purchases/sales | 24    | ~72 %        | ✅ done |
-| v0.1.1   | Spanish (es-CO) storefront with COP, i18n dictionaries, Colombian addresses                                                                          | 9     | ~27 %        | ✅ done |
-| v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | done    |
-| v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       |         |
-| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       |         |
-| v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |         |
-| v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |         |
+| Release  | Scope                                                                                                                                                | Hours | Weekly Pro % | Status      |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------ | ----------- |
+| Phase 0  | Foundations: monorepo, Nest/Next, Prisma, auth base, Money, outbox + event bus, pg-boss, simulated clock, Mailpit, CI, lint                          | 30    | ~90 %        | ✅ done     |
+| **v0.1** | Vertical slice: public home, search, product page; sign-up/sign-in on demand; checkout with email check, address, simulated card; my purchases/sales | 24    | ~72 %        | ✅ done     |
+| v0.1.1   | Spanish (es-CO) storefront with COP, i18n dictionaries, Colombian addresses                                                                          | 9     | ~27 %        | ✅ done     |
+| v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | ✅ done     |
+| v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       | ⏳ A of A–E |
+| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       |             |
+| v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |             |
+| v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |             |
 
 The order follows [fidelity-gaps.md](fidelity-gaps.md): the releases that make the site feel most
 like Mercado Libre per hour come first. v0.1.1 was not in the original estimate (+9 h).
@@ -52,15 +52,15 @@ v0.1 pulled forward parts of phases 1, 2, 5, 6, 7 and 9, so the remaining MVP to
 | --- | ---------------------------------------------------------------------------------- | ------- | ------------ | ----------------------------- |
 | 0   | Foundations                                                                        | 30      | 90 %         | ✅ done                       |
 | 1   | Identity & account: verification, profile, nickname, addresses, seller mode, roles | 16      | 48 %         | partly in v0.1                |
-| 2   | Catalog: category tree, attributes, variations, seeds                              | 14      | 42 %         | partly in v0.1 (tree, seeds)  |
+| 2   | Catalog: category tree, attributes, variations, seeds                              | 14      | 42 %         | ✅ done (v0.2)                |
 | 3   | Listings: wizard, images (sharp), states, FeeRule, quick edit                      | 26      | 78 %         |                               |
-| 4   | Search: Meilisearch + FTS fallback, facets, sort, pagination, autocomplete         | 20      | 60 %         | basic search in v0.1          |
-| 5   | Home and product page (gallery, installments, delivery estimate, seller box)       | 20      | 60 %         | partly in v0.1                |
+| 4   | Search: Meilisearch + FTS fallback, facets, sort, pagination, autocomplete         | 20      | 60 %         | ✅ done (v0.2)                |
+| 5   | Home and product page (gallery, installments, delivery estimate, seller box)       | 20      | 60 %         | mostly done (v0.2)            |
 | 6   | Cart & checkout (multi-seller, packs, stock reservation, idempotency)              | 24      | 72 %         | buy-now checkout in v0.1      |
 | 7   | Payments: HMAC webhooks, installments, wallet, ledger, delayed release, refund     | 30      | 90 %         | sync test-card charge in v0.1 |
 | 8   | Shipping: postcode zones, FakeCarrier, PDF label, tracking, handling deadline      | 20      | 60 %         |                               |
 | 9   | Orders (purchases, sales, cancellations) and post-sale messaging                   | 20      | 60 %         | lists + detail in v0.1        |
-| 10  | Questions & answers with regex moderation                                          | 8       | 24 %         |                               |
+| 10  | Questions & answers with regex moderation                                          | 8       | 24 %         | ✅ done (v0.2)                |
 | 11  | Notifications: in-app over SSE + React Email templates                             | 12      | 36 %         |                               |
 | 12  | Backoffice: users, categories, moderation, settings, simulation tools              | 18      | 54 %         |                               |
 | 13  | MVP QA: Playwright buy/sell journeys, hardening                                    | 16      | 48 %         |                               |
@@ -150,3 +150,20 @@ Known limitations added in v0.2:
 - The limit of 5 open questions per buyer and listing is checked without a lock, so two
   simultaneous questions can exceed it by one.
 - Search freshness depends on the outbox relay: a stock change shows up in search a moment later.
+
+## v0.3 — progress
+
+**"Anyone can sell"** (phases 1 and 3), one commit per block:
+
+- ✅ A. Seller mode, profile and address book:
+  - `POST /me/seller` (verified email, seller terms) adds the `seller` role, stamps
+    `seller_since` with the simulated clock and emits `identity.seller_enabled`. Idempotent.
+  - `GET/PATCH /me/profile`: name, nickname (unique, 409 `nickname_taken`) and phone.
+  - Address book: edit (`PUT`), make default, delete (the newest remaining one becomes the
+    default). Someone else's address answers 404.
+  - Web: public **Vender** page that asks only for what is missing (account → verified email →
+    terms), "Mi cuenta" side navigation, **Mi perfil** and **Direcciones**.
+- B. `FeeRule` Classic/Premium fees (basis points) and the listing create/edit/pause API.
+- C. Picture upload processed locally with sharp (resize, WebP) to local disk.
+- D. Listing wizard and "Mis publicaciones" (pause, reactivate, quick edit of price and stock).
+- E. E2E: a new user becomes a seller, publishes, and the listing shows up in search.

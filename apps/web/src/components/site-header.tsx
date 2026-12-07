@@ -35,6 +35,9 @@ export async function SiteHeader() {
           }}
         />
         <nav className="flex items-center gap-4 text-sm" aria-label={t.accountNav}>
+          <Link href="/sell" className="hover:underline">
+            {t.sell}
+          </Link>
           {user ? (
             <UserMenu
               nickname={user.nickname ?? user.name}

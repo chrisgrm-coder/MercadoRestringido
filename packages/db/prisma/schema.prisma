@@ -49,6 +49,8 @@ model User {
   status        String    @default("pending_verification")
   phone         String?
   phoneVerified Boolean   @default(false) @map("phone_verified")
+  /// When the user turned seller mode on (simulated clock). Null for buyers who never sold.
+  sellerSince   DateTime? @map("seller_since") @db.Timestamptz(3)
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 

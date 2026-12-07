@@ -1,4 +1,4 @@
-import { parseRoles } from './session.guard.js';
+import { parseRoles } from './roles.js';
 
 describe('parseRoles', () => {
   it('defaults to buyer', () => {

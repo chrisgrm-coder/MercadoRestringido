@@ -63,6 +63,60 @@ export class AddressService {
     });
     return toDto(row);
   }
+
+  /** Replaces every field; past orders keep their own snapshot. */
+  async update(userId: string, addressId: string, input: AddressInput): Promise<AddressDto> {
+    await this.get(userId, addressId);
+    const row = await this.prisma.client.address.update({
+      where: { id: addressId },
+      data: {
+        contactName: input.contactName,
+        contactPhone: input.contactPhone,
+        streetName: input.streetName,
+        streetNumber: input.streetNumber,
+        zipCode: input.zipCode ?? null,
+        city: input.city,
+        state: input.state,
+        label: input.label ?? null,
+        apartment: input.apartment ?? null,
+        references: input.references ?? null,
+      },
+    });
+    return toDto(row);
+  }
+
+  /** At most one default per user (partial unique index): clear the old one first. */
+  async setDefault(userId: string, addressId: string): Promise<AddressDto> {
+    await this.get(userId, addressId);
+    const row = await this.prisma.client.$transaction(async (tx) => {
+      await tx.address.updateMany({
+        where: { userId, isDefaultShipping: true, NOT: { id: addressId } },
+        data: { isDefaultShipping: false },
+      });
+      return tx.address.update({ where: { id: addressId }, data: { isDefaultShipping: true } });
+    });
+    return toDto(row);
+  }
+
+  /** Deleting the default promotes the most recent remaining address. */
+  async remove(userId: string, addressId: string): Promise<void> {
+    await this.prisma.client.$transaction(async (tx) => {
+      const row = await tx.address.findFirst({ where: { id: addressId, userId } });
+      if (!row) {
+        throw new DomainProblem(HttpStatus.NOT_FOUND, 'address_not_found', 'Address not found.');
+      }
+      await tx.address.delete({ where: { id: addressId } });
+      if (!row.isDefaultShipping) return;
+      const next = await tx.address.findFirst({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true },
+      });
+      if (next) {
+        await tx.address.update({ where: { id: next.id }, data: { isDefaultShipping: true } });
+      }
+    });
+  }
 }
 
 function toDto(row: Address): AddressDto {

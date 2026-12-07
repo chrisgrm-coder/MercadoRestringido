@@ -12,7 +12,8 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { FastifyRequest } from 'fastify';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
-import { AUTH, type Auth, type Role } from '../infrastructure/auth.js';
+import { parseRoles, type Role } from '../domain/roles.js';
+import { AUTH, type Auth } from '../infrastructure/auth.js';
 
 export interface AuthUser {
   id: string;
@@ -95,11 +96,4 @@ export class SessionGuard implements CanActivate {
     }
     return true;
   }
-}
-
-export function parseRoles(value: string | null | undefined): Role[] {
-  return (value ?? 'buyer')
-    .split(',')
-    .map((role) => role.trim())
-    .filter((role): role is Role => ['buyer', 'seller', 'admin', 'moderator'].includes(role));
 }

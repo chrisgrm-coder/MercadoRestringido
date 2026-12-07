@@ -54,6 +54,8 @@ function slug(value: string): string {
     .replace(/[^a-z0-9]+/g, '-');
 }
 
+const DEMO_SELLER_SINCE = new Date('2025-03-01T15:00:00Z');
+
 async function seedUsers(prisma: PrismaClient, auth: ReturnType<typeof createAuth>) {
   const userIds = new Map<string, string>();
   for (const user of USERS) {
@@ -66,7 +68,14 @@ async function seedUsers(prisma: PrismaClient, auth: ReturnType<typeof createAut
     }
     await prisma.user.update({
       where: { id: row.id },
-      data: { emailVerified: true, status: 'active', role: user.role, nickname: user.nickname },
+      data: {
+        emailVerified: true,
+        status: 'active',
+        role: user.role,
+        nickname: user.nickname,
+        // Demo sellers have been selling for a while (shown as "Vendes desde").
+        sellerSince: user.role.split(',').includes('seller') ? DEMO_SELLER_SINCE : null,
+      },
     });
     userIds.set(user.email, row.id);
   }

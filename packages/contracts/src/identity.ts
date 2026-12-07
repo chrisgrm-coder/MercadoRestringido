@@ -29,13 +29,54 @@ export const MeSchema = z.object({
 });
 export type MeDto = z.infer<typeof MeSchema>;
 
+const PHONE_PATTERN = /^\+?[\d\s()-]{6,20}$/;
+
+/** Public nickname: uppercase letters, digits and underscores (lowercase input is upper-cased). */
+export const NicknameSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9_]{3,20}$/, 'Use 3 to 20 letters, digits or underscores');
+
+/** The signed-in user's own profile (GET /api/v1/me/profile). Never shown to other users. */
+export const ProfileSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  emailVerified: z.boolean(),
+  nickname: z.string().nullable(),
+  phone: z.string().nullable(),
+  isSeller: z.boolean(),
+  /** ISO date-time, null until seller mode is turned on. */
+  sellerSince: z.string().nullable(),
+});
+export type ProfileDto = z.infer<typeof ProfileSchema>;
+
+/** PATCH /api/v1/me/profile: only the fields sent change; `phone: null` removes it. */
+export const UpdateProfileSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Enter your full name').max(80).optional(),
+    nickname: NicknameSchema.optional(),
+    phone: z
+      .string()
+      .trim()
+      .regex(PHONE_PATTERN, 'Enter a valid phone number')
+      .nullable()
+      .optional(),
+  })
+  .refine((value) => Object.values(value).some((field) => field !== undefined), {
+    message: 'Send at least one field to change',
+  });
+export type UpdateProfileInput = z.infer<typeof UpdateProfileSchema>;
+
+/** POST /api/v1/me/seller: turning seller mode on needs the seller terms accepted. */
+export const BecomeSellerSchema = z.object({ acceptTerms: z.literal(true) });
+export type BecomeSellerInput = z.infer<typeof BecomeSellerSchema>;
+
 export const AddressInputSchema = z.object({
   label: z.string().trim().max(40).optional(),
   contactName: z.string().trim().min(2, 'Who receives the package?').max(80),
-  contactPhone: z
-    .string()
-    .trim()
-    .regex(/^\+?[\d\s()-]{6,20}$/, 'Enter a valid phone number'),
+  contactPhone: z.string().trim().regex(PHONE_PATTERN, 'Enter a valid phone number'),
   streetName: z.string().trim().min(2, 'Enter the street').max(80),
   streetNumber: z.string().trim().min(1, 'Enter the number').max(10),
   apartment: z.string().trim().max(20).optional(),

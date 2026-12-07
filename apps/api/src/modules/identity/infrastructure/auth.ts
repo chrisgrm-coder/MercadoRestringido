@@ -7,9 +7,7 @@ import type { Env } from '../../../config/env.js';
 import { emailTemplates } from '../../../shared/i18n/emails.js';
 import type { Mailer } from '../../../shared/mail/mailer.js';
 import { nicknameBase, nicknameCandidate } from '../domain/nickname.js';
-
-export const ROLES = ['buyer', 'seller', 'admin', 'moderator'] as const;
-export type Role = (typeof ROLES)[number];
+export { ROLES, type Role } from '../domain/roles.js';
 
 /**
  * Better Auth instance: email + password with database sessions (httpOnly cookie).

@@ -13,4 +13,4 @@ export {
   Roles,
   SessionGuard,
 } from './http/session.guard.js';
-export { type Role, ROLES } from './infrastructure/auth.js';
+export { type Role, ROLES } from './domain/roles.js';

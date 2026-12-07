@@ -75,6 +75,17 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
    seller's "¡Vendiste!" email appear in Mailpit, and the product's stock went down.
 6. Sign in as `seller1@demo.local` and open **Mis ventas** (my sales) from the user menu.
 
+**Anyone can sell (v0.3, in progress):**
+
+1. Sign in as `buyer@demo.local` and press **Vender** (sell) in the header. Accept the seller
+   terms and press **Empezar a vender**: the same account now sells too, and the user menu shows
+   **Mis ventas** and **Preguntas**. A new account is asked to confirm its email first, at this
+   step.
+2. **Mi perfil** (my profile): change your name, phone or nickname (the only thing other users
+   see). A nickname someone else has is refused.
+3. **Direcciones** (addresses): add, edit, delete and pick the default address. Past orders
+   keep the address they were sent to.
+
 Demo users (password `Password123!`, all emails verified):
 
 | Email                                                            | Role                                          |

@@ -9,28 +9,32 @@ import {
   type PaymentResultDto,
   PayOrderSchema,
 } from '@mr/contracts';
-import { CheckCircle2, MailCheck } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
+import { AddressFields } from '@/components/account/address-fields';
+import { VerifyEmailCard } from '@/components/auth/verify-email-card';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Field, type FieldErrors, toFieldErrors } from '@/components/ui/form-field';
 import { SubmitButton } from '@/components/ui/submit-button';
-import { authClient } from '@/lib/auth-client';
 import { errorMessage, fill, getDictionary } from '@/i18n';
 import { ApiError, postJson } from '@/lib/client-api';
 import { formatMoney } from '@/lib/format';
 import { useKeptValues } from '@/lib/use-kept-values';
 
 type Step = 'address' | 'payment';
-type Errors = Record<string, string>;
+type Errors = FieldErrors;
 
 const t = getDictionary().checkout;
 
 /** Field-level messages come from the dictionary, not from the (English) Zod schemas. */
-const FIELD_ERRORS: Record<string, string> = { ...t.address.errors, ...t.payment.errors };
+const FIELD_ERRORS: Record<string, string> = {
+  ...getDictionary().addressForm.errors,
+  ...t.payment.errors,
+};
+const toErrors = (issues: Parameters<typeof toFieldErrors>[0]) =>
+  toFieldErrors(issues, FIELD_ERRORS, getDictionary().errors.generic);
 
 interface Props {
   quote: CheckoutQuoteDto;
@@ -49,7 +53,7 @@ export function CheckoutFlow({ quote, email, emailVerified, addresses, checkoutU
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold">{t.title}</h1>
         {!emailVerified ? (
-          <VerifyEmailStep email={email} checkoutUrl={checkoutUrl} />
+          <VerifyEmailCard title={t.verifyTitle} email={email} callbackUrl={checkoutUrl} />
         ) : step === 'address' || !order ? (
           <AddressStep
             quote={quote}
@@ -65,53 +69,6 @@ export function CheckoutFlow({ quote, email, emailVerified, addresses, checkoutU
       </div>
       <OrderSummary quote={quote} />
     </div>
-  );
-}
-
-function VerifyEmailStep({ email, checkoutUrl }: { email: string; checkoutUrl: string }) {
-  const router = useRouter();
-  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
-
-  async function resend() {
-    setStatus('sending');
-    const { error } = await authClient.sendVerificationEmail({ email, callbackURL: checkoutUrl });
-    setStatus(error ? 'error' : 'sent');
-  }
-
-  return (
-    <Card data-testid="verify-email-step">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <MailCheck className="size-5 text-primary" /> {t.verify.title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4 text-sm">
-        <p>
-          {t.verify.sentBefore} <strong>{email}</strong>
-          {t.verify.sentAfter}
-        </p>
-        <p className="text-muted-foreground">
-          {t.verify.simulated}{' '}
-          <a
-            href="http://localhost:8025"
-            target="_blank"
-            rel="noreferrer"
-            className="text-primary hover:underline"
-          >
-            localhost:8025
-          </a>
-          .
-        </p>
-        {status === 'sent' && <Alert variant="success">{t.verify.resent}</Alert>}
-        {status === 'error' && <Alert variant="error">{t.verify.resendError}</Alert>}
-        <div className="flex flex-wrap gap-3">
-          <Button variant="outline" onClick={resend} disabled={status === 'sending'}>
-            {t.verify.resend}
-          </Button>
-          <Button onClick={() => router.refresh()}>{t.verify.confirmed}</Button>
-        </div>
-      </CardContent>
-    </Card>
   );
 }
 
@@ -206,92 +163,11 @@ function AddressStep({
               </label>
             </fieldset>
           )}
-          {selected === 'new' && <NewAddressFields errors={errors} value={kept.value} />}
+          {selected === 'new' && <AddressFields errors={errors} value={kept.value} />}
           <SubmitButton size="lg" label={t.address.submit} pendingLabel={t.address.pending} />
         </form>
       </CardContent>
     </Card>
-  );
-}
-
-function NewAddressFields({
-  errors,
-  value,
-}: {
-  errors: Errors;
-  value: (name: string) => string | undefined;
-}) {
-  const f = t.address.fields;
-  return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Field
-        name="contactName"
-        defaultValue={value('contactName')}
-        label={f.contactName}
-        autoComplete="name"
-        errors={errors}
-      />
-      <Field
-        name="contactPhone"
-        defaultValue={value('contactPhone')}
-        label={f.contactPhone}
-        autoComplete="tel"
-        errors={errors}
-        type="tel"
-        placeholder={t.address.placeholders.contactPhone}
-      />
-      <Field
-        name="streetName"
-        defaultValue={value('streetName')}
-        label={f.streetName}
-        autoComplete="address-line1"
-        errors={errors}
-        placeholder={t.address.placeholders.streetName}
-      />
-      <div className="grid grid-cols-2 gap-4">
-        <Field
-          name="streetNumber"
-          defaultValue={value('streetNumber')}
-          label={f.streetNumber}
-          errors={errors}
-          placeholder={t.address.placeholders.streetNumber}
-        />
-        <Field
-          name="apartment"
-          defaultValue={value('apartment')}
-          label={f.apartment}
-          autoComplete="address-line2"
-          errors={errors}
-        />
-      </div>
-      <Field
-        name="references"
-        defaultValue={value('references')}
-        label={f.references}
-        errors={errors}
-      />
-      <Field
-        name="city"
-        defaultValue={value('city')}
-        label={f.city}
-        autoComplete="address-level2"
-        errors={errors}
-      />
-      <Field
-        name="state"
-        defaultValue={value('state')}
-        label={f.state}
-        autoComplete="address-level1"
-        errors={errors}
-      />
-      <Field
-        name="zipCode"
-        defaultValue={value('zipCode')}
-        label={f.zipCode}
-        autoComplete="postal-code"
-        errors={errors}
-      />
-    </div>
   );
 }
 
@@ -458,48 +334,4 @@ function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
       <dd>{children}</dd>
     </div>
   );
-}
-
-function Field({
-  name,
-  label,
-  errors,
-  ...input
-}: {
-  name: string;
-  label: string;
-  errors: Errors;
-  type?: string;
-  autoComplete?: string;
-  inputMode?: 'numeric';
-  placeholder?: string;
-  defaultValue?: string | undefined;
-}) {
-  const error = errors[name];
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={name}>{label}</Label>
-      <Input
-        id={name}
-        name={name}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${name}-error` : undefined}
-        {...input}
-      />
-      {error && (
-        <p id={`${name}-error`} className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function toErrors(issues: { path: PropertyKey[]; message: string }[]): Errors {
-  const errors: Errors = {};
-  for (const issue of issues) {
-    const key = String(issue.path[0] ?? 'form');
-    errors[key] ??= FIELD_ERRORS[key] ?? issue.message;
-  }
-  return errors;
 }

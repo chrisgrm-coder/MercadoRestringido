@@ -16,18 +16,30 @@ export class ApiError extends Error {
   }
 }
 
-/** Browser-side JSON call to the same-origin API. Throws ApiError with the RFC 9457 body. */
-export async function postJson<T>(
+/**
+ * Browser-side JSON call to the same-origin API. Throws ApiError with the RFC 9457 body.
+ * A 204 resolves to `undefined`.
+ */
+export async function sendJson<T>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<T> {
+  const response = await fetch(path, {
+    method,
+    headers: body === undefined ? headers : { 'content-type': 'application/json', ...headers },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const data = (await response.json().catch(() => undefined)) as unknown;
+  if (!response.ok) throw new ApiError(response.status, (data ?? {}) as Partial<ProblemDetails>);
+  return data as T;
+}
+
+export function postJson<T>(
   path: string,
   body: unknown,
   headers: Record<string, string> = {},
 ): Promise<T> {
-  const response = await fetch(path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-  });
-  const data = (await response.json().catch(() => ({}))) as unknown;
-  if (!response.ok) throw new ApiError(response.status, data as Partial<ProblemDetails>);
-  return data as T;
+  return sendJson<T>('POST', path, body, headers);
 }

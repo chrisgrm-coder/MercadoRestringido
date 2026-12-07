@@ -54,7 +54,7 @@ export function UserMenu({ nickname, isSeller }: { nickname: string; isSeller: b
           >
             {t.purchases}
           </Link>
-          {isSeller && (
+          {isSeller ? (
             <>
               <Link
                 role="menuitem"
@@ -71,7 +71,21 @@ export function UserMenu({ nickname, isSeller }: { nickname: string; isSeller: b
                 {t.questions}
               </Link>
             </>
+          ) : (
+            <Link role="menuitem" href="/sell" className="block px-3 py-2 hover:bg-muted">
+              {t.sell}
+            </Link>
           )}
+          <Link role="menuitem" href="/account/profile" className="block px-3 py-2 hover:bg-muted">
+            {t.profile}
+          </Link>
+          <Link
+            role="menuitem"
+            href="/account/addresses"
+            className="block px-3 py-2 hover:bg-muted"
+          >
+            {t.addresses}
+          </Link>
           <button
             type="button"
             role="menuitem"

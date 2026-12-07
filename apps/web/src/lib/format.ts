@@ -15,6 +15,11 @@ export function formatDate(iso: string): string {
   );
 }
 
+/** A day without the time, e.g. "7 de diciembre de 2026". */
+export function formatDay(iso: string): string {
+  return new Intl.DateTimeFormat(LOCALE, { dateStyle: 'long' }).format(new Date(iso));
+}
+
 /** Keeps `next` redirects on this site (no open redirects to other origins). */
 export function safeNext(next: string | null | undefined, fallback = '/'): string {
   if (!next || !next.startsWith('/') || next.startsWith('//')) return fallback;
