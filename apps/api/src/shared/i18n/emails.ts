@@ -31,6 +31,19 @@ export interface EmailTemplates {
     buyerNickname: string | undefined;
     orderId: string;
   }): RenderedEmail;
+  questionReceived(input: {
+    name: string;
+    listingTitle: string;
+    question: string;
+    url: string;
+  }): RenderedEmail;
+  questionAnswered(input: {
+    name: string;
+    listingTitle: string;
+    question: string;
+    answer: string;
+    url: string;
+  }): RenderedEmail;
 }
 
 const esCO: EmailTemplates = {
@@ -53,6 +66,16 @@ const esCO: EmailTemplates = {
     subject: `¡Vendiste! ${title}`,
     html: `<p>Hola, ${escapeHtml(name)}:</p><p>${escapeHtml(buyerNickname ?? 'Un comprador')} compró ${quantity} × ${escapeHtml(title)} por <strong>${amount}</strong>.</p><p>Pedido <code>${orderId}</code>.</p>`,
     text: `${buyerNickname ?? 'Un comprador'} compró ${quantity} x ${title} por ${amount}. Pedido ${orderId}.`,
+  }),
+  questionReceived: ({ name, listingTitle, question, url }) => ({
+    subject: `Te preguntaron en ${listingTitle}`,
+    html: `<p>Hola, ${escapeHtml(name)}:</p><p>Tienes una pregunta nueva en <strong>${escapeHtml(listingTitle)}</strong>:</p><blockquote>${escapeHtml(question)}</blockquote><p>Respóndela pronto: <a href="${url}">${url}</a></p>`,
+    text: `Te preguntaron en ${listingTitle}: "${question}". Responde en ${url}`,
+  }),
+  questionAnswered: ({ name, listingTitle, question, answer, url }) => ({
+    subject: `Respondieron tu pregunta sobre ${listingTitle}`,
+    html: `<p>Hola, ${escapeHtml(name)}:</p><p>Preguntaste: <em>${escapeHtml(question)}</em></p><p>El vendedor respondió: <strong>${escapeHtml(answer)}</strong></p><p>Mira la publicación: <a href="${url}">${url}</a></p>`,
+    text: `Preguntaste: "${question}". Respuesta: "${answer}". ${url}`,
   }),
 };
 

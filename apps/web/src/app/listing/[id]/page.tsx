@@ -1,10 +1,11 @@
-import type { ListingDetailDto } from '@mr/contracts';
+import type { ListingDetailDto, ListingQuestionsDto } from '@mr/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ProductMain } from '@/components/catalog/product-main';
+import { ListingQuestions } from '@/components/questions/listing-questions';
 import { fill, getDictionary, plural } from '@/i18n';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, apiGet, getCurrentUser } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -71,6 +72,10 @@ function PriceInfo({ listing }: { listing: ListingDetailDto }) {
 
 export default async function ListingPage({ params }: { params: Params }) {
   const listing = await loadListing((await params).id);
+  const [questions, user] = await Promise.all([
+    apiGet<ListingQuestionsDto>(`/api/v1/listings/${listing.id}/questions`),
+    getCurrentUser(),
+  ]);
 
   return (
     <div className="space-y-4">
@@ -125,6 +130,12 @@ export default async function ListingPage({ params }: { params: Params }) {
           </h2>
           <p className="whitespace-pre-line text-muted-foreground">{listing.description}</p>
         </section>
+
+        <ListingQuestions
+          listingId={listing.id}
+          questions={questions}
+          isOwner={user?.id === listing.seller.id}
+        />
       </div>
     </div>
   );

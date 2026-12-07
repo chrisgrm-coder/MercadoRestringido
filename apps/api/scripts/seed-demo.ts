@@ -294,6 +294,7 @@ async function main(): Promise<void> {
       );
       counts[result]++;
     }
+    const questionCount = await seedQuestions(prisma, listings, userIds);
 
     const leafCount = CATALOG.reduce((sum, root) => sum + root.leaves.length, 0);
     const withVariations = listings.filter((l) => l.variations.length > 0).length;
@@ -302,12 +303,56 @@ async function main(): Promise<void> {
       `Demo seed complete: ${USERS.length} users (password "${DEMO_PASSWORD}"), ` +
         `${CATALOG.length} root and ${leafCount} leaf categories, ${listings.length} listings ` +
         `(${counts.created} new, ${counts.updated} updated, ${withVariations} with variations, ` +
+        `${questionCount} questions, ` +
         `${env.SITE_CURRENCY}).`,
     );
     await reindexSearch(env.API_PORT);
   } finally {
     await prisma.$disconnect();
   }
+}
+
+/** Generic questions any product gets; [question, answer or null if still open]. */
+const DEMO_QUESTIONS: [string, string | null][] = [
+  ['¿Tiene garantía?', 'Sí, tiene 3 meses de garantía directamente con nosotros.'],
+  ['¿Hacen envíos a Medellín?', '¡Hola! Sí, enviamos a todo el país. Llega en 2 a 4 días hábiles.'],
+  ['¿Está disponible para entrega inmediata?', null],
+];
+
+/**
+ * A few questions from the demo buyer on every fifth listing, most of them answered, so the
+ * product pages and the sellers' "Preguntas" inbox have content. Deterministic ids: re-runs
+ * reset them to these texts.
+ */
+async function seedQuestions(
+  prisma: PrismaClient,
+  listings: SeedListing[],
+  userIds: Map<string, string>,
+): Promise<number> {
+  const askerId = userIds.get('buyer@demo.local')!;
+  let count = 0;
+  for (const [index, listing] of listings.entries()) {
+    if (index % 5 !== 0) continue;
+    const sellerId = userIds.get(`seller${listing.seller}@demo.local`)!;
+    const asked = DEMO_QUESTIONS.slice(0, index % 2 === 0 ? 3 : 2);
+    for (const [n, [text, answer]] of asked.entries()) {
+      count++;
+      const id = `00000000-0000-7000-9000-${String(count).padStart(12, '0')}`;
+      const createdAt = new Date(Date.now() - (listing.daysAgo / 2 + 3 - n) * DAY_MS);
+      const data = {
+        listingId: listing.id,
+        listingTitle: listing.title,
+        sellerId,
+        askerId,
+        text,
+        answer,
+        createdAt,
+        answeredAt: answer ? new Date(createdAt.getTime() + DAY_MS / 4) : null,
+      };
+      await prisma.question.upsert({ where: { id }, create: { id, ...data }, update: data });
+    }
+  }
+  return count;
 }
 
 /**

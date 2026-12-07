@@ -5,6 +5,7 @@
 //   catalog   - categories, listings and their pictures
 //   ordering  - orders and their status history
 //   payments  - payments charged through the fake PSP
+//   questions - questions buyers ask on a listing and the seller's answers
 //   search    - search projection used by the PostgreSQL search backend (Meilisearch keeps
 //               its own copy); rebuilt from catalog events, never the source of truth
 //   platform  - cross-cutting infrastructure: transactional outbox, processed events,
@@ -21,7 +22,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["identity", "catalog", "ordering", "payments", "platform", "search"]
+  schemas  = ["identity", "catalog", "ordering", "payments", "platform", "search", "questions"]
 }
 
 // ---------------------------------------------------------------------------
@@ -426,4 +427,28 @@ model SearchListingDocument {
   @@index([categoryIds], type: Gin)
   @@map("listing_documents")
   @@schema("search")
+}
+
+// ---------------------------------------------------------------------------
+// questions
+// ---------------------------------------------------------------------------
+
+/// A public question on a listing and, once given, the seller's answer.
+model Question {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  listingId    String    @map("listing_id") @db.Uuid
+  /// Snapshot, so the seller's inbox and emails need no catalog lookup.
+  listingTitle String    @map("listing_title")
+  sellerId     String    @map("seller_id")
+  askerId      String    @map("asker_id")
+  text         String
+  answer       String?
+  createdAt    DateTime  @map("created_at") @db.Timestamptz(3)
+  answeredAt   DateTime? @map("answered_at") @db.Timestamptz(3)
+
+  @@index([listingId, createdAt])
+  @@index([sellerId, answeredAt, createdAt])
+  @@index([askerId, listingId])
+  @@map("questions")
+  @@schema("questions")
 }

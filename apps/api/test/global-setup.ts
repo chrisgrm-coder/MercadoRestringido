@@ -30,7 +30,7 @@ export default async function setup(): Promise<() => Promise<void>> {
                catalog.listing_variations, catalog.listings, catalog.category_attributes,
                catalog.attributes, catalog.categories,
                ordering.order_status_history, ordering.orders, payments.payments,
-               search.listing_documents,
+               search.listing_documents, questions.questions,
                platform.outbox_events, platform.processed_events, platform.sim_clock CASCADE;
       DROP SCHEMA IF EXISTS pgboss CASCADE;
     `);

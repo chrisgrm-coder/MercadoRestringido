@@ -74,6 +74,25 @@ export class CatalogReader {
     private readonly outbox: OutboxService,
   ) {}
 
+  /** Who sells a listing and whether it is active, or 404 `listing_not_found`. */
+  async owner(
+    listingId: string,
+  ): Promise<{ id: string; sellerId: string; title: string; active: boolean }> {
+    const row = await this.prisma.client.listing.findUnique({
+      where: { id: listingId },
+      select: { id: true, sellerId: true, title: true, status: true },
+    });
+    if (!row) {
+      throw new DomainProblem(HttpStatus.NOT_FOUND, 'listing_not_found', 'Listing not found.');
+    }
+    return {
+      id: row.id,
+      sellerId: row.sellerId,
+      title: row.title,
+      active: row.status === 'active',
+    };
+  }
+
   /**
    * An active listing (and the chosen variation), or 404 `listing_not_found` /
    * `variation_not_found`, 409 `listing_unavailable`, 422 `variation_required`.
