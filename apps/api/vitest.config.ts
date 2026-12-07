@@ -20,6 +20,10 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL: testDatabaseUrl,
       MAIL_TRANSPORT: 'memory',
+      // The PostgreSQL search projection needs no extra service; the Meilisearch adapter has
+      // its own integration test on a separate index.
+      SEARCH_BACKEND: 'postgres',
+      SEARCH_INDEX: 'listings_test',
       FAKE_PSP_URL: 'http://127.0.0.1:4199',
       RUN_WORKERS: 'true',
       ENABLE_DEV_TOOLS: 'true',

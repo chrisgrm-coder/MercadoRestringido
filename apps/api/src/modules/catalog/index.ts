@@ -1,3 +1,10 @@
 // Public API of the catalog module. Other modules import only from this file.
 export { CatalogModule } from './catalog.module.js';
-export { CatalogReader, type PurchasableListing } from './application/catalog-reader.js';
+export {
+  CatalogReader,
+  LISTING_CHANGED,
+  type ListingChangedPayload,
+  type ListingSearchFacts,
+  type PurchasableListing,
+  type SearchableCategory,
+} from './application/catalog-reader.js';

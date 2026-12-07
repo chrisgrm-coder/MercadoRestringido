@@ -304,8 +304,32 @@ async function main(): Promise<void> {
         `(${counts.created} new, ${counts.updated} updated, ${withVariations} with variations, ` +
         `${env.SITE_CURRENCY}).`,
     );
+    await reindexSearch(env.API_PORT);
   } finally {
     await prisma.$disconnect();
+  }
+}
+
+/**
+ * The seed writes straight to the database, which emits no catalog events. A running API is
+ * asked to rebuild its search index; otherwise the API rebuilds it when it starts.
+ */
+async function reindexSearch(port: number): Promise<void> {
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/search/reindex`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(60_000),
+    });
+    const body = res.ok ? ((await res.json()) as { indexed: number }) : null;
+    // eslint-disable-next-line no-console -- CLI output
+    console.log(
+      body
+        ? `Search index rebuilt: ${body.indexed} listings.`
+        : `Search index not rebuilt (API answered ${res.status}); restart the API to rebuild it.`,
+    );
+  } catch {
+    // eslint-disable-next-line no-console -- CLI output
+    console.log('API not running: the search index is rebuilt when it starts.');
   }
 }
 

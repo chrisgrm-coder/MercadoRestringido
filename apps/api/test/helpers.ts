@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { FastifyInstance } from 'fastify';
 import { createApp } from '../src/app.factory.js';
+import { SearchIndexer } from '../src/modules/search/index.js';
 import { Mailer } from '../src/shared/mail/mailer.js';
 import type { MemoryMailer } from '../src/shared/mail/memory-mailer.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
@@ -79,11 +80,25 @@ export async function signUp(
 
 let listingCounter = 0;
 
-/** A category and an active listing owned by `sellerId`. */
+export interface TestListingOptions {
+  priceMinor?: bigint;
+  originalPriceMinor?: bigint;
+  stock?: number;
+  title?: string;
+  condition?: 'new' | 'used';
+  /** Defaults to `test-leaf` (child of `test-root`); any other category must exist. */
+  categoryId?: string;
+  attributes?: Record<string, string>;
+}
+
+/**
+ * An active listing owned by `sellerId`, already searchable. Listings created straight in the
+ * database emit no catalog event, so this indexes it as the API does on startup.
+ */
 export async function createListing(
   ctx: TestContext,
   sellerId: string,
-  options: { priceMinor?: bigint; stock?: number } = {},
+  options: TestListingOptions = {},
 ): Promise<string> {
   await ctx.prisma.category.upsert({
     where: { id: 'test-root' },
@@ -99,15 +114,24 @@ export async function createListing(
   const listing = await ctx.prisma.listing.create({
     data: {
       sellerId,
-      categoryId: 'test-leaf',
-      title: `Test gadget ${listingCounter}`,
+      categoryId: options.categoryId ?? 'test-leaf',
+      title: options.title ?? `Test gadget ${listingCounter}`,
       description: 'A test listing',
       priceMinor: options.priceMinor ?? 1_000_000n,
+      originalPriceMinor: options.originalPriceMinor ?? null,
       currency: 'COP',
+      condition: options.condition ?? 'new',
       availableQuantity: options.stock ?? 5,
       pictures: { create: [{ url: '/api/files/test.svg', position: 0 }] },
+      attributes: {
+        create: Object.entries(options.attributes ?? {}).map(([attributeId, value]) => ({
+          attributeId,
+          value,
+        })),
+      },
     },
   });
+  await ctx.app.get(SearchIndexer).refresh([listing.id]);
   return listing.id;
 }
 

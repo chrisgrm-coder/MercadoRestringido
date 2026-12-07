@@ -5,6 +5,8 @@
 //   catalog   - categories, listings and their pictures
 //   ordering  - orders and their status history
 //   payments  - payments charged through the fake PSP
+//   search    - search projection used by the PostgreSQL search backend (Meilisearch keeps
+//               its own copy); rebuilt from catalog events, never the source of truth
 //   platform  - cross-cutting infrastructure: transactional outbox, processed events,
 //               simulated clock
 // Rule: no foreign keys across schemas; modules reference each other by id only.
@@ -19,7 +21,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["identity", "catalog", "ordering", "payments", "platform"]
+  schemas  = ["identity", "catalog", "ordering", "payments", "platform", "search"]
 }
 
 // ---------------------------------------------------------------------------
@@ -396,4 +398,32 @@ model SimClock {
 
   @@map("sim_clock")
   @@schema("platform")
+}
+
+// ---------------------------------------------------------------------------
+// search
+// ---------------------------------------------------------------------------
+
+/// One searchable listing, projected from catalog events (SEARCH_BACKEND=postgres).
+model SearchListingDocument {
+  id              String   @id @db.Uuid
+  /// Lowercase, accent-free title, brand and category names: matched word by word.
+  searchText      String   @map("search_text")
+  /// [leaf, root]: filtering by either level matches.
+  categoryIds     String[] @map("category_ids")
+  /// Price in major units, for range filters and sorting.
+  price           Float
+  condition       String
+  freeShipping    Boolean  @map("free_shipping")
+  hasDiscount     Boolean  @map("has_discount")
+  soldQuantity    Int      @map("sold_quantity")
+  listedAt        DateTime @map("listed_at") @db.Timestamptz(3)
+  /// { attributeId: [values] }, variation values included.
+  attrs           Json
+  /// The full search document returned as a hit.
+  document        Json
+
+  @@index([categoryIds], type: Gin)
+  @@map("listing_documents")
+  @@schema("search")
 }

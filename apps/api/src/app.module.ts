@@ -6,6 +6,7 @@ import { CatalogModule } from './modules/catalog/index.js';
 import { IdentityModule } from './modules/identity/index.js';
 import { OrderingModule } from './modules/ordering/index.js';
 import { PaymentsModule } from './modules/payments/index.js';
+import { SearchModule } from './modules/search/index.js';
 import { SystemModule } from './modules/system/index.js';
 import { SharedModule } from './shared/shared.module.js';
 
@@ -35,6 +36,7 @@ import { SharedModule } from './shared/shared.module.js';
     SystemModule,
     IdentityModule,
     CatalogModule,
+    SearchModule,
     PaymentsModule,
     OrderingModule,
   ],

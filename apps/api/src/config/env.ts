@@ -23,6 +23,15 @@ export const EnvSchema = z.object({
   SMTP_HOST: z.string().default('localhost'),
   SMTP_PORT: z.coerce.number().int().positive().default(1025),
   MAIL_FROM: z.string().default('MercadoRestringido <no-reply@mercado-restringido.local>'),
+  /** `meilisearch` (default) or `postgres`, a fallback that needs no extra service. */
+  SEARCH_BACKEND: z.enum(['meilisearch', 'postgres']).default('meilisearch'),
+  MEILI_URL: z.url().default('http://localhost:7700'),
+  MEILI_MASTER_KEY: z.string().optional(),
+  /** Meilisearch index name (tests use their own). */
+  SEARCH_INDEX: z
+    .string()
+    .regex(/^[a-z0-9_]+$/)
+    .default('listings'),
   /** Base URL of the simulated payment provider (apps/fake-psp). */
   FAKE_PSP_URL: z.url().default('http://127.0.0.1:4100'),
   /** The site works like one Mercado Libre country site: one currency, language and country. */
