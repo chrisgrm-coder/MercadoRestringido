@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { LOCALES } from '../shared/i18n/emails.js';
@@ -32,6 +33,11 @@ export const EnvSchema = z.object({
     .string()
     .regex(/^[a-z0-9_]+$/)
     .default('listings'),
+  /**
+   * Where uploaded and seeded files live (served at /api/files/). Defaults to the repository's
+   * git-ignored storage/ folder; tests point it at a temporary folder.
+   */
+  STORAGE_DIR: z.string().min(1).optional(),
   /** Base URL of the simulated payment provider (apps/fake-psp). */
   FAKE_PSP_URL: z.url().default('http://127.0.0.1:4100'),
   /** The site works like one Mercado Libre country site: one currency, language and country. */
@@ -45,6 +51,14 @@ export const EnvSchema = z.object({
 });
 
 export type Env = z.infer<typeof EnvSchema>;
+
+/** Absolute storage folder, always ending in a path separator. */
+export function storageDir(env: Pick<Env, 'STORAGE_DIR'>): string {
+  const dir = env.STORAGE_DIR
+    ? resolve(env.STORAGE_DIR)
+    : fileURLToPath(new URL('../../../../storage/', import.meta.url));
+  return dir.endsWith(sep) ? dir : dir + sep;
+}
 
 /** DI token for the validated environment. */
 export const ENV = Symbol('ENV');

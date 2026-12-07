@@ -28,6 +28,7 @@ import {
 import { type CombinationPart, variationLabel } from '../domain/variation.js';
 import { CatalogQueryService } from './catalog-query.service.js';
 import { FeeSchedule } from './fee-schedule.js';
+import { PictureStore } from './picture-store.js';
 import { appendListingChanged } from './listing-events.js';
 import { toMoney } from './listing-pricing.js';
 
@@ -47,6 +48,7 @@ export class SellerListingService {
     private readonly outbox: OutboxService,
     private readonly fees: FeeSchedule,
     private readonly query: CatalogQueryService,
+    private readonly pictures: PictureStore,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -56,6 +58,10 @@ export class SellerListingService {
     const price = this.siteMoney(input.price);
     const originalPrice = input.originalPrice ? this.siteMoney(input.originalPrice) : null;
     checkDiscount(price, originalPrice);
+    await this.pictures.assertUsable(sellerId, [
+      ...input.pictures,
+      ...input.variations.flatMap((variation) => variation.pictureUrl ?? []),
+    ]);
     const rules = await this.attributeRules(category.id);
     const { attributes, variations } = applyRules(() => ({
       attributes: checkAttributes(rules, input.attributes),
@@ -160,6 +166,9 @@ export class SellerListingService {
         'variation_not_found',
         'This listing has no such variation.',
       );
+    }
+    if (input.pictures) {
+      await this.pictures.assertUsable(sellerId, input.pictures, listing.pictureUrls);
     }
     const attributes =
       input.attributes &&
@@ -309,7 +318,10 @@ export class SellerListingService {
   private async owned(sellerId: string, listingId: string) {
     const row = await this.prisma.client.listing.findFirst({
       where: { id: listingId, sellerId },
-      include: { variations: { select: { id: true } } },
+      include: {
+        variations: { select: { id: true, pictureUrl: true } },
+        pictures: { select: { url: true } },
+      },
     });
     if (!row) {
       throw new DomainProblem(HttpStatus.NOT_FOUND, 'listing_not_found', 'Listing not found.');
@@ -317,6 +329,11 @@ export class SellerListingService {
     return {
       ...row,
       status: row.status as ListingStatus,
+      /** Pictures the listing already shows (seeded ones included) may be kept on edit. */
+      pictureUrls: new Set([
+        ...row.pictures.map((picture) => picture.url),
+        ...row.variations.flatMap((variation) => variation.pictureUrl ?? []),
+      ]),
       attributeRules: await this.attributeRules(row.categoryId),
     };
   }

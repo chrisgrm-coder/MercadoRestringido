@@ -11,10 +11,9 @@
  * Usage: pnpm --filter @mr/api seed:demo   (also run by `pnpm bootstrap`)
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { createPrismaClient, type PrismaClient } from '@mr/db';
 import { type CurrencyCode, Money } from '@mr/money';
-import { loadDotEnv, parseEnv } from '../src/config/env.js';
+import { loadDotEnv, parseEnv, storageDir as storageRoot } from '../src/config/env.js';
 import { combinationKey } from '../src/modules/catalog/domain/variation.js';
 import { createAuth } from '../src/modules/identity/infrastructure/auth.js';
 import type { Mailer } from '../src/shared/mail/mailer.js';
@@ -299,7 +298,7 @@ async function main(): Promise<void> {
   const env = parseEnv();
   const prisma = createPrismaClient(env.DATABASE_URL);
   const auth = createAuth(prisma, silentMailer, env);
-  const storageDir = fileURLToPath(new URL('../../../storage/seed/', import.meta.url));
+  const storageDir = `${storageRoot(env)}seed/`;
   mkdirSync(storageDir, { recursive: true });
 
   try {

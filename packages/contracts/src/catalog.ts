@@ -343,3 +343,12 @@ export const SellerListingPageSchema = z.object({
   }),
 });
 export type SellerListingPageDto = z.infer<typeof SellerListingPageSchema>;
+
+/** POST /api/v1/pictures: an uploaded listing picture, ready to use in `pictures`. */
+export const PictureSchema = z.object({
+  id: z.string(),
+  url: z.string(),
+  width: z.number().int(),
+  height: z.number().int(),
+});
+export type PictureDto = z.infer<typeof PictureSchema>;

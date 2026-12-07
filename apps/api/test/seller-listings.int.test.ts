@@ -1,5 +1,12 @@
 import { OutboxRelay } from '../src/shared/events/outbox-relay.service.js';
-import { signUp, startTestApp, type TestContext, type TestUser, waitFor } from './helpers.js';
+import {
+  signUp,
+  startTestApp,
+  type TestContext,
+  type TestUser,
+  uploadPicture,
+  waitFor,
+} from './helpers.js';
 
 let ctx: TestContext;
 let seller: TestUser;
@@ -46,6 +53,10 @@ beforeAll(async () => {
   });
   seller = await signUp(ctx, { verified: true, name: 'Listing Seller' });
   await becomeSeller(seller);
+  // Listings take only pictures their seller uploaded.
+  const picture = await uploadPicture(ctx, seller);
+  SHOES.pictures[0] = picture;
+  PLAIN.pictures[0] = picture;
 });
 
 afterAll(async () => {
@@ -225,7 +236,7 @@ describe('publishing', () => {
       await ctx.app.get(OutboxRelay).relayBatch();
       const search = await call(null, 'GET', '/api/v1/listings?q=veloz%20correr');
       return search.json().items.find((item: { id: string }) => item.id === listing.id);
-    }, 25_000);
+    }, 15_000);
     expect(hit).toMatchObject({ availableQuantity: 5 });
   });
 
@@ -252,6 +263,15 @@ describe('publishing', () => {
         'duplicate_variation',
       ],
       [{ ...PLAIN, pictures: ['https://example.com/a.jpg'] }, 422, 'validation_failed'],
+      [{ ...PLAIN, pictures: ['/api/files/seed/demo.svg'] }, 422, 'picture_not_found'],
+      [
+        {
+          ...PLAIN,
+          pictures: [`/api/files/listings/${seller.id}/0f8fad5b-d9cb-469f-a165-70867728950e.webp`],
+        },
+        422,
+        'picture_not_found',
+      ],
     ];
     for (const [payload, status, code] of cases) {
       const res = await call(seller, 'POST', '/api/v1/listings', payload);
@@ -311,6 +331,14 @@ describe('managing my listings', () => {
     expect(foreign.json().code).toBe('variation_not_found');
   });
 
+  it('replaces pictures with new uploads and keeps the ones it already had', async () => {
+    const added = await uploadPicture(ctx, seller);
+    const res = await call(seller, 'PATCH', `/api/v1/listings/${shoesId}`, {
+      pictures: [added, SHOES.pictures[0]],
+    });
+    expect(res.json().pictures).toEqual([added, SHOES.pictures[0]]);
+  });
+
   it('locks the title once the listing has sales', async () => {
     await ctx.prisma.listing.update({ where: { id: socksId }, data: { soldQuantity: 1 } });
     const res = await call(seller, 'PATCH', `/api/v1/listings/${socksId}`, {
@@ -331,7 +359,7 @@ describe('managing my listings', () => {
       const search = await call(null, 'GET', '/api/v1/listings?q=medias%20deportivas');
       const found = search.json().items.some((item: { id: string }) => item.id === socksId);
       return found ? undefined : true;
-    }, 25_000);
+    }, 15_000);
 
     await ctx.prisma.listing.update({ where: { id: socksId }, data: { availableQuantity: 0 } });
     const empty = await call(seller, 'POST', `/api/v1/listings/${socksId}/activate`);
@@ -352,9 +380,11 @@ describe('managing my listings', () => {
     expect(edit.json().code).toBe('listing_closed');
   });
 
-  it('never touches another seller’s listing', async () => {
+  it('never touches another seller’s listing or uses their pictures', async () => {
     const other = await signUp(ctx, { verified: true });
     await becomeSeller(other);
+    const borrowed = await call(other, 'POST', '/api/v1/listings', { ...PLAIN });
+    expect(borrowed.json().code).toBe('picture_not_found');
     for (const [method, url, payload] of [
       ['PATCH', `/api/v1/listings/${shoesId}`, { description: 'Mío' }],
       ['POST', `/api/v1/listings/${shoesId}/pause`, undefined],

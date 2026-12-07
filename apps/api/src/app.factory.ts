@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { mkdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import helmet from '@fastify/helmet';
+import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import { VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -10,10 +10,9 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
+import { ENV, type Env, storageDir } from './config/env.js';
+import { MAX_PICTURE_BYTES } from './modules/catalog/index.js';
 import { ProblemDetailsFilter } from './shared/http/problem-details.filter.js';
-
-/** Repository-root storage/ directory (git-ignored). */
-const STORAGE_DIR = fileURLToPath(new URL('../../../storage/', import.meta.url));
 
 export interface CreateAppOptions {
   /** Keep Nest's startup logs quiet (tests). */
@@ -51,12 +50,17 @@ export async function createApp(options: CreateAppOptions = {}): Promise<NestFas
   await app.register(helmet, { contentSecurityPolicy: false });
   // Uploaded and seeded files (local disk instead of an object store). The web app proxies
   // /api/* here, so the browser loads them same-origin.
-  mkdirSync(STORAGE_DIR, { recursive: true });
+  const storage = storageDir(app.get<Env>(ENV));
+  mkdirSync(storage, { recursive: true });
   await app.register(fastifyStatic, {
-    root: STORAGE_DIR,
+    root: storage,
     prefix: '/api/files/',
     maxAge: '1h',
     dotfiles: 'deny',
+  });
+  // Picture uploads: one file per request, size-checked while streaming.
+  await app.register(multipart, {
+    limits: { files: 1, fileSize: MAX_PICTURE_BYTES, fields: 5, parts: 6 },
   });
   app.setGlobalPrefix('api');
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });

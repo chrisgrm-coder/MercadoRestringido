@@ -87,7 +87,8 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
    keep the address they were sent to.
 4. Listings are **Clásica** (classic) or **Premium**: Premium pays a higher simulated fee, shows
    first in search and offers interest-free installments. Until the listing wizard arrives, the
-   selling API can be tried from http://localhost:4000/docs (tag `selling`).
+   selling API can be tried from http://localhost:4000/docs (tag `selling`): upload a picture
+   with `POST /api/v1/pictures`, then use its URL in `POST /api/v1/listings`.
 
 Demo users (password `Password123!`, all emails verified):
 

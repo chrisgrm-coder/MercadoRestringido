@@ -36,7 +36,7 @@
 | **v0.1** | Vertical slice: public home, search, product page; sign-up/sign-in on demand; checkout with email check, address, simulated card; my purchases/sales | 24    | ~72 %        | ✅ done       |
 | v0.1.1   | Spanish (es-CO) storefront with COP, i18n dictionaries, Colombian addresses                                                                          | 9     | ~27 %        | ✅ done       |
 | v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | ✅ done       |
-| v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       | ⏳ A–B of A–E |
+| v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       | ⏳ A–C of A–E |
 | v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       |               |
 | v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |               |
 | v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |               |
@@ -158,6 +158,9 @@ Known limitations added in v0.3:
 - A listing that sells its last unit stays active with no stock (no automatic "paused: out of
   stock" yet).
 - The sale fee is shown to the seller but not yet charged: the wallet and ledger come in v0.4.
+- Uploaded pictures that never end up on a listing stay on disk (no clean-up job yet).
+- The Next.js proxy cuts request bodies at 10 MB with a plain 500, so the web form checks the
+  size before uploading; the API's own limit answers 413 `picture_too_large`.
 
 ## v0.3 — progress
 
@@ -185,6 +188,11 @@ Known limitations added in v0.3:
     consistent and unique variations, no contact details, discount above the price, title and
     condition locked after the first sale, closed is final, activating needs stock. Non-sellers
     get 403 `seller_mode_required`; someone else's listing answers 404.
-- C. Picture upload processed locally with sharp (resize, WebP) to local disk.
+- ✅ C. Picture upload: `POST /pictures` (multipart, seller mode, 10 MB) decodes every file
+  with sharp, checks the real format (JPG, PNG, WebP, GIF, AVIF, HEIC; never SVG) and a
+  500 px minimum, applies the EXIF orientation, drops metadata (GPS included) and stores a
+  WebP of at most 1200 px in `storage/listings/<sellerId>/` (`STORAGE_DIR` overrides the
+  folder; tests use a temporary one). Listings accept only the seller's own uploads, plus the
+  pictures a listing already has when it is edited.
 - D. Listing wizard and "Mis publicaciones" (pause, reactivate, quick edit of price and stock).
 - E. E2E: a new user becomes a seller, publishes, and the listing shows up in search.

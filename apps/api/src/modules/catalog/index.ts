@@ -8,3 +8,4 @@ export {
   type PurchasableListing,
   type SearchableCategory,
 } from './application/catalog-reader.js';
+export { MAX_PICTURE_BYTES } from './domain/pictures.js';

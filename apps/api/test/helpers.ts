@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { FastifyInstance } from 'fastify';
+import sharp from 'sharp';
 import { createApp } from '../src/app.factory.js';
 import { combinationKey } from '../src/modules/catalog/domain/variation.js';
 import { SearchIndexer } from '../src/modules/search/index.js';
@@ -174,3 +175,39 @@ export const card = (holderName: string) => ({
   expiry: '11/30',
   securityCode: '123',
 });
+
+/** A multipart/form-data body with one file in the "file" field. */
+export function multipartFile(
+  bytes: Buffer,
+  filename = 'foto.jpg',
+  contentType = 'image/jpeg',
+): { payload: Buffer; headers: Record<string, string> } {
+  const boundary = `----mr${randomUUID()}`;
+  const head =
+    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\n` +
+    `Content-Type: ${contentType}\r\n\r\n`;
+  return {
+    payload: Buffer.concat([Buffer.from(head), bytes, Buffer.from(`\r\n--${boundary}--\r\n`)]),
+    headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+  };
+}
+
+/** A plain JPEG of the given size, generated in memory. */
+export function testJpeg(width = 800, height = 600): Promise<Buffer> {
+  return sharp({ create: { width, height, channels: 3, background: '#3b82f6' } })
+    .jpeg()
+    .toBuffer();
+}
+
+/** Uploads a picture as `user` (a seller) and returns its URL. */
+export async function uploadPicture(ctx: TestContext, user: TestUser): Promise<string> {
+  const { payload, headers } = multipartFile(await testJpeg());
+  const res = await ctx.http.inject({
+    method: 'POST',
+    url: '/api/v1/pictures',
+    headers: { ...headers, cookie: user.cookie },
+    payload,
+  });
+  if (res.statusCode !== 201) throw new Error(`Upload failed: ${res.body}`);
+  return res.json().url as string;
+}

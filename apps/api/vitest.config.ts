@@ -1,4 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 import { defineConfig } from 'vitest/config';
 
@@ -25,6 +27,8 @@ export default defineConfig({
       SEARCH_BACKEND: 'postgres',
       SEARCH_INDEX: 'listings_test',
       FAKE_PSP_URL: 'http://127.0.0.1:4199',
+      // Uploaded pictures go to a throwaway folder, not the repository's storage/.
+      STORAGE_DIR: join(tmpdir(), 'mercado-restringido-test-storage'),
       RUN_WORKERS: 'true',
       ENABLE_DEV_TOOLS: 'true',
       LOG_LEVEL: 'silent',
