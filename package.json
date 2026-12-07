@@ -13,6 +13,7 @@
     "dev": "concurrently -k -n services,apps -c blue,green \"node scripts/services.mjs\" \"turbo run dev\"",
     "dev:apps": "turbo run dev",
     "services": "node scripts/services.mjs",
+    "services:stop": "node scripts/stop-services.mjs",
     "tools:install": "node scripts/install-tools.mjs",
     "build": "turbo run build",
     "lint": "turbo run lint",
