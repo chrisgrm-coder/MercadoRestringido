@@ -90,7 +90,11 @@ export default async function ListingPage({ params }: { params: Params }) {
         ))}
       </nav>
 
-      <div className="grid gap-6 rounded-xl bg-card p-6 shadow-sm lg:grid-cols-[1fr_340px]">
+      {/* minmax(0,1fr): the picture column may always shrink (KI-002). */}
+      <div
+        className="grid gap-6 rounded-xl bg-card p-6 shadow-sm lg:grid-cols-[minmax(0,1fr)_340px]"
+        data-testid="product-card"
+      >
         <ProductMain
           listing={listing}
           info={<PriceInfo listing={listing} />}

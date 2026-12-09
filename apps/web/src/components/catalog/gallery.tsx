@@ -11,7 +11,8 @@ export function Gallery({ pictures, title }: { pictures: string[]; title: string
   const current = pictures[selected];
 
   return (
-    <div className="flex gap-3">
+    // self-start: stretched to a taller info column, the square box would widen the page (KI-002).
+    <div className="flex gap-3 self-start" data-testid="gallery">
       {pictures.length > 1 && (
         <ul className="flex flex-col gap-2" aria-label={t.pictures}>
           {pictures.map((url, index) => (

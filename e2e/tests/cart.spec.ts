@@ -26,7 +26,7 @@ test('a guest buys a two-seller cart, rejected first, then pending and approved'
     await page.goto(href);
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
     await page.getByRole('button', { name: 'Agregar al carrito' }).click();
-    await expect(page.getByRole('status')).toContainText('Agregaste');
+    await expect(page.getByRole('status').filter({ hasText: 'Agregaste' })).toBeVisible();
   }
   await expect(page.getByTestId('cart-count')).toHaveText('2');
 
