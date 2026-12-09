@@ -37,7 +37,7 @@
 | v0.1.1   | Spanish (es-CO) storefront with COP, i18n dictionaries, Colombian addresses                                                                          | 9     | ~27 %        | ✅ done |
 | v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | ✅ done |
 | v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       | ✅ done |
-| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       | ⏳ A–D  |
+| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       | ✅ done |
 | v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |         |
 | v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |         |
 
@@ -311,4 +311,10 @@ Known limitations added in v0.3:
     confirmation, "Dinero devuelto" status for both sides.
   - Not yet: releasing money and withdrawals (v0.5), refunds asked by the buyer, partial
     refunds. Demo sellers start with an empty wallet: buy something to see it move.
-- E. E2E: cart from two sellers, `CONT` then approved, `OTHE` rejected then retried.
+- ✅ E. E2E (`e2e/tests/cart.spec.ts`): a guest adds products from two sellers, signs up at
+  checkout and keeps the cart, confirms the e-mail, sees one block per seller with the cart's
+  total and interest-free installments (both items are Premium), pays with `OTHE` (rejected,
+  reservation kept), retries in 3 installments with `CONT` and waits until the fake PSP's signed
+  webhook approves it: two orders on "Mis compras", an empty cart and one receipt.
+  The E2E suite needs `pnpm services` (Meilisearch) running; Playwright starts only the API,
+  the fake PSP and the web app.

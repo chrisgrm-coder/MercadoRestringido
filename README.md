@@ -109,7 +109,7 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
    reactivate, change price and stock (per variation too) with **Modificar**, or **Finalizar**
    for good. The selling API is also on http://localhost:4000/docs (tag `selling`).
 
-**Cart (v0.4, in progress):**
+**Cart (v0.4):**
 
 1. Without signing in, open a product and press **Agregar al carrito** (add to cart). The cart
    icon in the header shows how many units you have. Add products from two different sellers.
@@ -148,7 +148,7 @@ slate, run `pnpm db:reset`: it rebuilds the dev database and seeds it again.
 pnpm lint            # ESLint (includes module-boundary rules)
 pnpm typecheck
 pnpm test            # unit + integration tests (uses the mercado_test database)
-pnpm test:e2e        # Playwright; run `pnpm build` first, and once: pnpm --filter @mr/e2e install-browsers
+pnpm test:e2e        # Playwright; run `pnpm build` and `pnpm services` first, and once: pnpm --filter @mr/e2e install-browsers
                      # a run that fails and then passes? see docs/known-issues.md (KI-001) first
 pnpm build
 pnpm db:migrate      # create/apply a migration after editing packages/db/prisma/schema.prisma
