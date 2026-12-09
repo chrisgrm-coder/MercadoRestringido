@@ -37,7 +37,7 @@
 | v0.1.1   | Spanish (es-CO) storefront with COP, i18n dictionaries, Colombian addresses                                                                          | 9     | ~27 %        | ✅ done |
 | v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | ✅ done |
 | v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       | ✅ done |
-| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       |         |
+| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       | ⏳ A    |
 | v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |         |
 | v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |         |
 
@@ -208,3 +208,34 @@ Known limitations added in v0.3:
   wizard (required field, oversized picture refused before upload), finds it in search with its
   installments, then pauses, reactivates, edits price and stock and closes it in
   "Publicaciones".
+
+## v0.4 — progress
+
+**"Cart and simulated payments"** (phases 6 and 7), one commit per block:
+
+- ✅ A. Cart:
+  - `ordering.carts` / `ordering.cart_items`. Guests get a cart too, behind an httpOnly
+    `mr_cart` cookie (a random token, not the cart id), so filling a cart never asks for an
+    account. The first cart call after signing in moves the guest's items into the user's cart
+    (same item: quantities add up, capped at 50; the user's own listings are dropped) and clears
+    the cookie.
+  - `GET /cart`, `GET /cart/count`, `POST /cart/items`, `PATCH|DELETE /cart/items/:id`
+    (`@AllowGuests()` on the session guard). Limits: 50 units per item
+    (422 `cart_quantity_limit`), 50 different items (422 `cart_full`), the stock
+    (409 `out_of_stock`); a variation is required when the listing has them; your own listing
+    answers 409 `cannot_buy_own_listing`; an item of another cart answers 404
+    `cart_item_not_found`. Mutations lock the cart row.
+  - One package per seller, newest first; shipping is quoted per package, so one seller's
+    items add up towards free shipping. Prices and stock are read live: paused, closed or sold
+    out items show as unavailable and leave the totals; short stock counts only what is left;
+    a changed price shows the old one.
+  - Web: **Agregar al carrito** on the product page, cart icon with a badge in the header and
+    `/cart` with quantity, remove and the purchase summary. The demo buyer starts with two
+    items from two sellers.
+  - Not yet: checking out the cart (block B). Guest carts are never cleaned up yet.
+- B. Checkout from the cart: one order per item grouped in a pack per seller, stock reserved
+  with a TTL on the simulated clock, concurrent payments of one order serialised.
+- C. Pending payments (`CONT`) settled by HMAC-signed webhooks from the fake PSP;
+  installments.
+- D. Wallet and double-entry ledger per seller (sale, fee, balance) and full refund.
+- E. E2E: cart from two sellers, `CONT` then approved, `OTHE` rejected then retried.

@@ -29,6 +29,7 @@ type RequestWithUser = FastifyRequest & { user?: AuthUser };
 
 const ROLES_KEY = 'identity:roles';
 const VERIFIED_EMAIL_KEY = 'identity:verified-email';
+const ALLOW_GUESTS_KEY = 'identity:allow-guests';
 
 /** Restricts a route to users holding at least one of the given roles. */
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
@@ -39,7 +40,13 @@ export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
  */
 export const RequireVerifiedEmail = () => SetMetadata(VERIFIED_EMAIL_KEY, true);
 
-/** Injects the authenticated user (requires SessionGuard). */
+/**
+ * Lets guests through SessionGuard: the user is resolved when there is a session, and
+ * `@CurrentUser()` is undefined otherwise (e.g. a guest's shopping cart).
+ */
+export const AllowGuests = () => SetMetadata(ALLOW_GUESTS_KEY, true);
+
+/** Injects the authenticated user (requires SessionGuard; undefined with @AllowGuests()). */
 export const CurrentUser = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
   return ctx.switchToHttp().getRequest<RequestWithUser>().user;
 });
@@ -62,7 +69,14 @@ export class SessionGuard implements CanActivate {
       if (value !== undefined) headers.set(key, Array.isArray(value) ? value.join(', ') : value);
     }
     const session = await this.auth.api.getSession({ headers });
-    if (!session) throw new UnauthorizedException('Sign in to continue.');
+    if (!session) {
+      const allowGuests = this.reflector.getAllAndOverride<boolean | undefined>(ALLOW_GUESTS_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      if (allowGuests) return true;
+      throw new UnauthorizedException('Sign in to continue.');
+    }
 
     const roles = parseRoles(session.user.role);
     request.user = {

@@ -345,6 +345,7 @@ async function main(): Promise<void> {
       counts[result]++;
     }
     const questionCount = await seedQuestions(prisma, listings, userIds);
+    const cartItems = await seedCart(prisma, listings, userIds);
 
     const leafCount = CATALOG.reduce((sum, root) => sum + root.leaves.length, 0);
     const withVariations = listings.filter((l) => l.variations.length > 0).length;
@@ -353,13 +354,49 @@ async function main(): Promise<void> {
       `Demo seed complete: ${USERS.length} users (password "${DEMO_PASSWORD}"), ` +
         `${CATALOG.length} root and ${leafCount} leaf categories, ${listings.length} listings ` +
         `(${counts.created} new, ${counts.updated} updated, ${withVariations} with variations, ` +
-        `${questionCount} questions, ` +
+        `${questionCount} questions, ${cartItems} new items in the demo buyer's cart, ` +
         `${env.SITE_CURRENCY}).`,
     );
     await reindexSearch(env.API_PORT);
   } finally {
     await prisma.$disconnect();
   }
+}
+
+/**
+ * The demo buyer starts with two items from two sellers in the cart, so "Carrito" can be tried
+ * without adding anything. Only when they have no cart yet: re-runs keep what they changed.
+ */
+async function seedCart(
+  prisma: PrismaClient,
+  listings: SeedListing[],
+  userIds: Map<string, string>,
+): Promise<number> {
+  const buyerId = userIds.get('buyer@demo.local')!;
+  if (await prisma.cart.findUnique({ where: { ownerId: buyerId } })) return 0;
+  const picks = [1, 2].flatMap((seller) => {
+    const listing = listings.find((l) => l.seller === seller && l.variations.length === 0);
+    return listing ? [listing.id] : [];
+  });
+  const rows = await prisma.listing.findMany({ where: { id: { in: picks } } });
+  const now = new Date();
+  await prisma.cart.create({
+    data: {
+      ownerId: buyerId,
+      createdAt: now,
+      updatedAt: now,
+      items: {
+        create: rows.map((row, index) => ({
+          listingId: row.id,
+          quantity: 1,
+          unitPriceMinor: row.priceMinor,
+          currency: row.currency,
+          addedAt: new Date(now.getTime() - index * 60_000),
+        })),
+      },
+    },
+  });
+  return rows.length;
 }
 
 /** Generic questions any product gets; [question, answer or null if still open]. */

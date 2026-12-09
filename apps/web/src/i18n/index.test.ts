@@ -19,6 +19,17 @@ const API_CODES = [
   'validation_failed',
   'unique_violation',
   'not_found',
+  'contact_info_not_allowed',
+  'cannot_ask_own_listing',
+  'too_many_questions',
+  'question_not_found',
+  'question_already_answered',
+  'variation_required',
+  'variation_not_found',
+  'search_unavailable',
+  'cart_full',
+  'cart_quantity_limit',
+  'cart_item_not_found',
 ];
 
 describe('es-CO dictionary', () => {

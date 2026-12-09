@@ -7,6 +7,7 @@ export {
   type UserContact,
 } from './application/identity-reader.js';
 export {
+  AllowGuests,
   type AuthUser,
   CurrentUser,
   RequireVerifiedEmail,

@@ -75,7 +75,7 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
    seller's "¡Vendiste!" email appear in Mailpit, and the product's stock went down.
 6. Sign in as `seller1@demo.local` and open **Mis ventas** (my sales) from the user menu.
 
-**Anyone can sell (v0.3, in progress):**
+**Anyone can sell (v0.3):**
 
 1. Sign in as `buyer@demo.local` and press **Vender** (sell) in the header. Accept the seller
    terms and press **Empezar a vender**: the same account now sells too, and the user menu shows
@@ -97,6 +97,18 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
 6. **Publicaciones** (my listings) opens after publishing: filter by status, search, pause and
    reactivate, change price and stock (per variation too) with **Modificar**, or **Finalizar**
    for good. The selling API is also on http://localhost:4000/docs (tag `selling`).
+
+**Cart (v0.4, in progress):**
+
+1. Without signing in, open a product and press **Agregar al carrito** (add to cart). The cart
+   icon in the header shows how many units you have. Add products from two different sellers.
+2. Open the cart: one box per seller (their products ship together, with one shipping fee, free
+   from $ 79.900 per seller), the purchase summary on the right. Change quantities or press
+   **Eliminar**; more units than the stock are refused.
+3. Sign in as `buyer@demo.local` (who starts with two seeded items): what you added as a guest
+   joins that cart, and the same product adds up. Pause one of the products as its seller and
+   it shows **Ya no está disponible** and leaves the totals. The cart API is on
+   http://localhost:4000/docs (tag `cart`).
 
 Demo users (password `Password123!`, all emails verified):
 

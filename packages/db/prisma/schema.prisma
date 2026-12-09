@@ -346,6 +346,44 @@ model Order {
   @@schema("ordering")
 }
 
+/// A shopping cart: a signed-in user's (ownerId) or a guest's (guestToken, kept in an
+/// httpOnly cookie). A guest cart is merged into the owner's cart at sign-in.
+model Cart {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  /// identity.users by id; null for a guest cart.
+  ownerId    String?  @unique @map("owner_id")
+  /// Random secret from the guest's cookie; null once the cart has an owner.
+  guestToken String?  @unique @map("guest_token")
+  createdAt  DateTime @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @map("updated_at") @db.Timestamptz(3)
+
+  items CartItem[]
+
+  @@map("carts")
+  @@schema("ordering")
+}
+
+/// One listing (and variation) in a cart. The price is a snapshot taken when it was added or
+/// its quantity last changed, so the cart can tell the shopper the price has changed.
+model CartItem {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  cartId         String   @map("cart_id") @db.Uuid
+  /// catalog.listings by id.
+  listingId      String   @map("listing_id") @db.Uuid
+  /// catalog.listing_variations by id, for listings with variations.
+  variationId    String?  @map("variation_id") @db.Uuid
+  quantity       Int
+  unitPriceMinor BigInt   @map("unit_price_minor")
+  currency       String
+  addedAt        DateTime @map("added_at") @db.Timestamptz(3)
+
+  cart Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+
+  @@index([cartId])
+  @@map("cart_items")
+  @@schema("ordering")
+}
+
 model OrderStatusHistory {
   id      String   @id @default(uuid(7)) @db.Uuid
   orderId String   @map("order_id") @db.Uuid

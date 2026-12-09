@@ -58,6 +58,26 @@ export interface PurchasableListing {
   variation: PurchasableVariation | null;
 }
 
+/** A listing (and variation) a cart refers to. */
+export interface CartLineRef {
+  listingId: string;
+  variationId: string | null;
+}
+
+/**
+ * What a cart shows about one of its items. `sellable` is false when the listing is paused,
+ * closed or gone, or the variation no longer exists; the facts are then best effort.
+ */
+export interface CartLineFacts {
+  sellable: boolean;
+  sellerId: string;
+  title: string;
+  price: Money;
+  availableQuantity: number;
+  pictureUrl: string | null;
+  variationLabel: string | null;
+}
+
 /**
  * What other modules (ordering) may ask the catalog: listing facts needed to buy, and
  * stock reservation. Stock changes run inside the caller's transaction so the order and
@@ -164,6 +184,79 @@ export class CatalogReader {
         pictureUrl: variation.pictureUrl,
       },
     };
+  }
+
+  /**
+   * Facts for every line of a cart, in a few queries and without throwing: a line whose
+   * listing is gone is left out of the map. Keyed by {@link cartLineKey}.
+   */
+  async cartLines(refs: readonly CartLineRef[]): Promise<Map<string, CartLineFacts>> {
+    const result = new Map<string, CartLineFacts>();
+    if (refs.length === 0) return result;
+    const db = this.prisma.client;
+    const listingIds = [...new Set(refs.map((ref) => ref.listingId))];
+    const variationIds = [
+      ...new Set(refs.flatMap((ref) => (ref.variationId ? [ref.variationId] : []))),
+    ];
+    const [listings, variations] = await Promise.all([
+      db.listing.findMany({
+        where: { id: { in: listingIds } },
+        include: {
+          pictures: { orderBy: { position: 'asc' }, take: 1 },
+          _count: { select: { variations: true } },
+        },
+      }),
+      variationIds.length
+        ? db.listingVariation.findMany({ where: { id: { in: variationIds } } })
+        : Promise.resolve([]),
+    ]);
+    const attributeIds = new Set<string>();
+    for (const variation of variations) {
+      for (const part of variation.combination as unknown as CombinationPart[]) {
+        attributeIds.add(part.attributeId);
+      }
+    }
+    const names = attributeIds.size
+      ? await db.attribute.findMany({ where: { id: { in: [...attributeIds] } } })
+      : [];
+    const attributeNames = new Map(names.map((a) => [a.id, a.name]));
+    const listingById = new Map(listings.map((row) => [row.id, row]));
+    const variationById = new Map(variations.map((row) => [row.id, row]));
+
+    for (const ref of refs) {
+      const listing = listingById.get(ref.listingId);
+      if (!listing) continue;
+      const base: CartLineFacts = {
+        sellable: listing.status === 'active',
+        sellerId: listing.sellerId,
+        title: listing.title,
+        price: toMoney(listing.priceMinor, listing.currency),
+        availableQuantity: listing.availableQuantity,
+        pictureUrl: listing.pictures[0]?.url ?? null,
+        variationLabel: null,
+      };
+      if (!ref.variationId) {
+        // A listing that gained variations after it was added can no longer be bought as is.
+        if (listing._count.variations > 0) base.sellable = false;
+        result.set(cartLineKey(ref), base);
+        continue;
+      }
+      const variation = variationById.get(ref.variationId);
+      if (!variation || variation.listingId !== listing.id) {
+        result.set(cartLineKey(ref), { ...base, sellable: false, availableQuantity: 0 });
+        continue;
+      }
+      result.set(cartLineKey(ref), {
+        ...base,
+        availableQuantity: variation.availableQuantity,
+        pictureUrl: variation.pictureUrl ?? base.pictureUrl,
+        variationLabel: variationLabel(
+          variation.combination as unknown as CombinationPart[],
+          attributeNames,
+        ),
+      });
+    }
+    return result;
   }
 
   /**
@@ -309,6 +402,11 @@ export class CatalogReader {
   private async changed(tx: Tx, listingId: string): Promise<void> {
     await appendListingChanged(this.outbox, tx, listingId);
   }
+}
+
+/** Map key of a cart line in {@link CatalogReader.cartLines}. */
+export function cartLineKey(ref: CartLineRef): string {
+  return `${ref.listingId}:${ref.variationId ?? ''}`;
 }
 
 function outOfStock(): DomainProblem {

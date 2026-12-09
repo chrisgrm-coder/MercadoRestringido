@@ -1,9 +1,10 @@
-import type { CategoryTreeDto } from '@mr/contracts';
+import type { CartCountDto, CategoryTreeDto } from '@mr/contracts';
+import { ShoppingCart } from 'lucide-react';
 import Link from 'next/link';
 import { UserMenu } from '@/components/auth/user-menu';
 import { CategoryMenu } from '@/components/category-menu';
 import { SearchBox } from '@/components/search/search-box';
-import { getDictionary } from '@/i18n';
+import { fill, getDictionary } from '@/i18n';
 import { apiGet, getCurrentUser } from '@/lib/api';
 
 /** Shortcuts next to the mega-menu: searches every shopper uses. */
@@ -15,10 +16,12 @@ const QUICK_LINKS = [
 
 export async function SiteHeader() {
   const t = getDictionary().header;
-  const [user, categories] = await Promise.all([
+  const [user, categories, cart] = await Promise.all([
     getCurrentUser(),
     apiGet<CategoryTreeDto>('/api/v1/categories'),
+    apiGet<CartCountDto>('/api/v1/cart/count'),
   ]);
+  const cartCount = cart?.count ?? 0;
 
   return (
     <header className="bg-primary text-primary-foreground">
@@ -53,6 +56,22 @@ export async function SiteHeader() {
               </Link>
             </>
           )}
+          <Link
+            href="/cart"
+            className="relative inline-flex items-center hover:opacity-90"
+            aria-label={cartCount > 0 ? fill(t.cartWithCount, { count: cartCount }) : t.cart}
+            data-testid="cart-link"
+          >
+            <ShoppingCart className="size-5" aria-hidden />
+            {cartCount > 0 && (
+              <span
+                className="absolute -top-2 -right-2.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 font-semibold text-accent-foreground"
+                data-testid="cart-count"
+              >
+                {cartCount > 99 ? '99+' : cartCount}
+              </span>
+            )}
+          </Link>
         </nav>
       </div>
       <nav
