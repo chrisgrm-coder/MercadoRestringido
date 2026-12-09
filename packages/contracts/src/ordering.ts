@@ -12,12 +12,15 @@ export type OrderStatus = z.infer<typeof OrderStatusSchema>;
 
 /**
  * - `pending_payment`: placed, stock reserved until `expiresAt`, not paid yet.
+ * - `payment_pending`: the PSP has not decided yet (`CONT`); the stock stays reserved, even
+ *   past `expiresAt`, until the PSP's webhook settles the payment.
  * - `payment_rejected`: the last attempt was rejected; the stock stays reserved for a retry.
  * - `paid`: one payment settled every order.
  * - `expired`: not paid in time; the stock went back and its orders are cancelled.
  */
 export const PurchaseStatusSchema = z.enum([
   'pending_payment',
+  'payment_pending',
   'payment_rejected',
   'paid',
   'expired',
@@ -79,6 +82,9 @@ export const PlacePurchaseSchema = z
   });
 export type PlacePurchaseInput = z.infer<typeof PlacePurchaseSchema>;
 
+/** The most installments a card payment can be split into. */
+export const MAX_INSTALLMENTS = 12;
+
 /**
  * Simulated card. The cardholder name picks the outcome (APRO approves, OTHE rejects…);
  * any 13–19 digit number works. Never send real card data: nothing here is a real PSP.
@@ -94,6 +100,8 @@ export const PayPurchaseSchema = z.object({
     .trim()
     .regex(/^(0[1-9]|1[0-2])\/\d{2}$/, 'Use MM/YY'),
   securityCode: z.string().regex(/^\d{3,4}$/, 'Enter 3 or 4 digits'),
+  /** One of the purchase's `installmentOptions`. */
+  installments: z.number().int().min(1).max(MAX_INSTALLMENTS).default(1),
 });
 export type PayPurchaseInput = z.infer<typeof PayPurchaseSchema>;
 
@@ -156,6 +164,11 @@ export const PurchaseSchema = z.object({
   shippingAddress: ShippingAddressSnapshotSchema,
   /** Until when the stock is reserved (simulated clock). */
   expiresAt: z.string(),
+  /**
+   * How the buyer may split the card payment: always 1, plus interest-free counts when every
+   * item is a Premium listing. `amount` is the largest installment, in whole pesos.
+   */
+  installmentOptions: z.array(z.object({ count: z.number().int(), amount: MoneySchema })),
   createdAt: z.string(),
   paidAt: z.string().nullable(),
   packs: z.array(

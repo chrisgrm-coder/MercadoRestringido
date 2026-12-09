@@ -5,11 +5,12 @@ import {
   type ChargeRequest,
   type ChargeResult,
   PaymentGateway,
+  type PspPayment,
 } from '../application/payment-gateway.js';
 
 const TIMEOUT_MS = 10_000;
 
-/** Charges cards through the fake PSP's synchronous `POST /v1/payments`. */
+/** Charges cards through the fake PSP's `POST /v1/payments` and reads `GET /v1/payments/:id`. */
 @Injectable()
 export class FakePspGateway extends PaymentGateway {
   private readonly logger = new Logger(FakePspGateway.name);
@@ -32,6 +33,7 @@ export class FakePspGateway extends PaymentGateway {
           currency: request.amount.currency,
           externalReference: request.externalReference,
           description: request.description,
+          installments: request.installments,
           card: request.card,
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -55,6 +57,33 @@ export class FakePspGateway extends PaymentGateway {
       status: body.status,
       statusDetail: body.statusDetail,
       cardLastFour: body.cardLastFour,
+    };
+  }
+
+  async getPayment(pspPaymentId: string): Promise<PspPayment | null> {
+    let response: Response;
+    try {
+      response = await fetch(
+        new URL(`/v1/payments/${encodeURIComponent(pspPaymentId)}`, this.env.FAKE_PSP_URL),
+        { signal: AbortSignal.timeout(TIMEOUT_MS) },
+      );
+    } catch (error) {
+      this.logger.warn(`Fake PSP unreachable: ${String(error)}`);
+      throw pspUnavailable();
+    }
+    if (response.status === 404) return null;
+    if (!response.ok) throw pspUnavailable();
+    const body = (await response.json()) as {
+      id: string;
+      status: PspPayment['status'];
+      statusDetail: string;
+      externalReference: string;
+    };
+    return {
+      pspPaymentId: body.id,
+      status: body.status,
+      statusDetail: body.statusDetail,
+      externalReference: body.externalReference,
     };
   }
 }

@@ -26,6 +26,7 @@ export interface LockedPurchase {
   totalMinor: bigint;
   currency: string;
   expiresAt: Date;
+  maxInstallments: number;
   /** Database time (not simulated) when a charge started; see {@link lockPurchase}. */
   chargingSince: Date | null;
   /** Database time at the lock, to judge `chargingSince` against. */
@@ -144,7 +145,8 @@ export async function lockPurchase(
 ): Promise<LockedPurchase | null> {
   const rows = await tx.$queryRaw<LockedPurchase[]>`
     SELECT id, buyer_id AS "buyerId", status, source, total_minor AS "totalMinor", currency,
-           expires_at AS "expiresAt", charging_since AS "chargingSince",
+           expires_at AS "expiresAt", max_installments AS "maxInstallments",
+           charging_since AS "chargingSince",
            date_trunc('milliseconds', clock_timestamp()) AS "dbNow"
       FROM ordering.purchases
      WHERE id = ${purchaseId}::uuid AND buyer_id = ${buyerId}

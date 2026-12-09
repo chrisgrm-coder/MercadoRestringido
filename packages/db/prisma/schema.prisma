@@ -320,7 +320,7 @@ model ListingPicture {
 model Purchase {
   id              String    @id @default(uuid(7)) @db.Uuid
   buyerId         String    @map("buyer_id")
-  /// pending_payment | payment_rejected | paid | expired
+  /// pending_payment | payment_pending | payment_rejected | paid | expired
   status          String
   /// buy_now | cart
   source          String
@@ -331,6 +331,8 @@ model Purchase {
   shippingAddress Json      @map("shipping_address")
   /// The stock stays reserved until then; unpaid, the purchase expires and gives it back.
   expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// Most interest-free installments offered (1: none). Every item must be a Premium listing.
+  maxInstallments Int       @default(1) @map("max_installments")
   /// Set while a charge is in flight: one payment attempt at a time per purchase.
   chargingSince   DateTime? @map("charging_since") @db.Timestamptz(3)
   paidAt          DateTime? @map("paid_at") @db.Timestamptz(3)
@@ -471,6 +473,7 @@ model Payment {
   currency       String
   /// processing | approved | pending | rejected
   status         String
+  installments   Int      @default(1)
   statusDetail   String?  @map("status_detail")
   pspPaymentId   String?  @map("psp_payment_id")
   /// Client-supplied key: retrying the same request never charges twice.
@@ -480,6 +483,7 @@ model Payment {
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([purchaseId])
+  @@index([pspPaymentId])
   @@map("payments")
   @@schema("payments")
 }

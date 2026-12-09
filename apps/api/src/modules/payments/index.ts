@@ -6,3 +6,4 @@ export {
   PaymentService,
 } from './application/payment.service.js';
 export type { CardDetails } from './application/payment-gateway.js';
+export { PAYMENT_UPDATED, type PaymentUpdatedPayload } from './application/payments-events.js';

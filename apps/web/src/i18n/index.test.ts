@@ -35,6 +35,7 @@ const API_CODES = [
   'purchase_not_found',
   'checkout_expired',
   'payment_in_progress',
+  'installments_not_available',
 ];
 
 describe('es-CO dictionary', () => {

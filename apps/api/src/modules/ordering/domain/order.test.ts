@@ -1,5 +1,5 @@
 import { Money } from '@mr/money';
-import { priceOrder, statusAfterPayment } from './order.js';
+import { priceOrder } from './order.js';
 
 describe('priceOrder', () => {
   it('adds the flat shipping fee below the free-shipping threshold', () => {
@@ -25,13 +25,5 @@ describe('priceOrder', () => {
 
   it('rejects non-positive quantities', () => {
     expect(() => priceOrder(Money.fromMajor('10', 'COP'), 0)).toThrow(RangeError);
-  });
-});
-
-describe('order status', () => {
-  it('maps payment outcomes to order statuses', () => {
-    expect(statusAfterPayment('approved')).toBe('paid');
-    expect(statusAfterPayment('pending')).toBe('pending_payment');
-    expect(statusAfterPayment('rejected')).toBe('payment_rejected');
   });
 });

@@ -3,6 +3,7 @@ import {
   canPayPurchase,
   CHARGE_LOCK_MS,
   chargeInFlight,
+  installmentOptions,
   orderStatusFor,
   planPurchase,
   splitByWeight,
@@ -106,6 +107,27 @@ describe('purchase rules', () => {
   });
 
   it('cancels the orders of an expired purchase', () => {
+    expect(orderStatusFor('expired')).toBe('cancelled');
+    expect(orderStatusFor('paid')).toBe('paid');
+  });
+});
+
+describe('installmentOptions', () => {
+  it('always offers a single payment', () => {
+    expect(installmentOptions(cop('50000'), 1)).toEqual([{ count: 1, amount: cop('50000') }]);
+  });
+
+  it('offers interest-free counts up to the maximum, rounding up to whole pesos', () => {
+    const options = installmentOptions(cop('100001'), 6);
+    expect(options.map((o) => o.count)).toEqual([1, 3, 6]);
+    expect(options[1]!.amount).toEqual(cop('33334'));
+    expect(options[2]!.amount).toEqual(cop('16667'));
+  });
+});
+
+describe('orderStatusFor', () => {
+  it('keeps orders waiting while the PSP decides, and cancels them on expiry', () => {
+    expect(orderStatusFor('payment_pending')).toBe('pending_payment');
     expect(orderStatusFor('expired')).toBe('cancelled');
     expect(orderStatusFor('paid')).toBe('paid');
   });

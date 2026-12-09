@@ -86,6 +86,7 @@ describe('paid purchases', () => {
     total: cop('100'),
     shippingAddress: {} as PurchaseDto['shippingAddress'],
     expiresAt: '2026-01-01T00:30:00Z',
+    installmentOptions: [{ count: 1, amount: cop('0') }],
     createdAt: '2026-01-01T00:00:00Z',
     paidAt: null,
     packs: [

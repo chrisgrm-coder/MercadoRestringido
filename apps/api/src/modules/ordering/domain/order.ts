@@ -17,17 +17,3 @@ export function priceOrder(unitPrice: Money, quantity: number): OrderPricing {
   const shipping = shippingFor(subtotal);
   return { subtotal, shipping, total: subtotal.add(shipping) };
 }
-
-/** Purchase (and order) status after a payment attempt finishes. */
-export function statusAfterPayment(
-  payment: 'approved' | 'pending' | 'rejected',
-): Extract<OrderStatus, 'paid' | 'pending_payment' | 'payment_rejected'> {
-  switch (payment) {
-    case 'approved':
-      return 'paid';
-    case 'pending':
-      return 'pending_payment';
-    case 'rejected':
-      return 'payment_rejected';
-  }
-}

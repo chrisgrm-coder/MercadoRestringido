@@ -12,14 +12,25 @@ export interface ChargeRequest {
   externalReference: string;
   description: string;
   card: CardDetails;
+  installments: number;
   idempotencyKey: string;
 }
 
+export type PspPaymentStatus = 'approved' | 'pending' | 'rejected';
+
 export interface ChargeResult {
   pspPaymentId: string;
-  status: 'approved' | 'pending' | 'rejected';
+  status: PspPaymentStatus;
   statusDetail: string;
   cardLastFour: string;
+}
+
+/** What the PSP says about a payment now: the truth after a webhook. */
+export interface PspPayment {
+  pspPaymentId: string;
+  status: PspPaymentStatus;
+  statusDetail: string;
+  externalReference: string;
 }
 
 /**
@@ -28,4 +39,6 @@ export interface ChargeResult {
  */
 export abstract class PaymentGateway {
   abstract charge(request: ChargeRequest): Promise<ChargeResult>;
+  /** Null when the PSP does not know the payment. */
+  abstract getPayment(pspPaymentId: string): Promise<PspPayment | null>;
 }

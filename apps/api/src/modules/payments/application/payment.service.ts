@@ -11,6 +11,8 @@ export interface ChargePurchaseCommand {
   amount: Money;
   description: string;
   card: CardDetails;
+  /** Interest-free installments chosen by the buyer (1: a single payment). */
+  installments: number;
   idempotencyKey: string;
 }
 
@@ -56,6 +58,18 @@ export class PaymentService {
       : null;
   }
 
+  /**
+   * The payment's status now. A pending charge may have been settled by a webhook while its
+   * request was still on the way back, so the caller trusts this over the charge's answer.
+   */
+  async currentStatus(paymentId: string): Promise<PaymentOutcome['status'] | 'processing'> {
+    const row = await this.prisma.client.payment.findUniqueOrThrow({
+      where: { id: paymentId },
+      select: { status: true },
+    });
+    return row.status as PaymentOutcome['status'] | 'processing';
+  }
+
   async chargePurchase(command: ChargePurchaseCommand): Promise<PaymentOutcome> {
     const existing = await this.prisma.client.payment.findUnique({
       where: { idempotencyKey: command.idempotencyKey },
@@ -89,6 +103,7 @@ export class PaymentService {
           amountMinor: command.amount.amount,
           currency: command.amount.currency,
           status: 'processing',
+          installments: command.installments,
           idempotencyKey: command.idempotencyKey,
           createdAt: now,
         },
@@ -99,11 +114,13 @@ export class PaymentService {
       externalReference: command.purchaseId,
       description: command.description,
       card: command.card,
+      installments: command.installments,
       idempotencyKey: command.idempotencyKey,
     });
 
-    await this.prisma.client.payment.update({
-      where: { id: payment.id },
+    // Only from `processing`: a webhook may already have settled a pending payment.
+    await this.prisma.client.payment.updateMany({
+      where: { id: payment.id, status: 'processing' },
       data: {
         status: result.status,
         statusDetail: result.statusDetail,

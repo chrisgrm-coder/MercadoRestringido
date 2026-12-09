@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type {
   CheckoutQuoteDto,
   PaymentResultDto,
@@ -11,14 +11,25 @@ import { isCurrencyCode, Money } from '@mr/money';
 import { ENV, type Env } from '../../../config/env.js';
 import { Clock } from '../../../shared/clock/clock.js';
 import type { Tx } from '../../../shared/events/domain-event.js';
+import { EventBus } from '../../../shared/events/event-bus.service.js';
 import { OutboxService } from '../../../shared/events/outbox.service.js';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
-import { CatalogReader, type PurchasableListing } from '../../catalog/index.js';
+import { CatalogReader, installmentPlan, type PurchasableListing } from '../../catalog/index.js';
 import { AddressService } from '../../identity/index.js';
-import { type PaymentOutcome, PaymentService } from '../../payments/index.js';
-import { priceOrder, statusAfterPayment } from '../domain/order.js';
-import { chargeInFlight, orderStatusFor, planPurchase } from '../domain/purchase.js';
+import {
+  PAYMENT_UPDATED,
+  type PaymentOutcome,
+  PaymentService,
+  type PaymentUpdatedPayload,
+} from '../../payments/index.js';
+import { priceOrder } from '../domain/order.js';
+import {
+  chargeInFlight,
+  installmentOptions,
+  orderStatusFor,
+  planPurchase,
+} from '../domain/purchase.js';
 import { CartService, type CheckoutLine } from './cart.service.js';
 import { OrderQueryService, purchaseNotFound } from './order-query.service.js';
 import {
@@ -27,13 +38,19 @@ import {
   PURCHASE_PAID,
   type PurchasePaidPayload,
 } from './ordering-events.js';
-import { lineKey, lockPurchase, PurchaseExpiryService } from './purchase-expiry.service.js';
+import {
+  type LockedPurchase,
+  lineKey,
+  lockPurchase,
+  PurchaseExpiryService,
+} from './purchase-expiry.service.js';
 
 type ChargeStart =
   | { kind: 'charge'; total: Money; description: string; token: Date }
   | { kind: 'paid' }
   | { kind: 'expired' }
-  | { kind: 'busy' };
+  | { kind: 'busy' }
+  | { kind: 'installments' };
 
 /**
  * Checkout: "Buy now" and the cart both place a purchase (one pack per seller, one order per
@@ -48,10 +65,13 @@ type ChargeStart =
  * - One charge at a time per purchase: the row is marked `charging_since` before calling the
  *   PSP, so a second attempt (another tab, another key) gets 409 `payment_in_progress`
  *   instead of a second charge. A retry with the same Idempotency-Key replays the outcome.
+ * - A pending payment (`CONT`) puts the purchase in `payment_pending`: no other attempt is
+ *   allowed and the reservation does not expire until the PSP's webhook settles it
+ *   (`payments.payment_updated`).
  * - Approval, the sales count, the cart clean-up and the paid events commit together.
  */
 @Injectable()
-export class PurchaseService {
+export class PurchaseService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
@@ -62,8 +82,17 @@ export class PurchaseService {
     private readonly carts: CartService,
     private readonly expiry: PurchaseExpiryService,
     private readonly orders: OrderQueryService,
+    private readonly bus: EventBus,
     @Inject(ENV) private readonly env: Env,
   ) {}
+
+  onModuleInit(): void {
+    this.bus.subscribe<PaymentUpdatedPayload>(
+      PAYMENT_UPDATED,
+      'ordering.settle_notified_payment',
+      (event) => this.settleNotified(event.payload),
+    );
+  }
 
   /** Price breakdown for buying one listing ("Buy now"), before choosing the address. */
   async quote(
@@ -135,6 +164,9 @@ export class PurchaseService {
         }),
       );
       const currency = plan.total.currency;
+      // Interest-free installments only when every item offers them (Premium listings).
+      const allPremium = [...listings.values()].every((l) => l.listingType === 'premium');
+      const maxInstallments = allPremium ? (installmentPlan(plan.total)?.count ?? 1) : 1;
       const purchase = await tx.purchase.create({
         data: {
           buyerId,
@@ -146,6 +178,7 @@ export class PurchaseService {
           currency,
           shippingAddress,
           expiresAt: new Date(now.getTime() + this.env.CHECKOUT_RESERVATION_MINUTES * 60_000),
+          maxInstallments,
           createdAt: now,
         },
         select: { id: true },
@@ -210,11 +243,17 @@ export class PurchaseService {
       if (!row) throw purchaseNotFound();
       if (row.status === 'paid') return { kind: 'paid' };
       if (row.status === 'expired') return { kind: 'expired' };
-      if (chargeInFlight(row.chargingSince, row.dbNow)) return { kind: 'busy' };
+      if (row.status === 'payment_pending' || chargeInFlight(row.chargingSince, row.dbNow)) {
+        return { kind: 'busy' };
+      }
       if (this.clock.now() >= row.expiresAt) {
         await this.expiry.expireLocked(tx, row.id, 'Reservation expired');
         return { kind: 'expired' };
       }
+      if (!isCurrencyCode(row.currency)) throw new Error(`Unsupported currency ${row.currency}`);
+      const total = Money.of(row.totalMinor, row.currency);
+      const offered = installmentOptions(total, row.maxInstallments).map((o) => o.count);
+      if (!offered.includes(card.installments)) return { kind: 'installments' };
       await tx.purchase.update({
         where: { id: row.id },
         data: { chargingSince: row.dbNow, status: 'pending_payment' },
@@ -222,7 +261,6 @@ export class PurchaseService {
       if (row.status === 'payment_rejected') {
         await this.setOrders(tx, row.id, 'pending_payment', 'Payment retried');
       }
-      if (!isCurrencyCode(row.currency)) throw new Error(`Unsupported currency ${row.currency}`);
       const titles = await tx.order.findMany({
         where: { purchaseId: row.id },
         select: { title: true },
@@ -232,7 +270,7 @@ export class PurchaseService {
         titles.length > 1 ? `${titles[0]!.title} (+${titles.length - 1})` : titles[0]!.title;
       return {
         kind: 'charge',
-        total: Money.of(row.totalMinor, row.currency),
+        total,
         description,
         token: row.dbNow,
       };
@@ -250,6 +288,13 @@ export class PurchaseService {
         HttpStatus.CONFLICT,
         'checkout_expired',
         'The reservation of this purchase expired and its stock went back. Start again.',
+      );
+    }
+    if (start.kind === 'installments') {
+      throw new DomainProblem(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'installments_not_available',
+        'This number of installments is not offered for this purchase.',
       );
     }
     if (start.kind === 'busy') {
@@ -273,6 +318,7 @@ export class PurchaseService {
           expiry: card.expiry,
           securityCode: card.securityCode,
         },
+        installments: card.installments,
         idempotencyKey,
       });
     } catch (error) {
@@ -299,86 +345,118 @@ export class PurchaseService {
       const owned = row.chargingSince?.getTime() === token.getTime();
       if (!owned || row.status !== 'pending_payment') return row.status as PurchaseStatus;
 
-      const next = statusAfterPayment(outcome.status);
-      if (next === 'pending_payment') {
-        await tx.purchase.update({ where: { id: purchaseId }, data: { chargingSince: null } });
-        return next;
-      }
-      if (next === 'payment_rejected') {
-        // The stock stays reserved until the purchase expires: the buyer may retry.
-        await tx.purchase.update({
-          where: { id: purchaseId },
-          data: { status: next, chargingSince: null },
-        });
-        await this.setOrders(
-          tx,
-          purchaseId,
-          next,
-          `Payment rejected (${outcome.statusDetail ?? 'unknown reason'})`,
-        );
-        return next;
-      }
+      // A webhook may have settled a pending charge before its answer got here.
+      const current = await this.payments.currentStatus(outcome.paymentId);
+      const status = current === 'processing' ? outcome.status : current;
+      if (status === 'approved') return this.markPaid(tx, row);
+      if (status === 'rejected') return this.markRejected(tx, row, outcome.statusDetail);
 
-      const now = this.clock.now();
       await tx.purchase.update({
         where: { id: purchaseId },
-        data: { status: 'paid', paidAt: now, chargingSince: null },
+        data: { status: 'payment_pending', chargingSince: null },
       });
-      const orders = await tx.order.findMany({
-        where: { purchaseId },
-        orderBy: { createdAt: 'asc' },
-      });
-      for (const order of [...orders].sort((a, b) => lineKey(a).localeCompare(lineKey(b)))) {
-        await tx.order.update({
-          where: { id: order.id },
-          data: {
-            status: 'paid',
-            paidAt: now,
-            history: { create: { status: 'paid', note: 'Payment approved', at: now } },
-          },
-        });
-        await this.catalog.recordSale(tx, order.listingId, order.quantity, order.variationId);
-      }
-      const titled = orders.map((order) => ({
-        order,
-        // The emails name what was bought, variation included.
-        title: order.variationLabel ? `${order.title} (${order.variationLabel})` : order.title,
-      }));
-      for (const { order, title } of titled) {
-        await this.outbox.append<OrderPaidPayload>(tx, {
-          type: ORDER_PAID,
-          aggregate: `order:${order.id}`,
-          payload: {
-            orderId: order.id,
-            purchaseId,
-            buyerId,
-            sellerId: order.sellerId,
-            title,
-            quantity: order.quantity,
-            total: { amount: order.totalMinor.toString(), currency: order.currency },
-          },
-        });
-      }
-      await this.outbox.append<PurchasePaidPayload>(tx, {
-        type: PURCHASE_PAID,
-        aggregate: `purchase:${purchaseId}`,
-        payload: {
-          purchaseId,
-          buyerId,
-          total: { amount: row.totalMinor.toString(), currency: row.currency },
-          items: titled.map(({ order, title }) => ({
-            orderId: order.id,
-            sellerId: order.sellerId,
-            title,
-            quantity: order.quantity,
-          })),
+      await this.setOrders(
+        tx,
+        purchaseId,
+        'payment_pending',
+        `Payment pending (${outcome.statusDetail ?? 'waiting for the provider'})`,
+      );
+      return 'payment_pending';
+    });
+  }
+
+  /** The PSP settled a pending payment (its webhook): apply it, once. */
+  private async settleNotified(payload: PaymentUpdatedPayload): Promise<void> {
+    await this.prisma.client.$transaction(async (tx) => {
+      const row = await lockPurchase(tx, payload.purchaseId, payload.payerId);
+      // Anything else was already settled (the charge's own answer, or a repeated event).
+      if (!row || row.status !== 'payment_pending') return;
+      if (payload.status === 'approved') await this.markPaid(tx, row);
+      else await this.markRejected(tx, row, payload.statusDetail);
+    });
+  }
+
+  /** The stock stays reserved until the purchase expires: the buyer may retry. */
+  private async markRejected(
+    tx: Tx,
+    row: LockedPurchase,
+    statusDetail: string | null,
+  ): Promise<PurchaseStatus> {
+    await tx.purchase.update({
+      where: { id: row.id },
+      data: { status: 'payment_rejected', chargingSince: null },
+    });
+    await this.setOrders(
+      tx,
+      row.id,
+      'payment_rejected',
+      `Payment rejected (${statusDetail ?? 'unknown reason'})`,
+    );
+    return 'payment_rejected';
+  }
+
+  private async markPaid(tx: Tx, row: LockedPurchase): Promise<PurchaseStatus> {
+    const purchaseId = row.id;
+    const buyerId = row.buyerId;
+    const now = this.clock.now();
+    await tx.purchase.update({
+      where: { id: purchaseId },
+      data: { status: 'paid', paidAt: now, chargingSince: null },
+    });
+    const orders = await tx.order.findMany({
+      where: { purchaseId },
+      orderBy: { createdAt: 'asc' },
+    });
+    for (const order of [...orders].sort((a, b) => lineKey(a).localeCompare(lineKey(b)))) {
+      await tx.order.update({
+        where: { id: order.id },
+        data: {
+          status: 'paid',
+          paidAt: now,
+          history: { create: { status: 'paid', note: 'Payment approved', at: now } },
         },
       });
-      if (row.source === 'cart') {
-        await this.carts.removePurchased(tx, buyerId, orders);
-      }
-      return 'paid';
+      await this.catalog.recordSale(tx, order.listingId, order.quantity, order.variationId);
+    }
+    const titled = orders.map((order) => ({
+      order,
+      // The emails name what was bought, variation included.
+      title: order.variationLabel ? `${order.title} (${order.variationLabel})` : order.title,
+    }));
+    for (const { order, title } of titled) {
+      await this.outbox.append<OrderPaidPayload>(tx, {
+        type: ORDER_PAID,
+        aggregate: `order:${order.id}`,
+        payload: {
+          orderId: order.id,
+          purchaseId,
+          buyerId,
+          sellerId: order.sellerId,
+          title,
+          quantity: order.quantity,
+          total: { amount: order.totalMinor.toString(), currency: order.currency },
+        },
+      });
+    }
+    await this.outbox.append<PurchasePaidPayload>(tx, {
+      type: PURCHASE_PAID,
+      aggregate: `purchase:${purchaseId}`,
+      payload: {
+        purchaseId,
+        buyerId,
+        total: { amount: row.totalMinor.toString(), currency: row.currency },
+        items: titled.map(({ order, title }) => ({
+          orderId: order.id,
+          sellerId: order.sellerId,
+          title,
+          quantity: order.quantity,
+        })),
+      },
     });
+    if (row.source === 'cart') {
+      await this.carts.removePurchased(tx, buyerId, orders);
+    }
+    return 'paid';
   }
 
   /** Expires the buyer's unpaid cart purchases (not one being charged right now). */

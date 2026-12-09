@@ -51,6 +51,8 @@ export interface PurchasableListing {
   sellerId: string;
   title: string;
   price: Money;
+  /** Premium listings offer interest-free installments. */
+  listingType: 'classic' | 'premium';
   /** The variation's stock when one was chosen, else the listing's. */
   availableQuantity: number;
   /** The variation's picture when it has one. */
@@ -144,6 +146,7 @@ export class CatalogReader {
       sellerId: row.sellerId,
       title: row.title,
       price: toMoney(row.priceMinor, row.currency),
+      listingType: row.listingType === 'premium' ? 'premium' : 'classic',
       availableQuantity: row.availableQuantity,
       pictureUrl: row.pictures[0]?.url ?? null,
       variation: null,

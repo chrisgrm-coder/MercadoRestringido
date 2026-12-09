@@ -64,12 +64,18 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
 4. Enter a Colombian shipping address (postal code optional), then pay with a **test card**: any 16-digit number, any future
    expiry (`11/30`) and any security code. The **cardholder name** picks the outcome:
 
-   | Cardholder | Result                       |
-   | ---------- | ---------------------------- |
-   | `APRO`     | approved                     |
-   | `OTHE`     | rejected (you can retry)     |
-   | `CONT`     | pending                      |
-   | `FUND`     | rejected, insufficient funds |
+   | Cardholder | Result                        |
+   | ---------- | ----------------------------- |
+   | `APRO`     | approved                      |
+   | `OTHE`     | rejected (you can retry)      |
+   | `CONT`     | pending, approved ~15 s later |
+   | `FUND`     | rejected, insufficient funds  |
+
+   With `CONT` the page waits ("Estamos procesando tu pago") and moves on by itself when the
+   fake PSP approves the payment (after `FAKE_PSP_PENDING_SECONDS`, 15 by default) and tells
+   the API with a signed webhook. To approve or reject it sooner, use the buttons under
+   **Pending payments** on http://localhost:4100. Products from Premium listings can be paid in
+   interest-free installments (**Cuotas**: 3, 6 or 12 depending on the total).
 
 5. After approval you land on the purchase. The receipt ("Tu compra está confirmada") and the
    seller's "¡Vendiste!" email appear in Mailpit, and the product's stock went down.

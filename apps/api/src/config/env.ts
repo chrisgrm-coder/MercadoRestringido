@@ -42,6 +42,8 @@ export const EnvSchema = z.object({
   CHECKOUT_RESERVATION_MINUTES: z.coerce.number().int().min(1).max(1440).default(30),
   /** Base URL of the simulated payment provider (apps/fake-psp). */
   FAKE_PSP_URL: z.url().default('http://127.0.0.1:4100'),
+  /** Shared with the fake PSP: verifies the `x-signature` of its webhooks. */
+  FAKE_PSP_WEBHOOK_SECRET: z.string().min(16).default('dev-webhook-secret-change-me'),
   /** The site works like one Mercado Libre country site: one currency, language and country. */
   SITE_CURRENCY: z.enum(['ARS', 'MXN', 'USD', 'BRL', 'CLP', 'COP']).default('COP'),
   SITE_LOCALE: z.enum(LOCALES).default('es-CO'),

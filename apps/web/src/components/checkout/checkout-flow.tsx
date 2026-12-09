@@ -8,10 +8,10 @@ import {
   PayPurchaseSchema,
   type PurchaseDto,
 } from '@mr/contracts';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { AddressFields } from '@/components/account/address-fields';
 import { VerifyEmailCard } from '@/components/auth/verify-email-card';
 import { Alert } from '@/components/ui/alert';
@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, type FieldErrors, toFieldErrors } from '@/components/ui/form-field';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { errorMessage, fill, getDictionary } from '@/i18n';
-import { ApiError, postJson } from '@/lib/client-api';
+import { ApiError, getJson, postJson } from '@/lib/client-api';
 import {
   type CheckoutSummary,
   paidHref,
@@ -33,6 +33,9 @@ type Step = 'address' | 'payment';
 type Errors = FieldErrors;
 
 const t = getDictionary().checkout;
+
+/** How often the page asks whether a pending payment was settled (by the PSP's webhook). */
+const PENDING_POLL_MS = 2_000;
 
 /** Field-level messages come from the dictionary, not from the (English) Zod schemas. */
 const FIELD_ERRORS: Record<string, string> = {
@@ -190,13 +193,51 @@ function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
   const [expired, setExpired] = useState(false);
+  // The PSP left the payment pending (CONT): wait for its webhook instead of showing the form.
+  const [waiting, setWaiting] = useState(false);
   const kept = useKeptValues();
+  const options = purchase.installmentOptions;
+
+  useEffect(() => {
+    if (!waiting) return;
+    let stopped = false;
+    const poll = async () => {
+      try {
+        const current = await getJson<PurchaseDto>(`/api/v1/purchases/${purchase.id}`);
+        if (stopped) return;
+        if (current.status === 'paid') {
+          stopped = true;
+          router.push(paidHref(purchase));
+          router.refresh();
+        } else if (current.status === 'payment_rejected') {
+          stopped = true;
+          setWaiting(false);
+          setMessage({ kind: 'error', text: t.payment.rejectedLater });
+        } else if (current.status === 'expired') {
+          stopped = true;
+          setWaiting(false);
+          setExpired(true);
+          setMessage({ kind: 'error', text: errorMessage({ code: 'checkout_expired' }) });
+        }
+      } catch {
+        // A network hiccup: try again on the next tick.
+      }
+    };
+    const timer = setInterval(() => void poll(), PENDING_POLL_MS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [waiting, purchase, router]);
 
   async function submit(formData: FormData) {
     setMessage(null);
     // After a failed attempt the card stays filled in, except the security code.
     const keepCard = () => kept.keep(formData, ['securityCode']);
-    const parsed = PayPurchaseSchema.safeParse(Object.fromEntries(formData));
+    const parsed = PayPurchaseSchema.safeParse({
+      ...Object.fromEntries(formData),
+      installments: Number(formData.get('installments') ?? 1),
+    });
     if (!parsed.success) {
       setErrors(toErrors(parsed.error.issues));
       keepCard();
@@ -217,14 +258,14 @@ function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver
         return;
       }
       keepCard();
-      setMessage(
-        result.status === 'pending'
-          ? { kind: 'info', text: t.payment.pendingMessage }
-          : {
-              kind: 'error',
-              text: t.payment.rejections[result.statusDetail ?? ''] ?? t.payment.rejected,
-            },
-      );
+      if (result.status === 'pending') {
+        setWaiting(true);
+        return;
+      }
+      setMessage({
+        kind: 'error',
+        text: t.payment.rejections[result.statusDetail ?? ''] ?? t.payment.rejected,
+      });
     } catch (error) {
       keepCard();
       if (error instanceof ApiError && error.code === 'checkout_expired') setExpired(true);
@@ -250,6 +291,26 @@ function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver
           {t.payment.testCard} <code>APRO</code> {t.payment.approves}, <code>OTHE</code>{' '}
           {t.payment.rejects}, <code>CONT</code> {t.payment.staysPending}.
         </Alert>
+        {waiting && (
+          <div
+            className="flex gap-3 rounded-lg border bg-muted/40 p-4 text-sm"
+            role="status"
+            data-testid="payment-waiting"
+          >
+            <Loader2 className="mt-0.5 size-5 shrink-0 animate-spin text-primary" />
+            <div className="space-y-1">
+              <p className="font-medium">{t.payment.waitingTitle}</p>
+              <p className="text-muted-foreground">{t.payment.waiting}</p>
+              <p className="text-muted-foreground">
+                {t.payment.waitingFallback}{' '}
+                <Link href="/account/purchases" className="text-primary hover:underline">
+                  {getDictionary().account.purchases}
+                </Link>
+                .
+              </p>
+            </div>
+          </div>
+        )}
         {message && (
           <Alert
             variant={message.kind === 'error' ? 'error' : 'info'}
@@ -266,7 +327,13 @@ function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver
             )}
           </Alert>
         )}
-        <form key={kept.key} action={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+        <form
+          key={kept.key}
+          action={submit}
+          noValidate
+          hidden={waiting}
+          className="grid gap-4 sm:grid-cols-2"
+        >
           <div className="sm:col-span-2">
             <Field
               name="cardNumber"
@@ -303,6 +370,30 @@ function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver
             errors={errors}
             placeholder="123"
           />
+          {options.length > 1 && (
+            <div className="space-y-1.5 sm:col-span-2">
+              <label htmlFor="installments" className="text-sm font-medium">
+                {t.payment.installments}
+              </label>
+              <select
+                id="installments"
+                name="installments"
+                defaultValue={kept.value('installments') ?? '1'}
+                className="h-10 w-full rounded-md border bg-card px-3 text-sm"
+              >
+                {options.map((option) => (
+                  <option key={option.count} value={option.count}>
+                    {option.count === 1
+                      ? fill(t.payment.installmentsOne, { amount: formatMoney(option.amount) })
+                      : fill(t.payment.installmentsMany, {
+                          count: option.count,
+                          amount: formatMoney(option.amount),
+                        })}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="sm:col-span-2">
             <SubmitButton size="lg" label={t.payment.submit} pendingLabel={t.payment.pending} />
           </div>

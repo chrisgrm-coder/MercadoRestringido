@@ -11,6 +11,7 @@ import { Money, isCurrencyCode } from '@mr/money';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { IdentityReader } from '../../identity/index.js';
+import { installmentOptions } from '../domain/purchase.js';
 
 type OrderRow = Order & { history?: OrderStatusHistory[] };
 
@@ -78,6 +79,7 @@ export async function loadPurchase(
     total: money(row.totalMinor, row.currency),
     shippingAddress: row.shippingAddress as PurchaseDto['shippingAddress'],
     expiresAt: row.expiresAt.toISOString(),
+    installmentOptions: installmentOptionsOf(row.totalMinor, row.currency, row.maxInstallments),
     createdAt: row.createdAt.toISOString(),
     paidAt: row.paidAt?.toISOString() ?? null,
     packs: row.packs.map((pack) => ({
@@ -108,6 +110,14 @@ export function purchaseNotFound(): DomainProblem {
 
 export function orderNotFound(): DomainProblem {
   return new DomainProblem(HttpStatus.NOT_FOUND, 'order_not_found', 'Order not found.');
+}
+
+function installmentOptionsOf(totalMinor: bigint, currency: string, max: number) {
+  if (!isCurrencyCode(currency)) throw new Error(`Unsupported currency ${currency}`);
+  return installmentOptions(Money.of(totalMinor, currency), max).map((option) => ({
+    count: option.count,
+    amount: option.amount.toJSON(),
+  }));
 }
 
 function money(minor: bigint, currency: string) {

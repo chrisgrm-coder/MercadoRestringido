@@ -38,7 +38,8 @@ export default async function setup(): Promise<() => Promise<void>> {
     await client.end();
   }
 
-  const psp = buildServer({ logger: false });
+  // CONT stays pending until a test resolves it; tests deliver the webhooks themselves.
+  const psp = buildServer({ logger: false, pendingResolveMs: null });
   await psp.listen({ port: TEST_FAKE_PSP_PORT, host: '127.0.0.1' });
   return async () => {
     await psp.close();

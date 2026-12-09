@@ -6,6 +6,17 @@ const envFile = fileURLToPath(new URL('../../../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const port = Number(process.env.FAKE_PSP_PORT ?? 4100);
-const server = buildServer();
+const apiPort = Number(process.env.API_PORT ?? 4000);
+const pendingSeconds = Number(process.env.FAKE_PSP_PENDING_SECONDS ?? 15);
+const server = buildServer({
+  webhook: {
+    url:
+      process.env.FAKE_PSP_WEBHOOK_URL ??
+      `http://127.0.0.1:${apiPort}/api/v1/payments/webhooks/fake-psp`,
+    secret: process.env.FAKE_PSP_WEBHOOK_SECRET ?? 'dev-webhook-secret-change-me',
+  },
+  // 0 or less: CONT payments stay pending until resolved by hand on the PSP's page.
+  pendingResolveMs: pendingSeconds > 0 ? pendingSeconds * 1000 : null,
+});
 
 await server.listen({ port, host: '127.0.0.1' });

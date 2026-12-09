@@ -2,7 +2,8 @@ import { cashUnitOf, Money } from '@mr/money';
 import { shippingFor } from '../../../shared/site/shipping.js';
 import type { OrderStatus } from './order.js';
 
-export type PurchaseStatus = 'pending_payment' | 'payment_rejected' | 'paid' | 'expired';
+export type PurchaseStatus =
+  'pending_payment' | 'payment_pending' | 'payment_rejected' | 'paid' | 'expired';
 
 /**
  * How long a charge may be "in flight" before another attempt may take over (crash recovery).
@@ -113,5 +114,27 @@ export function chargeInFlight(chargingSince: Date | null, now: Date): boolean {
 
 /** The status every order of a purchase takes when the purchase reaches `status`. */
 export function orderStatusFor(status: PurchaseStatus): OrderStatus {
-  return status === 'expired' ? 'cancelled' : status;
+  if (status === 'expired') return 'cancelled';
+  // While the PSP decides, the orders still wait for their payment.
+  return status === 'payment_pending' ? 'pending_payment' : status;
+}
+
+/** Installment counts a checkout offers, up to the purchase's interest-free maximum. */
+export const INSTALLMENT_COUNTS = [1, 3, 6, 12] as const;
+
+export interface InstallmentOption {
+  count: number;
+  /** The largest installment, in whole cash units: the first ones take the remainder. */
+  amount: Money;
+}
+
+export function installmentOptions(total: Money, maxInstallments: number): InstallmentOption[] {
+  const unit = BigInt(cashUnitOf(total.currency));
+  const units = (total.amount + unit - 1n) / unit;
+  return INSTALLMENT_COUNTS.filter((count) => count <= Math.max(1, maxInstallments)).map(
+    (count) => ({
+      count,
+      amount: Money.of(((units + BigInt(count) - 1n) / BigInt(count)) * unit, total.currency),
+    }),
+  );
 }

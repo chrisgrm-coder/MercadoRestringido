@@ -37,7 +37,7 @@
 | v0.1.1   | Spanish (es-CO) storefront with COP, i18n dictionaries, Colombian addresses                                                                          | 9     | ~27 %        | ✅ done |
 | v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | ✅ done |
 | v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       | ✅ done |
-| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       | ⏳ A–B  |
+| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       | ⏳ A–C  |
 | v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |         |
 | v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |         |
 
@@ -266,9 +266,30 @@ Known limitations added in v0.3:
   - Web: **Continuar compra** in the cart, one checkout for "Buy now" and the cart (summary per
     seller, "Guardamos tus productos hasta las…", a link to start over when it expired), and a
     confirmation on "Mis compras" when several orders were paid.
-  - Not yet: a pending (`CONT`) payment does not stop the reservation from expiring (block C,
-    with the webhooks). Packs are not shown to sellers yet (v0.5, shipping).
-- C. Pending payments (`CONT`) settled by HMAC-signed webhooks from the fake PSP;
-  installments.
+  - Not yet: packs are not shown to sellers (v0.5, shipping).
+- ✅ C. Pending payments and installments:
+  - Fake PSP: `CONT` answers `pending`; the payment is approved after
+    `FAKE_PSP_PENDING_SECONDS` (15), or approved/rejected from the buttons on its page or
+    `POST /v1/sandbox/payments/:id/resolve`. Each change is announced by a webhook signed like
+    Mercado Pago's (`x-signature: ts=…,v1=HMAC-SHA256("id:…;request-id:…;ts:…;")`), retried
+    with backoff until it gets a 2xx. `GET /v1/payments/:id` returns the current state.
+  - API `POST /payments/webhooks/fake-psp`: checks the signature (constant time, at most 5 min
+    old, real time), then reads the payment back from the PSP; the body is only a hint. A
+    pending payment that became approved or rejected is stored and `payments.payment_updated`
+    is appended in the same transaction; repeats do nothing. An unknown payment answers 404 so
+    the PSP retries (its charge request may not have come back yet).
+  - Purchases get the status `payment_pending`: no other attempt (409
+    `payment_in_progress`) and **no expiry while the PSP decides**, so a late approval always
+    finds its stock. Approved → paid as before; rejected → `payment_rejected` (retry, or it
+    expires at the deadline). If the webhook wins the race against the charge's own answer,
+    the API trusts the stored payment status.
+  - Installments: a purchase offers interest-free 3/6/12 installments (by total, same tiers as
+    the product page) only when every item is a Premium listing; otherwise one payment. The
+    count is validated (422 `installments_not_available`), stored on the payment and sent to
+    the PSP. Installments with interest are not simulated.
+  - Web: a **Cuotas** selector, and after `CONT` a "Estamos procesando tu pago" panel that
+    polls the purchase and moves on by itself (paid → confirmation; rejected → retry).
+  - Not yet: the fake PSP keeps its payments in memory, so restarting it while a payment is
+    pending leaves that purchase in `payment_pending` (and its stock reserved).
 - D. Wallet and double-entry ledger per seller (sale, fee, balance) and full refund.
 - E. E2E: cart from two sellers, `CONT` then approved, `OTHE` rejected then retried.

@@ -511,9 +511,17 @@ export const esCO = {
       holderName: 'Nombre del titular',
       expiry: 'Vencimiento (MM/AA)',
       securityCode: 'Código de seguridad',
+      installments: 'Cuotas',
+      installmentsOne: '1 pago de {amount}',
+      installmentsMany: '{count} cuotas sin interés de {amount}',
       submit: 'Pagar',
       pending: 'Pagando…',
-      pendingMessage: 'Estamos procesando tu pago. Revisa Mis compras en unos minutos.',
+      waitingTitle: 'Estamos procesando tu pago',
+      waiting:
+        'El banco todavía no lo confirma. Tus productos siguen reservados y esta página se actualiza sola: no pagues de nuevo.',
+      waitingFallback: 'También puedes cerrar esta página: te avisamos por e-mail y lo verás en',
+      rejectedLater:
+        'El banco rechazó tu pago. Tus productos siguen reservados: intenta con otra tarjeta.',
       rejected: 'Tu pago fue rechazado. Intenta con otra tarjeta.',
       rejections: {
         cc_rejected_other_reason: 'Tu pago fue rechazado. Intenta de nuevo o usa otra tarjeta.',
@@ -603,6 +611,7 @@ export const esCO = {
       checkout_expired:
         'Se venció el tiempo para pagar y liberamos los productos. Vuelve a iniciar la compra.',
       payment_in_progress: 'Ya estamos procesando un pago de esta compra. Espera el resultado.',
+      installments_not_available: 'Esa cantidad de cuotas no está disponible para esta compra.',
       email_not_verified: 'Confirma tu e-mail para continuar.',
       cannot_buy_own_listing: 'No puedes comprar tu propia publicación.',
       listing_unavailable: 'Esta publicación ya no está disponible.',
