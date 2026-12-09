@@ -29,6 +29,13 @@ export interface EmailTemplates {
     buyerNickname: string | undefined;
     orderId: string;
   }): RenderedEmail;
+  orderRefunded(input: {
+    name: string;
+    title: string;
+    amount: string;
+    sellerNickname: string | undefined;
+    orderId: string;
+  }): RenderedEmail;
   questionReceived(input: {
     name: string;
     listingTitle: string;
@@ -74,6 +81,11 @@ const esCO: EmailTemplates = {
     subject: `¡Vendiste! ${title}`,
     html: `<p>Hola, ${escapeHtml(name)}:</p><p>${escapeHtml(buyerNickname ?? 'Un comprador')} compró ${quantity} × ${escapeHtml(title)} por <strong>${amount}</strong>.</p><p>Pedido <code>${orderId}</code>.</p>`,
     text: `${buyerNickname ?? 'Un comprador'} compró ${quantity} x ${title} por ${amount}. Pedido ${orderId}.`,
+  }),
+  orderRefunded: ({ name, title, amount, sellerNickname, orderId }) => ({
+    subject: `Te devolvimos el dinero de ${title}`,
+    html: `<p>Hola, ${escapeHtml(name)}:</p><p>${escapeHtml(sellerNickname ?? 'El vendedor')} canceló la venta de <strong>${escapeHtml(title)}</strong> y te devolvimos <strong>${amount}</strong> a la tarjeta con la que pagaste. Según tu banco, puede tardar unos días en verse.</p><p>Pedido <code>${orderId}</code>.</p>`,
+    text: `${sellerNickname ?? 'El vendedor'} canceló la venta de ${title} y te devolvimos ${amount} a tu tarjeta. Pedido ${orderId}.`,
   }),
   questionReceived: ({ name, listingTitle, question, url }) => ({
     subject: `Te preguntaron en ${listingTitle}`,

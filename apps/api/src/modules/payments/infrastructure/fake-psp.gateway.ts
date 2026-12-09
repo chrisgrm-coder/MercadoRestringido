@@ -6,6 +6,7 @@ import {
   type ChargeResult,
   PaymentGateway,
   type PspPayment,
+  type RefundRequest,
 } from '../application/payment-gateway.js';
 
 const TIMEOUT_MS = 10_000;
@@ -58,6 +59,36 @@ export class FakePspGateway extends PaymentGateway {
       statusDetail: body.statusDetail,
       cardLastFour: body.cardLastFour,
     };
+  }
+
+  async refund(request: RefundRequest): Promise<{ pspRefundId: string }> {
+    let response: Response;
+    try {
+      response = await fetch(
+        new URL(
+          `/v1/payments/${encodeURIComponent(request.pspPaymentId)}/refunds`,
+          this.env.FAKE_PSP_URL,
+        ),
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'idempotency-key': request.idempotencyKey,
+          },
+          body: JSON.stringify({ amount: request.amount.amount.toString() }),
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        },
+      );
+    } catch (error) {
+      this.logger.warn(`Fake PSP unreachable: ${String(error)}`);
+      throw pspUnavailable();
+    }
+    if (!response.ok) {
+      this.logger.warn(`Fake PSP refused a refund (${response.status}): ${await response.text()}`);
+      throw pspUnavailable();
+    }
+    const body = (await response.json()) as { id: string };
+    return { pspRefundId: body.id };
   }
 
   async getPayment(pspPaymentId: string): Promise<PspPayment | null> {

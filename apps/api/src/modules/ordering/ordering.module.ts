@@ -5,6 +5,7 @@ import { PaymentsModule } from '../payments/index.js';
 import { CartService } from './application/cart.service.js';
 import { OrderPaidNotifier } from './application/order-paid-notifier.js';
 import { OrderQueryService } from './application/order-query.service.js';
+import { OrderRefundService } from './application/order-refund.service.js';
 import { PurchaseExpiryService } from './application/purchase-expiry.service.js';
 import { PurchaseService } from './application/purchase.service.js';
 import { CartController } from './http/cart.controller.js';
@@ -15,6 +16,7 @@ import { PurchasesController } from './http/purchases.controller.js';
   imports: [IdentityModule, CatalogModule, PaymentsModule],
   controllers: [CartController, OrdersController, PurchasesController],
   providers: [
+    OrderRefundService,
     CartService,
     PurchaseService,
     PurchaseExpiryService,

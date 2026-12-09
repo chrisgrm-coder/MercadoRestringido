@@ -22,7 +22,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["identity", "catalog", "ordering", "payments", "platform", "search", "questions"]
+  schemas  = ["identity", "catalog", "ordering", "payments", "platform", "search", "questions", "wallet"]
 }
 
 // ---------------------------------------------------------------------------
@@ -382,7 +382,7 @@ model Order {
   variationId     String?   @map("variation_id") @db.Uuid
   /// Snapshot of the variation, e.g. "Color: Negro · Talla: 40".
   variationLabel  String?   @map("variation_label")
-  /// pending_payment | payment_rejected | paid | cancelled
+  /// pending_payment | payment_rejected | paid | cancelled | refunded
   status          String
   title           String
   pictureUrl      String?   @map("picture_url")
@@ -390,9 +390,12 @@ model Order {
   quantity        Int
   shippingMinor   BigInt    @map("shipping_minor")
   totalMinor      BigInt    @map("total_minor")
+  /// The marketplace's fee on this sale (all units), fixed when the order was placed.
+  saleFeeMinor    BigInt    @default(0) @map("sale_fee_minor")
   currency        String
   shippingAddress Json      @map("shipping_address")
   paidAt          DateTime? @map("paid_at") @db.Timestamptz(3)
+  refundedAt      DateTime? @map("refunded_at") @db.Timestamptz(3)
   createdAt       DateTime  @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -471,9 +474,11 @@ model Payment {
   payerId        String   @map("payer_id")
   amountMinor    BigInt   @map("amount_minor")
   currency       String
-  /// processing | approved | pending | rejected
+  /// processing | approved | pending | rejected | refunded (all of it given back)
   status         String
   installments   Int      @default(1)
+  /// How much was given back so far (refunds of some of its orders).
+  refundedMinor  BigInt   @default(0) @map("refunded_minor")
   statusDetail   String?  @map("status_detail")
   pspPaymentId   String?  @map("psp_payment_id")
   /// Client-supplied key: retrying the same request never charges twice.
@@ -486,6 +491,65 @@ model Payment {
   @@index([pspPaymentId])
   @@map("payments")
   @@schema("payments")
+}
+
+/// Money given back to the buyer for one order (always the order's whole total).
+model Refund {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  paymentId   String   @map("payment_id") @db.Uuid
+  /// ordering.orders by id: one refund per order, ever.
+  orderId     String   @unique @map("order_id") @db.Uuid
+  amountMinor BigInt   @map("amount_minor")
+  currency    String
+  /// processing | approved
+  status      String
+  pspRefundId String?  @map("psp_refund_id")
+  createdAt   DateTime @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([paymentId])
+  @@map("refunds")
+  @@schema("payments")
+}
+
+// ---------------------------------------------------------------------------
+// wallet
+// ---------------------------------------------------------------------------
+
+/// One balanced movement of money: its entries add up to zero (checked by the database).
+/// Append-only: rows are never updated or deleted; a refund is a new, reversing transaction.
+model LedgerTransaction {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  /// sale | refund
+  type        String
+  /// What caused it (the order id): one transaction per type and reference.
+  reference   String
+  description String
+  currency    String
+  /// Simulated clock.
+  createdAt   DateTime      @map("created_at") @db.Timestamptz(3)
+  entries     LedgerEntry[]
+
+  @@unique([type, reference])
+  @@map("ledger_transactions")
+  @@schema("wallet")
+}
+
+/// Positive amounts are debits, negative ones credits.
+model LedgerEntry {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  transactionId String            @map("transaction_id") @db.Uuid
+  /// psp_clearing, platform:fees, shipping:payable, seller:<id>:pending, seller:<id>:available
+  account       String
+  amountMinor   BigInt            @map("amount_minor")
+  currency      String
+  createdAt     DateTime          @map("created_at") @db.Timestamptz(3)
+  transaction   LedgerTransaction @relation(fields: [transactionId], references: [id])
+
+  @@index([account, createdAt])
+  @@index([transactionId])
+  @@map("ledger_entries")
+  @@schema("wallet")
 }
 
 // ---------------------------------------------------------------------------

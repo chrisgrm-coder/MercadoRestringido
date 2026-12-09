@@ -6,6 +6,7 @@ import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { type CombinationPart, variationLabel } from '../domain/variation.js';
 import { appendListingChanged } from './listing-events.js';
+import { FeeSchedule } from './fee-schedule.js';
 import { type ListingPricing, listingPricing, toMoney } from './listing-pricing.js';
 
 export { LISTING_CHANGED, type ListingChangedPayload } from './listing-events.js';
@@ -53,6 +54,8 @@ export interface PurchasableListing {
   price: Money;
   /** Premium listings offer interest-free installments. */
   listingType: 'classic' | 'premium';
+  /** The marketplace's fee per unit sold at `price` (fee rules of its category and type). */
+  unitSaleFee: Money;
   /** The variation's stock when one was chosen, else the listing's. */
   availableQuantity: number;
   /** The variation's picture when it has one. */
@@ -93,6 +96,7 @@ export class CatalogReader {
   constructor(
     private readonly prisma: PrismaService,
     private readonly outbox: OutboxService,
+    private readonly fees: FeeSchedule,
   ) {}
 
   /** Who sells a listing and whether it is active, or 404 `listing_not_found`. */
@@ -128,6 +132,7 @@ export class CatalogReader {
       where: { id: listingId },
       include: {
         pictures: { orderBy: { position: 'asc' }, take: 1 },
+        category: { select: { parentId: true } },
         _count: { select: { variations: true } },
       },
     });
@@ -141,12 +146,20 @@ export class CatalogReader {
         'This listing is not available for sale.',
       );
     }
+    const price = toMoney(row.priceMinor, row.currency);
+    const listingType = row.listingType === 'premium' ? 'premium' : 'classic';
+    const { fee } = await this.fees.feeFor(
+      listingType,
+      [row.categoryId, ...(row.category.parentId ? [row.category.parentId] : [])],
+      price,
+    );
     const listing: PurchasableListing = {
       id: row.id,
       sellerId: row.sellerId,
       title: row.title,
-      price: toMoney(row.priceMinor, row.currency),
-      listingType: row.listingType === 'premium' ? 'premium' : 'classic',
+      price,
+      listingType,
+      unitSaleFee: fee,
       availableQuantity: row.availableQuantity,
       pictureUrl: row.pictures[0]?.url ?? null,
       variation: null,
@@ -330,6 +343,26 @@ export class CatalogReader {
       where: { id: listingId },
       data: { soldQuantity: { increment: quantity } },
     });
+    await this.changed(tx, listingId);
+  }
+
+  /** Takes back a counted sale (the seller cancelled it and refunded the buyer). */
+  async unrecordSale(
+    tx: Tx,
+    listingId: string,
+    quantity: number,
+    variationId?: string | null,
+  ): Promise<void> {
+    if (variationId) {
+      await tx.$executeRaw`
+        UPDATE catalog.listing_variations
+           SET sold_quantity = GREATEST(sold_quantity - ${quantity}, 0)
+         WHERE id = ${variationId}::uuid`;
+    }
+    await tx.$executeRaw`
+      UPDATE catalog.listings
+         SET sold_quantity = GREATEST(sold_quantity - ${quantity}, 0), updated_at = now()
+       WHERE id = ${listingId}::uuid`;
     await this.changed(tx, listingId);
   }
 

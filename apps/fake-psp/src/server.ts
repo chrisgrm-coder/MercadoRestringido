@@ -23,7 +23,13 @@ const ChargeSchema = z.object({
 
 const ResolveSchema = z.object({ status: z.enum(['approved', 'rejected']) });
 
-export type PaymentStatus = 'approved' | 'pending' | 'rejected';
+const RefundSchema = z.object({
+  /** Integer minor units, as a string: part or all of what is left. */
+  amount: z.string().regex(/^[1-9]\d*$/),
+});
+
+/** `refunded`: all of it was given back (a partial refund keeps `approved`). */
+export type PaymentStatus = 'approved' | 'pending' | 'rejected' | 'refunded';
 
 export interface ChargeResponse {
   id: string;
@@ -33,9 +39,19 @@ export interface ChargeResponse {
   currency: string;
   externalReference: string;
   installments: number;
+  /** Minor units given back so far. */
+  amountRefunded: string;
   cardLastFour: string;
   dateCreated: string;
   dateLastUpdated: string;
+}
+
+export interface RefundResponse {
+  id: string;
+  paymentId: string;
+  amount: string;
+  status: 'approved';
+  dateCreated: string;
 }
 
 export interface WebhookOptions {
@@ -159,6 +175,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       currency,
       externalReference,
       installments,
+      amountRefunded: '0',
       cardLastFour: card.number.slice(-4),
       dateCreated: now,
       dateLastUpdated: now,
@@ -177,6 +194,42 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     const payment = byId.get(request.params.id);
     if (!payment) return reply.status(404).send({ error: 'payment_not_found' });
     return payment;
+  });
+
+  // Refunds (Mercado Pago's POST /v1/payments/:id/refunds): idempotent by key, never more
+  // than what was paid.
+  const refundsByKey = new Map<string, RefundResponse>();
+  app.post<{ Params: { id: string } }>('/v1/payments/:id/refunds', async (request, reply) => {
+    const key = request.headers['idempotency-key'];
+    if (typeof key !== 'string' || key.length < 8 || key.length > 128) {
+      return reply.status(400).send({ error: 'idempotency_key_required' });
+    }
+    const previous = refundsByKey.get(key);
+    if (previous) return reply.status(200).send(previous);
+    const payment = byId.get(request.params.id);
+    if (!payment) return reply.status(404).send({ error: 'payment_not_found' });
+    const parsed = RefundSchema.safeParse(request.body);
+    if (!parsed.success) return reply.status(400).send({ error: 'invalid_request' });
+    if (payment.status !== 'approved') {
+      return reply.status(409).send({ error: 'payment_not_refundable' });
+    }
+    const amount = BigInt(parsed.data.amount);
+    const refunded = BigInt(payment.amountRefunded) + amount;
+    if (refunded > BigInt(payment.amount)) {
+      return reply.status(409).send({ error: 'refund_exceeds_payment' });
+    }
+    payment.amountRefunded = refunded.toString();
+    if (refunded === BigInt(payment.amount)) payment.status = 'refunded';
+    payment.dateLastUpdated = new Date().toISOString();
+    const refund: RefundResponse = {
+      id: `fpsr_${randomUUID()}`,
+      paymentId: payment.id,
+      amount: amount.toString(),
+      status: 'approved',
+      dateCreated: payment.dateLastUpdated,
+    };
+    refundsByKey.set(key, refund);
+    return reply.status(201).send(refund);
   });
 
   // Sandbox only: settle a pending payment now (tests and the buttons on `/`).

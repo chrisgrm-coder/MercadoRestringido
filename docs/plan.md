@@ -37,7 +37,7 @@
 | v0.1.1   | Spanish (es-CO) storefront with COP, i18n dictionaries, Colombian addresses                                                                          | 9     | ~27 %        | ✅ done |
 | v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | ✅ done |
 | v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       | ✅ done |
-| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       | ⏳ A–C  |
+| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       | ⏳ A–D  |
 | v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |         |
 | v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |         |
 
@@ -291,5 +291,24 @@ Known limitations added in v0.3:
     polls the purchase and moves on by itself (paid → confirmation; rejected → retry).
   - Not yet: the fake PSP keeps its payments in memory, so restarting it while a payment is
     pending leaves that purchase in `payment_pending` (and its stock reserved).
-- D. Wallet and double-entry ledger per seller (sale, fee, balance) and full refund.
+- ✅ D. Seller wallet and full refund (ADR 0007):
+  - New `wallet` module and schema: an append-only double-entry ledger. A paid order books
+    `psp_clearing` +total = `seller:<id>:pending` (items − fee) + `platform:fees` +
+    `shipping:payable`. PostgreSQL rejects unbalanced transactions (deferred constraint
+    trigger) and any update or delete. Written from `ordering.order_paid` /
+    `ordering.order_refunded`, one transaction per order and type.
+  - The fee is fixed on the order when it is placed (`orders.sale_fee_minor`, from the
+    listing's type and category); only the seller sees it (`OrderDto.saleFee`).
+  - `GET /wallet`: money to be released and available (0 until deliveries, v0.5), and the latest
+    movements (price, fee, net). Web: **Mi dinero** in the account menu.
+  - `POST /orders/:id/refund` (the seller; verified e-mail; Idempotency-Key): the fake PSP
+    refunds the order's whole total on the purchase's payment (`POST /v1/payments/:id/refunds`,
+    partial per order, `refunded` once all of it is back), then the order becomes `refunded`,
+    its units go back on sale, the sale stops counting, the ledger reverses it (fee included)
+    and the buyer is emailed. Once per order, ever: unique refund row per order and a PSP
+    idempotency key derived from it, so double clicks and retries refund once.
+  - Web: fee and "Recibes" on the sale, **Cancelar venta y devolver el dinero** with a
+    confirmation, "Dinero devuelto" status for both sides.
+  - Not yet: releasing money and withdrawals (v0.5), refunds asked by the buyer, partial
+    refunds. Demo sellers start with an empty wallet: buy something to see it move.
 - E. E2E: cart from two sellers, `CONT` then approved, `OTHE` rejected then retried.

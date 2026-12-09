@@ -4,6 +4,7 @@ export {
   type ChargePurchaseCommand,
   type PaymentOutcome,
   PaymentService,
+  type RefundOrderCommand,
 } from './application/payment.service.js';
 export type { CardDetails } from './application/payment-gateway.js';
 export { PAYMENT_UPDATED, type PaymentUpdatedPayload } from './application/payments-events.js';

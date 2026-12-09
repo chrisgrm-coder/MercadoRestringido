@@ -25,6 +25,13 @@ export interface ChargeResult {
   cardLastFour: string;
 }
 
+export interface RefundRequest {
+  pspPaymentId: string;
+  amount: Money;
+  /** The PSP refunds once per key, whatever happens to the request. */
+  idempotencyKey: string;
+}
+
 /** What the PSP says about a payment now: the truth after a webhook. */
 export interface PspPayment {
   pspPaymentId: string;
@@ -39,6 +46,8 @@ export interface PspPayment {
  */
 export abstract class PaymentGateway {
   abstract charge(request: ChargeRequest): Promise<ChargeResult>;
+  /** Gives `amount` back to the buyer's card; returns the PSP's refund id. */
+  abstract refund(request: RefundRequest): Promise<{ pspRefundId: string }>;
   /** Null when the PSP does not know the payment. */
   abstract getPayment(pspPaymentId: string): Promise<PspPayment | null>;
 }

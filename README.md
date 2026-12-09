@@ -80,6 +80,11 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
 5. After approval you land on the purchase. The receipt ("Tu compra está confirmada") and the
    seller's "¡Vendiste!" email appear in Mailpit, and the product's stock went down.
 6. Sign in as `seller1@demo.local` and open **Mis ventas** (my sales) from the user menu.
+   The sale shows the **cargo por venta** (fee) and what the seller receives. **Mi dinero**
+   (my money) lists it as money to be released, fee already taken off.
+7. On the sale, **Cancelar venta y devolver el dinero** refunds the buyer in full (card, via the
+   fake PSP), puts the units back on sale and reverses the movement in **Mi dinero**; the buyer
+   gets a "Te devolvimos el dinero" email.
 
 **Anyone can sell (v0.3):**
 

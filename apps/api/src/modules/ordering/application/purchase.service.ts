@@ -215,6 +215,7 @@ export class PurchaseService implements OnModuleInit {
               quantity,
               shippingMinor: order.shipping.amount,
               totalMinor: order.total.amount,
+              saleFeeMinor: listing.unitSaleFee.multiply(quantity).amount,
               currency,
               shippingAddress,
               createdAt: now,
@@ -434,7 +435,7 @@ export class PurchaseService implements OnModuleInit {
           sellerId: order.sellerId,
           title,
           quantity: order.quantity,
-          total: { amount: order.totalMinor.toString(), currency: order.currency },
+          ...orderAmounts(order),
         },
       });
     }
@@ -510,4 +511,22 @@ export class PurchaseService implements OnModuleInit {
       purchaseStatus,
     };
   }
+}
+
+/** The amounts an order event carries, from the order's snapshot. */
+export function orderAmounts(order: {
+  unitPriceMinor: bigint;
+  quantity: number;
+  shippingMinor: bigint;
+  totalMinor: bigint;
+  saleFeeMinor: bigint;
+  currency: string;
+}): Pick<OrderPaidPayload, 'total' | 'subtotal' | 'shipping' | 'saleFee'> {
+  const money = (amount: bigint) => ({ amount: amount.toString(), currency: order.currency });
+  return {
+    total: money(order.totalMinor),
+    subtotal: money(order.unitPriceMinor * BigInt(order.quantity)),
+    shipping: money(order.shippingMinor),
+    saleFee: money(order.saleFeeMinor),
+  };
 }

@@ -9,6 +9,7 @@ import { PaymentsModule } from './modules/payments/index.js';
 import { QuestionsModule } from './modules/questions/index.js';
 import { SearchModule } from './modules/search/index.js';
 import { SystemModule } from './modules/system/index.js';
+import { WalletModule } from './modules/wallet/index.js';
 import { SharedModule } from './shared/shared.module.js';
 
 @Module({
@@ -41,6 +42,7 @@ import { SharedModule } from './shared/shared.module.js';
     QuestionsModule,
     PaymentsModule,
     OrderingModule,
+    WalletModule,
   ],
 })
 export class AppModule {}

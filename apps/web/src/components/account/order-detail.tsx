@@ -1,6 +1,7 @@
 import type { OrderDto } from '@mr/contracts';
 import Link from 'next/link';
 import { OrderStatusBadge } from '@/components/account/order-list';
+import { RefundSale } from '@/components/account/refund-sale';
 import { Alert } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { fill, getDictionary } from '@/i18n';
@@ -8,6 +9,11 @@ import { formatDate, formatMoney } from '@/lib/format';
 
 const t = getDictionary().account;
 const d = t.detail;
+
+const subtotalOf = (order: OrderDto) => ({
+  amount: (BigInt(order.unitPrice.amount) * BigInt(order.quantity)).toString(),
+  currency: order.unitPrice.currency,
+});
 
 export function OrderDetail({
   order,
@@ -19,8 +25,17 @@ export function OrderDetail({
   justPaid?: boolean;
 }) {
   const address = order.shippingAddress;
+  const subtotal = subtotalOf(order);
+  const fee = role === 'seller' ? order.saleFee : null;
   return (
     <div className="space-y-4">
+      {order.status === 'refunded' && (
+        <Alert data-testid="order-refunded">
+          {fill(role === 'seller' ? d.refundedNotice : d.refundedBuyer, {
+            amount: formatMoney(order.total),
+          })}
+        </Alert>
+      )}
       {justPaid && (
         <Alert variant="success" data-testid="purchase-confirmed">
           {d.confirmed}
@@ -74,12 +89,7 @@ export function OrderDetail({
             <dl className="space-y-1 text-sm">
               <div className="flex justify-between">
                 <dt>{d.products}</dt>
-                <dd>
-                  {formatMoney({
-                    amount: (BigInt(order.unitPrice.amount) * BigInt(order.quantity)).toString(),
-                    currency: order.unitPrice.currency,
-                  })}
-                </dd>
+                <dd>{formatMoney(subtotal)}</dd>
               </div>
               <div className="flex justify-between">
                 <dt>{d.shipping}</dt>
@@ -89,6 +99,24 @@ export function OrderDetail({
                 <dt>{d.total}</dt>
                 <dd>{formatMoney(order.total)}</dd>
               </div>
+              {fee && (
+                <>
+                  <div className="flex justify-between pt-2 text-muted-foreground">
+                    <dt>{d.saleFee}</dt>
+                    <dd>-{formatMoney(fee)}</dd>
+                  </div>
+                  <div className="flex justify-between font-medium" data-testid="you-receive">
+                    <dt>{d.youReceive}</dt>
+                    <dd>
+                      {formatMoney({
+                        amount: (BigInt(subtotal.amount) - BigInt(fee.amount)).toString(),
+                        currency: fee.currency,
+                      })}
+                    </dd>
+                  </div>
+                  <p className="pt-1 text-xs text-muted-foreground">{d.shippingNote}</p>
+                </>
+              )}
             </dl>
           </CardContent>
         </Card>
@@ -112,6 +140,10 @@ export function OrderDetail({
             </p>
           </CardContent>
         </Card>
+
+        {role === 'seller' && order.status === 'paid' && (
+          <RefundSale orderId={order.id} total={order.total} />
+        )}
 
         <Card>
           <CardHeader>

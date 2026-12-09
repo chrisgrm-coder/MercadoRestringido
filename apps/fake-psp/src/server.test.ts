@@ -158,3 +158,59 @@ describe('pending payments and webhooks', () => {
     await auto.close();
   });
 });
+
+describe('POST /v1/payments/:id/refunds', () => {
+  const app = buildServer({ logger: false });
+  afterAll(() => app.close());
+
+  const approved = async (key: string) =>
+    (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/payments',
+        headers: { 'idempotency-key': key },
+        payload: charge('APRO'),
+      })
+    ).json();
+  const refund = (paymentId: string, amount: string, key: string) =>
+    app.inject({
+      method: 'POST',
+      url: `/v1/payments/${paymentId}/refunds`,
+      headers: { 'idempotency-key': key },
+      payload: { amount },
+    });
+
+  it('refunds in parts, never more than was paid, and marks a full refund', async () => {
+    const payment = await approved('key-refund-pay-1');
+    expect((await refund(payment.id, '999900', 'refund-key-1')).statusCode).toBe(201);
+    let current = (await app.inject({ url: `/v1/payments/${payment.id}` })).json();
+    expect(current).toMatchObject({ status: 'approved', amountRefunded: '999900' });
+
+    expect((await refund(payment.id, '1000001', 'refund-key-2')).statusCode).toBe(409);
+    expect((await refund(payment.id, '1000000', 'refund-key-3')).statusCode).toBe(201);
+    current = (await app.inject({ url: `/v1/payments/${payment.id}` })).json();
+    expect(current).toMatchObject({ status: 'refunded', amountRefunded: '1999900' });
+  });
+
+  it('replays a repeated key instead of refunding twice', async () => {
+    const payment = await approved('key-refund-pay-2');
+    const first = await refund(payment.id, '100', 'refund-key-replay');
+    const second = await refund(payment.id, '100', 'refund-key-replay');
+    expect(second.statusCode).toBe(200);
+    expect(second.json().id).toBe(first.json().id);
+    const current = (await app.inject({ url: `/v1/payments/${payment.id}` })).json();
+    expect(current.amountRefunded).toBe('100');
+  });
+
+  it('refuses payments that were not approved', async () => {
+    const rejected = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/payments',
+        headers: { 'idempotency-key': 'key-refund-pay-3' },
+        payload: charge('OTHE'),
+      })
+    ).json();
+    expect((await refund(rejected.id, '100', 'refund-key-4')).statusCode).toBe(409);
+  });
+});

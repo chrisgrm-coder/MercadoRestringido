@@ -34,7 +34,11 @@ export class OrderQueryService {
     );
     return {
       items: rows.map((row) => {
-        const { history: _history, shippingAddress: _address, ...summary } = toDto(row, profiles);
+        const {
+          history: _history,
+          shippingAddress: _address,
+          ...summary
+        } = toDto(row, profiles, userId);
         return summary;
       }),
     };
@@ -47,7 +51,7 @@ export class OrderQueryService {
     });
     if (!row) throw orderNotFound();
     const profiles = await this.identity.publicProfiles([row.buyerId, row.sellerId]);
-    return toDto(row, profiles);
+    return toDto(row, profiles, userId);
   }
 
   getPurchase(buyerId: string, purchaseId: string): Promise<PurchaseDto> {
@@ -125,7 +129,11 @@ function money(minor: bigint, currency: string) {
   return Money.of(minor, currency).toJSON();
 }
 
-function toDto(row: OrderRow, profiles: Map<string, { id: string; nickname: string }>): OrderDto {
+function toDto(
+  row: OrderRow,
+  profiles: Map<string, { id: string; nickname: string }>,
+  viewerId: string,
+): OrderDto {
   const profile = (id: string) => profiles.get(id) ?? { id, nickname: 'USER' };
   return {
     id: row.id,
@@ -140,11 +148,14 @@ function toDto(row: OrderRow, profiles: Map<string, { id: string; nickname: stri
     unitPrice: money(row.unitPriceMinor, row.currency),
     shipping: money(row.shippingMinor, row.currency),
     total: money(row.totalMinor, row.currency),
+    // The fee is between the seller and the marketplace.
+    saleFee: viewerId === row.sellerId ? money(row.saleFeeMinor, row.currency) : null,
     shippingAddress: row.shippingAddress as OrderDto['shippingAddress'],
     buyer: profile(row.buyerId),
     seller: profile(row.sellerId),
     createdAt: row.createdAt.toISOString(),
     paidAt: row.paidAt?.toISOString() ?? null,
+    refundedAt: row.refundedAt?.toISOString() ?? null,
     history: (row.history ?? []).map((h) => ({
       status: h.status as OrderStatus,
       note: h.note,

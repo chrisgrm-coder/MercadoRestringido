@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import type { Money } from '@mr/money';
+import { Money } from '@mr/money';
 import { Clock } from '../../../shared/clock/clock.js';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
@@ -14,6 +14,13 @@ export interface ChargePurchaseCommand {
   /** Interest-free installments chosen by the buyer (1: a single payment). */
   installments: number;
   idempotencyKey: string;
+}
+
+export interface RefundOrderCommand {
+  purchaseId: string;
+  orderId: string;
+  /** The order's whole total. */
+  amount: Money;
 }
 
 export interface PaymentOutcome {
@@ -39,6 +46,63 @@ export class PaymentService {
     private readonly clock: Clock,
   ) {}
 
+  /**
+   * Gives one order's whole amount back to the buyer, on the payment that paid its purchase.
+   * Once per order, ever: the refund row is unique per order and the PSP's idempotency key is
+   * derived from it, so retries and concurrent calls refund a single time.
+   */
+  async refundOrder(command: RefundOrderCommand): Promise<void> {
+    const payment = await this.prisma.client.payment.findFirst({
+      where: { purchaseId: command.purchaseId, status: { in: ['approved', 'refunded'] } },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!payment?.pspPaymentId) {
+      throw new Error(`Purchase ${command.purchaseId} has no approved payment to refund`);
+    }
+    let refund = await this.prisma.client.refund.findUnique({
+      where: { orderId: command.orderId },
+    });
+    if (refund?.status === 'approved') return;
+    if (!refund) {
+      // INSERT … ON CONFLICT DO NOTHING: two clicks at once share one row.
+      await this.prisma.client.refund.createMany({
+        data: {
+          paymentId: payment.id,
+          orderId: command.orderId,
+          amountMinor: command.amount.amount,
+          currency: command.amount.currency,
+          status: 'processing',
+          createdAt: this.clock.now(),
+        },
+        skipDuplicates: true,
+      });
+      refund = await this.prisma.client.refund.findUniqueOrThrow({
+        where: { orderId: command.orderId },
+      });
+    }
+
+    const { pspRefundId } = await this.gateway.refund({
+      pspPaymentId: payment.pspPaymentId,
+      amount: Money.of(refund.amountMinor, command.amount.currency),
+      idempotencyKey: `refund-${command.orderId}`,
+    });
+
+    await this.prisma.client.$transaction(async (tx) => {
+      const { count } = await tx.refund.updateMany({
+        where: { id: refund.id, status: 'processing' },
+        data: { status: 'approved', pspRefundId },
+      });
+      if (count === 0) return; // a concurrent call recorded it
+      const updated = await tx.payment.update({
+        where: { id: payment.id },
+        data: { refundedMinor: { increment: refund.amountMinor } },
+      });
+      if (updated.refundedMinor >= updated.amountMinor) {
+        await tx.payment.update({ where: { id: payment.id }, data: { status: 'refunded' } });
+      }
+    });
+  }
+
   /** The finished outcome of an earlier request with this key for this purchase, if any. */
   async previousOutcome(
     purchaseId: string,
@@ -51,7 +115,7 @@ export class PaymentService {
     return row
       ? {
           paymentId: row.id,
-          status: row.status as PaymentOutcome['status'],
+          status: outcomeStatus(row.status),
           statusDetail: row.statusDetail,
           replayed: true,
         }
@@ -67,7 +131,7 @@ export class PaymentService {
       where: { id: paymentId },
       select: { status: true },
     });
-    return row.status as PaymentOutcome['status'] | 'processing';
+    return row.status === 'processing' ? 'processing' : outcomeStatus(row.status);
   }
 
   async chargePurchase(command: ChargePurchaseCommand): Promise<PaymentOutcome> {
@@ -87,7 +151,7 @@ export class PaymentService {
     if (existing && existing.status !== 'processing') {
       return {
         paymentId: existing.id,
-        status: existing.status as PaymentOutcome['status'],
+        status: outcomeStatus(existing.status),
         statusDetail: existing.statusDetail,
         replayed: true,
       };
@@ -135,4 +199,9 @@ export class PaymentService {
       replayed: false,
     };
   }
+}
+
+/** A refund later does not change how the charge itself ended: it was approved. */
+function outcomeStatus(status: string): PaymentOutcome['status'] {
+  return status === 'refunded' ? 'approved' : (status as PaymentOutcome['status']);
 }

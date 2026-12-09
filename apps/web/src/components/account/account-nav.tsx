@@ -47,6 +47,7 @@ export function AccountNav({ isSeller }: { isSeller: boolean }) {
           ? [
               item('/account/listings', t.listings),
               item('/account/sales', t.sales),
+              item('/account/wallet', t.wallet),
               item('/account/questions', t.questions),
             ]
           : [item('/sell', t.startSelling)],

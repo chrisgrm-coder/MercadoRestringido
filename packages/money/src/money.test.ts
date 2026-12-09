@@ -98,3 +98,10 @@ describe('roundToCashUnit', () => {
     expect(Money.of(1_999, 'USD').roundToCashUnit().amount).toBe(1_999n);
   });
 });
+
+describe('negate', () => {
+  it('flips the sign and keeps the currency', () => {
+    expect(Money.fromMajor('12.5', 'ARS').negate()).toEqual(Money.fromMajor('-12.5', 'ARS'));
+    expect(Money.fromMajor('-3', 'COP').negate().amount).toBe(300n);
+  });
+});

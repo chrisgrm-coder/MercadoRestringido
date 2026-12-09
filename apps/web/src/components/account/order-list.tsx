@@ -11,6 +11,7 @@ const VARIANT: Record<OrderStatus, 'success' | 'warning' | 'danger' | 'default'>
   pending_payment: 'warning',
   payment_rejected: 'danger',
   cancelled: 'default',
+  refunded: 'default',
 };
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {

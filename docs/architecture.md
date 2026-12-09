@@ -23,19 +23,20 @@ Browser ──▶ apps/web (Next.js :3000) ──/api/* rewrite──▶ apps/ap
 
 ## Bounded contexts (apps/api/src/modules)
 
-| Module              | Responsibility                                        | Phase                |
-| ------------------- | ----------------------------------------------------- | -------------------- |
-| `system`            | health, simulation tools (clock, test email)          | 0 ✅                 |
-| `identity`          | users, sessions, roles, addresses, seller mode        | 0 (auth base) ✅ / 1 |
-| `catalog`           | category tree, attributes                             | 2                    |
-| `listings`          | items, variations, pictures, fees, inventory          | 3                    |
-| `search`            | Meilisearch projection, facets, autocomplete          | 4                    |
-| `cart` / `ordering` | cart, checkout, packs, orders, messaging              | 6, 9                 |
-| `payments`          | payment intents, fake PSP integration, wallet, ledger | 7                    |
-| `shipping`          | quotes, fake carrier, tracking                        | 8                    |
-| `qa`                | questions and answers                                 | 10                   |
-| `notifications`     | in-app (SSE) and email                                | 11                   |
-| `backoffice`        | moderation, settings, simulation controls             | 12                   |
+| Module              | Responsibility                                         | Phase                |
+| ------------------- | ------------------------------------------------------ | -------------------- |
+| `system`            | health, simulation tools (clock, test email)           | 0 ✅                 |
+| `identity`          | users, sessions, roles, addresses, seller mode         | 0 (auth base) ✅ / 1 |
+| `catalog`           | category tree, attributes                              | 2                    |
+| `listings`          | items, variations, pictures, fees, inventory           | 3                    |
+| `search`            | Meilisearch projection, facets, autocomplete           | 4                    |
+| `cart` / `ordering` | cart, checkout, packs, orders, messaging               | 6, 9                 |
+| `payments`          | charges, pending payments, webhooks, refunds (PSP)     | 7                    |
+| `wallet`            | seller money: double-entry ledger, balances (ADR 0007) | 7                    |
+| `shipping`          | quotes, fake carrier, tracking                         | 8                    |
+| `qa`                | questions and answers                                  | 10                   |
+| `notifications`     | in-app (SSE) and email                                 | 11                   |
+| `backoffice`        | moderation, settings, simulation controls              | 12                   |
 
 Module layout: `domain/` (entities, value objects, rules, events) · `application/` (use cases,
 event handlers) · `infrastructure/` (Prisma repositories, adapters) · `http/` (controllers, guards)

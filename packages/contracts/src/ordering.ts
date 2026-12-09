@@ -2,11 +2,13 @@ import { z } from 'zod';
 import { MoneySchema } from './common.js';
 import { AddressInputSchema, AddressSchema } from './identity.js';
 
+/** `refunded`: the seller cancelled the sale and the buyer got the whole order back. */
 export const OrderStatusSchema = z.enum([
   'pending_payment',
   'payment_rejected',
   'paid',
   'cancelled',
+  'refunded',
 ]);
 export type OrderStatus = z.infer<typeof OrderStatusSchema>;
 
@@ -132,11 +134,14 @@ export const OrderSchema = z.object({
   unitPrice: MoneySchema,
   shipping: MoneySchema,
   total: MoneySchema,
+  /** The marketplace's fee on this sale: only its seller sees it (null for the buyer). */
+  saleFee: MoneySchema.nullable(),
   shippingAddress: ShippingAddressSnapshotSchema,
   buyer: z.object({ id: z.string(), nickname: z.string() }),
   seller: z.object({ id: z.string(), nickname: z.string() }),
   createdAt: z.string(),
   paidAt: z.string().nullable(),
+  refundedAt: z.string().nullable(),
   history: z.array(
     z.object({ status: OrderStatusSchema, note: z.string().nullable(), at: z.string() }),
   ),

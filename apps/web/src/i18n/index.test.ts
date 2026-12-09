@@ -1,3 +1,4 @@
+import { OrderStatusSchema } from '@mr/contracts';
 import { describe, expect, it } from 'vitest';
 import { errorMessage, fill, getDictionary, plural } from './index';
 
@@ -36,6 +37,7 @@ const API_CODES = [
   'checkout_expired',
   'payment_in_progress',
   'installments_not_available',
+  'order_not_refundable',
 ];
 
 describe('es-CO dictionary', () => {
@@ -47,9 +49,7 @@ describe('es-CO dictionary', () => {
   });
 
   it('translates every order status', () => {
-    expect(Object.keys(t.account.status).sort()).toEqual(
-      ['cancelled', 'paid', 'payment_rejected', 'pending_payment'].sort(),
-    );
+    expect(Object.keys(t.account.status).sort()).toEqual([...OrderStatusSchema.options].sort());
   });
 });
 

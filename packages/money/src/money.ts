@@ -73,6 +73,11 @@ export class Money {
     return new Money(this.amount - other.amount, this.currency);
   }
 
+  /** The same amount with the opposite sign (ledger credits, reversals). */
+  negate(): Money {
+    return new Money(-this.amount, this.currency);
+  }
+
   /** Multiplies by an integer quantity (e.g. unit price x units). */
   multiply(quantity: number): Money {
     if (!Number.isSafeInteger(quantity)) {
