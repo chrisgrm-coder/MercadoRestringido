@@ -165,6 +165,10 @@ export class PostgresSearchIndex extends SearchIndex {
     if (filters.categoryId !== undefined) {
       parts.push(Prisma.sql`category_ids @> ARRAY[${filters.categoryId}]::text[]`);
     }
+    // No column of its own: only recommendations filter by seller, on a small local catalog.
+    if (filters.sellerId !== undefined) {
+      parts.push(Prisma.sql`document->>'sellerId' = ${filters.sellerId}`);
+    }
     if (filters.priceMin !== undefined) parts.push(Prisma.sql`price >= ${filters.priceMin}`);
     if (filters.priceMax !== undefined) parts.push(Prisma.sql`price <= ${filters.priceMax}`);
     if (filters.condition !== undefined) parts.push(Prisma.sql`condition = ${filters.condition}`);

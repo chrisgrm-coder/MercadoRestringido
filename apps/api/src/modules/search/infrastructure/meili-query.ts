@@ -12,6 +12,7 @@ export const MEILI_SETTINGS: Settings = {
   filterableAttributes: [
     'categoryId',
     'categoryIds',
+    'sellerId',
     'price',
     'condition',
     'freeShipping',
@@ -45,6 +46,7 @@ export function quote(value: string): string {
 export function meiliFilter(filters: SearchFilters, range?: PriceRange): string[] {
   const parts: string[] = [];
   if (filters.categoryId !== undefined) parts.push(`categoryIds = ${quote(filters.categoryId)}`);
+  if (filters.sellerId !== undefined) parts.push(`sellerId = ${quote(filters.sellerId)}`);
   if (filters.priceMin !== undefined) parts.push(`price >= ${filters.priceMin}`);
   if (filters.priceMax !== undefined) parts.push(`price <= ${filters.priceMax}`);
   if (filters.condition !== undefined) parts.push(`condition = ${quote(filters.condition)}`);

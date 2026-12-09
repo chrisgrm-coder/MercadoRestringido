@@ -4,6 +4,7 @@ import { type CartDto, type CartItemDto, MAX_CART_ITEM_QUANTITY } from '@mr/cont
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { FreeShippingProgress } from '@/components/cart/free-shipping-progress';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -78,6 +79,7 @@ export function CartView({ cart: initial }: { cart: CartDto }) {
                   </span>
                 </p>
               )}
+              <FreeShippingProgress pkg={pkg} />
             </CardContent>
           </Card>
         ))}

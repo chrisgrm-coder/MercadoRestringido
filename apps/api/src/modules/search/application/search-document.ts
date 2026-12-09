@@ -7,6 +7,7 @@ import type { ListingSearchFacts } from '../../catalog/index.js';
  */
 export interface SearchDocument {
   id: string;
+  sellerId: string;
   title: string;
   /** Leaf category. */
   categoryId: string;
@@ -47,6 +48,7 @@ export function toSearchDocument(facts: ListingSearchFacts): SearchDocument {
   for (const { id, value } of facts.attributes) (attrs[id] ??= []).push(value);
   return {
     id: facts.id,
+    sellerId: facts.sellerId,
     title: facts.title,
     categoryId: facts.categoryIds[0]!,
     categoryIds: facts.categoryIds,

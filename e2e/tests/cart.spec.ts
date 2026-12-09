@@ -26,7 +26,10 @@ test('a guest buys a two-seller cart, rejected first, then pending and approved'
     await page.goto(href);
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
     await page.getByRole('button', { name: 'Agregar al carrito' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Agregaste' })).toBeVisible();
+    const added = page.getByRole('dialog', { name: 'Agregaste a tu carrito' });
+    await expect(added).toBeVisible();
+    await added.getByRole('button', { name: 'Seguir comprando' }).click();
+    await expect(added).toBeHidden();
   }
   await expect(page.getByTestId('cart-count')).toHaveText('2');
 
@@ -105,3 +108,52 @@ async function pay(page: Page, holder: string) {
   await page.getByLabel('Código de seguridad').fill('123');
   await page.getByRole('button', { name: 'Pagar', exact: true }).click();
 }
+
+test('adding to the cart opens a panel with the units, free shipping and more products', async ({
+  page,
+}) => {
+  await page.goto(FUNDA);
+  const addToCart = page.getByRole('button', { name: 'Agregar al carrito' });
+  await addToCart.click();
+
+  const added = page.getByRole('dialog', { name: 'Agregaste a tu carrito' });
+  await expect(added).toBeVisible();
+  await expect(added).toContainText('Funda antigolpes');
+  await expect(added.getByTestId('added-quantity')).toHaveText('1 unidad en tu carrito');
+  // $ 79.900 - $ 24.900 for free shipping from this seller.
+  await expect(added.getByTestId('free-shipping-progress')).toHaveText(
+    'Agrega $ 55.000 más en productos de TECH_CORNER y tu envío es gratis.',
+  );
+  await expect(
+    added.getByRole('region', { name: 'Más productos de TECH_CORNER' }).getByRole('link'),
+  ).not.toHaveCount(0);
+  await expect(
+    added.getByRole('region', { name: 'También te puede interesar' }).getByRole('link'),
+  ).not.toHaveCount(0);
+
+  // Esc closes it and gives focus back; adding again shows the new total.
+  await page.keyboard.press('Escape');
+  await expect(added).toBeHidden();
+  await expect(addToCart).toBeFocused();
+  await addToCart.click();
+  await expect(added.getByTestId('added-quantity')).toHaveText('2 unidades en tu carrito');
+  await expect(added.getByTestId('free-shipping-progress')).toContainText('Agrega $ 30.100 más');
+
+  // A recommendation only leads to its product page: adding is decided there.
+  const recommendation = added
+    .getByRole('region', { name: 'Más productos de TECH_CORNER' })
+    .getByRole('link')
+    .first();
+  const href = await recommendation.getAttribute('href');
+  await recommendation.click();
+  await expect(page).toHaveURL(href!);
+  await expect(added).toBeHidden();
+  await expect(page.getByTestId('cart-count')).toHaveText('2');
+
+  // "Ir al carrito" from the panel; the cart shows the same free-shipping hint.
+  await page.goto(FUNDA);
+  await addToCart.click();
+  await added.getByRole('link', { name: 'Ir al carrito' }).click();
+  await expect(page).toHaveURL(/\/cart$/);
+  await expect(page.getByTestId('free-shipping-progress')).toContainText('Agrega $ 5.200 más');
+});

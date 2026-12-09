@@ -36,6 +36,8 @@ describe('summaryFromCart', () => {
           subtotal: cop('1000000'),
           shipping: cop('990000'),
           total: cop('1990000'),
+          freeShippingFrom: cop('7990000'),
+          missingForFreeShipping: cop('6990000'),
         },
         {
           seller: { id: 's2', nickname: 'TIENDA_DOS' },
@@ -43,6 +45,8 @@ describe('summaryFromCart', () => {
           subtotal: cop('0'),
           shipping: cop('0'),
           total: cop('0'),
+          freeShippingFrom: cop('7990000'),
+          missingForFreeShipping: null,
         },
       ],
       itemCount: 1,

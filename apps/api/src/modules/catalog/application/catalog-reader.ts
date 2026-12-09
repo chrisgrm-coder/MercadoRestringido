@@ -14,6 +14,7 @@ export { LISTING_CHANGED, type ListingChangedPayload } from './listing-events.js
 /** What search needs to index a listing. */
 export interface ListingSearchFacts extends ListingPricing {
   id: string;
+  sellerId: string;
   title: string;
   /** classic | premium: Premium ranks first in relevance order. */
   listingType: string;
@@ -391,6 +392,7 @@ export class CatalogReader {
       return {
         ...listingPricing(row),
         id: row.id,
+        sellerId: row.sellerId,
         title: row.title,
         status: row.status,
         listingType: row.listingType,

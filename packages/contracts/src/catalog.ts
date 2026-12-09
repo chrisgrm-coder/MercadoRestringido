@@ -128,6 +128,21 @@ export const ListingPageSchema = z.object({
 });
 export type ListingPageDto = z.infer<typeof ListingPageSchema>;
 
+/** Most listings in each list of recommendations. */
+export const RECOMMENDATIONS_PER_LIST = 6;
+
+/**
+ * GET /api/v1/listings/:id/recommendations: other active listings in stock, never the listing
+ * itself and never one listing in both lists.
+ */
+export const ListingRecommendationsSchema = z.object({
+  /** More from the same seller, best first. */
+  fromSeller: z.array(ListingSummarySchema),
+  /** Same category: the leaf first, topped up from its root. */
+  related: z.array(ListingSummarySchema),
+});
+export type ListingRecommendationsDto = z.infer<typeof ListingRecommendationsSchema>;
+
 /** One attribute value of a variation: { attributeId: 'size', value: '40' }. */
 export const CombinationPartSchema = z.object({ attributeId: z.string(), value: z.string() });
 

@@ -11,6 +11,7 @@ import { Clock } from '../../../shared/clock/clock.js';
 import type { Tx } from '../../../shared/events/domain-event.js';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
+import { freeShippingFrom } from '../../../shared/site/shipping.js';
 import { type CartLineFacts, cartLineKey, CatalogReader } from '../../catalog/index.js';
 import { IdentityReader } from '../../identity/index.js';
 import { type CartLine, lineStatus, priceCart } from '../domain/cart.js';
@@ -376,6 +377,8 @@ export class CartService {
         subtotal: pkg.subtotal.toJSON(),
         shipping: pkg.shipping.toJSON(),
         total: pkg.total.toJSON(),
+        freeShippingFrom: freeShippingFrom(pkg.subtotal.currency).toJSON(),
+        missingForFreeShipping: pkg.missingForFreeShipping?.toJSON() ?? null,
       })),
       itemCount: priced.itemCount,
       subtotal: priced.totals?.subtotal.toJSON() ?? null,

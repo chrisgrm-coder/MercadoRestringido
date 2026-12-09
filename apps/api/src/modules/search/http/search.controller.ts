@@ -1,7 +1,18 @@
-import { Controller, Get, HttpCode, Inject, NotFoundException, Post, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   type ListingPageDto,
+  type ListingRecommendationsDto,
   type ListingQuery,
   ListingQuerySchema,
   type SearchSuggestionQuery,
@@ -10,6 +21,7 @@ import {
 } from '@mr/contracts';
 import { ENV, type Env } from '../../../config/env.js';
 import { ApiZodQuery, ZodPipe } from '../../../shared/http/zod.js';
+import { RecommendationsService } from '../application/recommendations.service.js';
 import { SearchIndexer } from '../application/search-indexer.js';
 import { SearchService } from '../application/search.service.js';
 
@@ -19,6 +31,7 @@ import { SearchService } from '../application/search.service.js';
 export class SearchController {
   constructor(
     private readonly search: SearchService,
+    private readonly recommendations: RecommendationsService,
     private readonly indexer: SearchIndexer,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -28,6 +41,16 @@ export class SearchController {
   @ApiZodQuery(ListingQuerySchema)
   listings(@Query(new ZodPipe(ListingQuerySchema)) query: ListingQuery): Promise<ListingPageDto> {
     return this.search.search(query);
+  }
+
+  @Get('listings/:id/recommendations')
+  @ApiOperation({
+    summary: 'More from the same seller and related listings (shown after adding to the cart)',
+  })
+  recommend(
+    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string,
+  ): Promise<ListingRecommendationsDto> {
+    return this.recommendations.forListing(id);
   }
 
   @Get('search/suggestions')

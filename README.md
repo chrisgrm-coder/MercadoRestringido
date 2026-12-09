@@ -112,7 +112,10 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
 **Cart (v0.4):**
 
 1. Without signing in, open a product and press **Agregar al carrito** (add to cart). The cart
-   icon in the header shows how many units you have. Add products from two different sellers.
+   icon in the header shows how many units you have. A panel confirms it: how many units of
+   that product the cart holds, how much more from that seller gives free shipping, and more
+   products from the seller and related ones (they open their product page). Close it with
+   **Seguir comprando** or Esc. Add products from two different sellers.
 2. Open the cart: one box per seller (their products ship together, with one shipping fee, free
    from $ 79.900 per seller), the purchase summary on the right. Change quantities or press
    **Eliminar**; more units than the stock are refused.

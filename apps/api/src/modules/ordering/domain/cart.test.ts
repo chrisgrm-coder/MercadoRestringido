@@ -41,6 +41,8 @@ describe('priceCart', () => {
     expect(b!.shipping.isZero()).toBe(true); // 100.000 ships for free
     expect(a!.subtotal.toMajorString()).toBe('40000.00');
     expect(a!.shipping.toMajorString()).toBe('9900.00');
+    expect(b!.missingForFreeShipping).toBeNull();
+    expect(a!.missingForFreeShipping!.toMajorString()).toBe('39900.00'); // 79.900 - 40.000
     expect(cart.itemCount).toBe(3);
     expect(cart.totals!.subtotal.toMajorString()).toBe('140000.00');
     expect(cart.totals!.shipping.toMajorString()).toBe('9900.00');
@@ -61,6 +63,7 @@ describe('priceCart', () => {
     const pausedPackage = cart.packages.find((p) => p.sellerId === 'seller-b')!;
     expect(pausedPackage.lines[0]!.status).toBe('unavailable');
     expect(pausedPackage.total.isZero()).toBe(true);
+    expect(pausedPackage.missingForFreeShipping).toBeNull(); // nothing to ship
     expect(cart.itemCount).toBe(1);
     expect(cart.totals!.total.toMajorString()).toBe('29900.00');
   });

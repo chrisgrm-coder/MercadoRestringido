@@ -5,6 +5,7 @@ import type { SearchDocument } from './search-document.js';
 export interface SearchFilters {
   /** Leaf or root category. */
   categoryId?: string;
+  sellerId?: string;
   /** Major units, inclusive. */
   priceMin?: number;
   priceMax?: number;

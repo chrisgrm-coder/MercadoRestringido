@@ -52,6 +52,10 @@ export const CartPackageSchema = z.object({
   subtotal: MoneySchema,
   shipping: MoneySchema,
   total: MoneySchema,
+  /** The package subtotal from which this seller's items ship for free. */
+  freeShippingFrom: MoneySchema,
+  /** What the package lacks for free shipping; null once it ships free or has nothing to ship. */
+  missingForFreeShipping: MoneySchema.nullable(),
 });
 export type CartPackageDto = z.infer<typeof CartPackageSchema>;
 

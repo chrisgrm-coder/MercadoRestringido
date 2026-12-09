@@ -16,12 +16,22 @@ function ratesFor(currency: CurrencyCode): { flat: string; freeFrom: string } {
   return rates;
 }
 
+/** The subtotal from which shipping is free. */
+export function freeShippingFrom(currency: CurrencyCode): Money {
+  return Money.fromMajor(ratesFor(currency).freeFrom, currency);
+}
+
 /** Shipping for an order subtotal: the flat fee, or zero from the free-shipping threshold. */
 export function shippingFor(subtotal: Money): Money {
-  const rates = ratesFor(subtotal.currency);
-  return subtotal.lessThan(Money.fromMajor(rates.freeFrom, subtotal.currency))
-    ? Money.fromMajor(rates.flat, subtotal.currency)
+  return subtotal.lessThan(freeShippingFrom(subtotal.currency))
+    ? Money.fromMajor(ratesFor(subtotal.currency).flat, subtotal.currency)
     : Money.zero(subtotal.currency);
+}
+
+/** What is left to add to a subtotal for free shipping; null once it ships for free. */
+export function missingForFreeShipping(subtotal: Money): Money | null {
+  const threshold = freeShippingFrom(subtotal.currency);
+  return subtotal.lessThan(threshold) ? threshold.subtract(subtotal) : null;
 }
 
 /** Whether a single unit at this price already ships for free. */

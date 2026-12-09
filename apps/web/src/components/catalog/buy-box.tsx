@@ -1,8 +1,9 @@
 'use client';
 
-import Link from 'next/link';
+import type { CartDto } from '@mr/contracts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { AddedToCartSheet } from '@/components/cart/added-to-cart-sheet';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -31,17 +32,19 @@ export function BuyBox({
   const router = useRouter();
   const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState(false);
-  const [added, setAdded] = useState(false);
+  /** The cart after the last add; the panel shows it. */
+  const [cart, setCart] = useState<CartDto | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const max = Math.min(availableQuantity, MAX_PER_ORDER);
 
   async function addToCart() {
+    if (adding) return;
     setAdding(true);
-    setAdded(false);
     setError(null);
     try {
-      await postJson('/api/v1/cart/items', { listingId, variationId, quantity });
-      setAdded(true);
+      setCart(await postJson<CartDto>('/api/v1/cart/items', { listingId, variationId, quantity }));
+      setPanelOpen(true);
       router.refresh(); // the header badge
     } catch (caught) {
       setError(errorMessage(caught instanceof ApiError ? caught : null));
@@ -86,20 +89,21 @@ export function BuyBox({
       <Button
         size="lg"
         variant="outline"
-        className="w-full"
-        disabled={adding}
+        // aria-disabled, not disabled: the button keeps focus while adding, so the panel can
+        // hand it back when it closes.
+        aria-disabled={adding}
+        className="w-full aria-disabled:opacity-50"
         onClick={() => void addToCart()}
       >
         {adding ? t.addingToCart : t.addToCart}
       </Button>
-      {added && (
-        <p role="status" className="text-sm text-success">
-          {t.addedToCart}{' '}
-          <Link href="/cart" className="font-medium text-primary hover:underline">
-            {t.seeCart}
-          </Link>
-        </p>
-      )}
+      <AddedToCartSheet
+        open={panelOpen}
+        onClose={() => setPanelOpen(false)}
+        cart={cart}
+        listingId={listingId}
+        variationId={variationId}
+      />
       {error && <Alert variant="error">{error}</Alert>}
       <p className="text-xs text-muted-foreground">{t.simulatedNote}</p>
     </div>

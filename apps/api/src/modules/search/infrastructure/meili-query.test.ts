@@ -14,6 +14,7 @@ describe('meiliFilter', () => {
       meiliFilter(
         {
           categoryId: 'tenis',
+          sellerId: 'seller-1',
           priceMin: 10_000,
           priceMax: 90_000,
           condition: 'new',
@@ -25,6 +26,7 @@ describe('meiliFilter', () => {
       ),
     ).toEqual([
       'categoryIds = "tenis"',
+      'sellerId = "seller-1"',
       'price >= 10000',
       'price <= 90000',
       'condition = "new"',

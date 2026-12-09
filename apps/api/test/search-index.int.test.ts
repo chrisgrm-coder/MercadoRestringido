@@ -14,6 +14,7 @@ function doc(overrides: Partial<SearchDocument> & Pick<SearchDocument, 'title'>)
   const price = overrides.price ?? 50_000;
   return {
     id: `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}`,
+    sellerId: 'seller-shoes',
     categoryId: 'tenis',
     categoryIds: ['tenis', 'moda'],
     categoryNames: ['Tenis', 'Moda'],
@@ -70,6 +71,7 @@ const DOCS: SearchDocument[] = [
     categoryId: 'celulares',
     categoryIds: ['celulares', 'tecnologia'],
     categoryNames: ['Celulares', 'Tecnología'],
+    sellerId: 'seller-phones',
     freeShipping: true,
     attrs: { brand: ['Nova'] },
   }),
@@ -125,10 +127,13 @@ function contract(
       expect((await index.search(request({ text: 'celulares' }))).total).toBe(1);
     });
 
-    it('filters by root category, price, condition, shipping, discount and attribute', async () => {
+    it('filters by root category, seller, price, condition, shipping, discount and attribute', async () => {
       const search = (filters: Partial<SearchRequest['filters']>) =>
         index.search(request({ filters: { attrs: [], ...filters } }));
       expect((await search({ categoryId: 'moda' })).total).toBe(3);
+      expect(titles((await search({ sellerId: 'seller-phones' })).hits)).toEqual([
+        'Teléfono Nova X',
+      ]);
       expect((await search({ priceMin: 80_000, priceMax: 120_000 })).total).toBe(2);
       expect((await search({ condition: 'used' })).total).toBe(1);
       expect((await search({ freeShipping: true })).total).toBe(2);

@@ -318,3 +318,21 @@ Known limitations added in v0.3:
   webhook approves it: two orders on "Mis compras", an empty cart and one receipt.
   The E2E suite needs `pnpm services` (Meilisearch) running; Playwright starts only the API,
   the fake PSP and the web app.
+- ✅ F. "Agregaste a tu carrito" panel (asked for after E: adding gave almost no feedback, so
+  shoppers clicked again and silently added more units):
+  - Web: **Agregar al carrito** opens a side panel (full screen on phones) built on the native
+    modal `<dialog>` (`components/ui/sheet.tsx`: focus trap, Esc, inert page, focus back to the
+    button, which now stays focusable while adding). It shows the item, its variation and how
+    many units the cart now holds ("2 unidades en tu carrito"), how much more of that seller's
+    products gives free shipping (with a progress bar; the cart page shows it per package too),
+    "Más productos de <seller>" and "También te puede interesar", then **Ir al carrito** and
+    **Seguir comprando**. Recommendations only link to their product page (no adding from the
+    panel, by choice), and following one closes the panel.
+  - API: `GET /listings/:id/recommendations` → `{ fromSeller, related }`, 6 each, from the
+    search index: active and in stock, never the listing itself, never one listing in both
+    lists; related is the leaf category topped up from its root. Search documents now carry
+    `sellerId` (filterable in Meilisearch; a JSON filter in the Postgres fallback). Cart
+    packages carry `freeShippingFrom` and `missingForFreeShipping`.
+  - Tests: unit (missing for free shipping), integration (recommendations, seller filter),
+    E2E in `cart.spec.ts` (panel, units, incentive, Esc and focus, recommendation link, "Ir al
+    carrito").

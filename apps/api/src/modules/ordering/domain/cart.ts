@@ -1,5 +1,5 @@
 import type { Money } from '@mr/money';
-import { shippingFor } from '../../../shared/site/shipping.js';
+import { missingForFreeShipping, shippingFor } from '../../../shared/site/shipping.js';
 
 export type CartLineStatus = 'available' | 'insufficient_stock' | 'unavailable';
 
@@ -33,6 +33,8 @@ export interface CartPackage<L extends CartLine> {
   subtotal: Money;
   shipping: Money;
   total: Money;
+  /** What this seller's items lack for free shipping; null once free or with nothing to ship. */
+  missingForFreeShipping: Money | null;
 }
 
 export interface PricedCart<L extends CartLine> {
@@ -85,7 +87,14 @@ export function priceCart<L extends CartLine>(lines: readonly L[]): PricedCart<L
     );
     const shipping = billable.length ? shippingFor(subtotal) : subtotal;
     const total = subtotal.add(shipping);
-    packages.push({ sellerId, lines: priced, subtotal, shipping, total });
+    packages.push({
+      sellerId,
+      lines: priced,
+      subtotal,
+      shipping,
+      total,
+      missingForFreeShipping: billable.length ? missingForFreeShipping(subtotal) : null,
+    });
 
     if (billable.length === 0) continue;
     itemCount += billable.reduce((sum, p) => sum + p.billableQuantity, 0);
