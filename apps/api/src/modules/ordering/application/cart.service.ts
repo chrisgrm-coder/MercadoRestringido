@@ -13,12 +13,19 @@ import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { type CartLineFacts, cartLineKey, CatalogReader } from '../../catalog/index.js';
 import { IdentityReader } from '../../identity/index.js';
-import { type CartLine, priceCart } from '../domain/cart.js';
+import { type CartLine, lineStatus, priceCart } from '../domain/cart.js';
 
 /** Who is shopping: a signed-in user, a guest with a cart cookie, or both (just signed in). */
 export interface CartOwner {
   userId?: string | undefined;
   guestToken?: string | undefined;
+}
+
+/** A cart line to buy, as the checkout takes it. */
+export interface CheckoutLine {
+  listingId: string;
+  variationId: string | null;
+  quantity: number;
 }
 
 export interface CartChange {
@@ -155,6 +162,72 @@ export class CartService {
     const deleted = await this.prisma.client.cartItem.deleteMany({ where: { id: itemId, cartId } });
     if (deleted.count === 0) throw cartItemNotFound();
     return this.render(cartId);
+  }
+
+  /**
+   * What checking out the cart buys: every available line, newest first. Unavailable lines are
+   * left behind; a line with less stock than its quantity must be fixed first
+   * (409 `cart_needs_review`), and a cart with nothing to buy answers 409 `cart_empty`.
+   */
+  async checkoutLines(userId: string): Promise<CheckoutLine[]> {
+    const cartId = await this.findCartId({ userId });
+    const items = cartId
+      ? await this.prisma.client.cartItem.findMany({
+          where: { cartId },
+          orderBy: { addedAt: 'desc' },
+        })
+      : [];
+    const facts = await this.catalog.cartLines(items);
+    const lines: CheckoutLine[] = [];
+    for (const item of items) {
+      const fact = facts.get(cartLineKey(item));
+      if (!fact) continue;
+      const status = lineStatus({ ...fact, quantity: item.quantity });
+      if (status === 'insufficient_stock') {
+        throw new DomainProblem(
+          HttpStatus.CONFLICT,
+          'cart_needs_review',
+          'Some items of your cart have less stock than you chose. Review your cart.',
+        );
+      }
+      if (status === 'unavailable') continue;
+      lines.push({
+        listingId: item.listingId,
+        variationId: item.variationId,
+        quantity: item.quantity,
+      });
+    }
+    if (lines.length === 0) {
+      throw new DomainProblem(
+        HttpStatus.CONFLICT,
+        'cart_empty',
+        'There is nothing in your cart that can be bought.',
+      );
+    }
+    return lines;
+  }
+
+  /**
+   * Takes what was just bought out of the buyer's cart, inside the payment's transaction. A
+   * line bought in full goes away; if the buyer raised its quantity meanwhile, the rest stays.
+   */
+  async removePurchased(tx: Tx, userId: string, bought: readonly CheckoutLine[]): Promise<void> {
+    const cart = await tx.cart.findUnique({ where: { ownerId: userId }, select: { id: true } });
+    if (!cart || !(await lockCart(tx, cart.id))) return;
+    for (const line of bought) {
+      const item = await tx.cartItem.findFirst({
+        where: { cartId: cart.id, listingId: line.listingId, variationId: line.variationId },
+      });
+      if (!item) continue;
+      if (item.quantity > line.quantity) {
+        await tx.cartItem.update({
+          where: { id: item.id },
+          data: { quantity: item.quantity - line.quantity },
+        });
+      } else {
+        await tx.cartItem.delete({ where: { id: item.id } });
+      }
+    }
   }
 
   /**

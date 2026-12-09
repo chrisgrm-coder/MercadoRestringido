@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
-  card,
+  buyNow,
   createListing,
+  payPurchase,
   signUp,
   startTestApp,
-  TEST_ADDRESS,
   type TestContext,
   type TestUser,
 } from './helpers.js';
@@ -105,20 +105,9 @@ describe('GET /v1/listings/:id', () => {
 });
 
 describe('buying a variation', () => {
-  const order = (payload: Record<string, unknown>) =>
-    ctx.http.inject({
-      method: 'POST',
-      url: '/api/v1/orders',
-      headers: { cookie: buyer.cookie },
-      payload: { newAddress: TEST_ADDRESS, quantity: 1, ...payload },
-    });
-  const pay = (orderId: string, holder: string) =>
-    ctx.http.inject({
-      method: 'POST',
-      url: `/api/v1/orders/${orderId}/payments`,
-      headers: { cookie: buyer.cookie, 'idempotency-key': randomUUID() },
-      payload: card(holder),
-    });
+  const order = (listing: { listingId: string; variationId?: string; quantity?: number }) =>
+    buyNow(ctx, buyer, listing);
+  const pay = (purchaseId: string, holder: string) => payPurchase(ctx, buyer, purchaseId, holder);
 
   it('asks which variation, and rejects one from another listing', async () => {
     const missing = await order({ listingId: shoesId });
@@ -158,17 +147,17 @@ describe('buying a variation', () => {
     const blanco = await variationOf(shoesId, 'Blanco', '41');
     const placed = await order({ listingId: shoesId, variationId: blanco.id, quantity: 2 });
     expect(placed.statusCode).toBe(201);
-    expect(placed.json().variationLabel).toBe('Color: Blanco · Talla: 41');
+    expect(placed.json().packs[0].orders[0].variationLabel).toBe('Color: Blanco · Talla: 41');
     expect((await variationOf(shoesId, 'Blanco', '41')).availableQuantity).toBe(1);
     expect(await listingStock(shoesId)).toBe(3);
 
-    // A rejected payment gives both back; the retry takes them again and the sale counts.
-    const orderId = placed.json().id as string;
-    expect((await pay(orderId, 'OTHE')).json().orderStatus).toBe('payment_rejected');
-    expect((await variationOf(shoesId, 'Blanco', '41')).availableQuantity).toBe(3);
-    expect(await listingStock(shoesId)).toBe(5);
+    // A rejected payment keeps both reserved; the retry is approved and the sale counts.
+    const purchaseId = placed.json().id as string;
+    expect((await pay(purchaseId, 'OTHE')).json().purchaseStatus).toBe('payment_rejected');
+    expect((await variationOf(shoesId, 'Blanco', '41')).availableQuantity).toBe(1);
+    expect(await listingStock(shoesId)).toBe(3);
 
-    expect((await pay(orderId, 'APRO')).json().orderStatus).toBe('paid');
+    expect((await pay(purchaseId, 'APRO')).json().purchaseStatus).toBe('paid');
     const sold = await variationOf(shoesId, 'Blanco', '41');
     expect(sold).toMatchObject({ availableQuantity: 1, soldQuantity: 2 });
     expect(await listingStock(shoesId)).toBe(3);

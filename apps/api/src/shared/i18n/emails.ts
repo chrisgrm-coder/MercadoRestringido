@@ -17,11 +17,9 @@ export interface EmailTemplates {
   resetPassword(input: { name: string; url: string }): RenderedEmail;
   purchaseConfirmed(input: {
     name: string;
-    title: string;
-    quantity: number;
+    items: { title: string; quantity: number; sellerNickname: string | undefined }[];
     amount: string;
-    sellerNickname: string | undefined;
-    orderId: string;
+    purchaseId: string;
   }): RenderedEmail;
   youSold(input: {
     name: string;
@@ -57,10 +55,20 @@ const esCO: EmailTemplates = {
     html: `<p>Hola, ${escapeHtml(name)}:</p><p>Elige una contraseña nueva: <a href="${url}">${url}</a></p><p>Si no lo pediste, ignora este mensaje.</p>`,
     text: `Elige una contraseña nueva: ${url}`,
   }),
-  purchaseConfirmed: ({ name, title, quantity, amount, sellerNickname, orderId }) => ({
-    subject: `Tu compra está confirmada: ${title}`,
-    html: `<p>Hola, ${escapeHtml(name)}:</p><p>Recibimos tu pago de <strong>${amount}</strong> por ${quantity} × ${escapeHtml(title)}.</p><p>Vendedor: ${escapeHtml(sellerNickname ?? 'el vendedor')}. Pedido <code>${orderId}</code>.</p>`,
-    text: `Recibimos tu pago de ${amount} por ${quantity} x ${title}. Pedido ${orderId}.`,
+  purchaseConfirmed: ({ name, items, amount, purchaseId }) => ({
+    subject:
+      items.length === 1
+        ? `Tu compra está confirmada: ${items[0]!.title}`
+        : `Tu compra está confirmada: ${items.length} productos`,
+    html: `<p>Hola, ${escapeHtml(name)}:</p><p>Recibimos tu pago de <strong>${amount}</strong> por:</p><ul>${items
+      .map(
+        (item) =>
+          `<li>${item.quantity} × ${escapeHtml(item.title)} (vendedor: ${escapeHtml(item.sellerNickname ?? 'el vendedor')})</li>`,
+      )
+      .join('')}</ul><p>Compra <code>${purchaseId}</code>.</p>`,
+    text: `Recibimos tu pago de ${amount} por: ${items
+      .map((item) => `${item.quantity} x ${item.title}`)
+      .join('; ')}. Compra ${purchaseId}.`,
   }),
   youSold: ({ name, title, quantity, amount, buyerNickname, orderId }) => ({
     subject: `¡Vendiste! ${title}`,

@@ -1,5 +1,5 @@
 import { Money } from '@mr/money';
-import { canPay, priceOrder, statusAfterPayment } from './order.js';
+import { priceOrder, statusAfterPayment } from './order.js';
 
 describe('priceOrder', () => {
   it('adds the flat shipping fee below the free-shipping threshold', () => {
@@ -29,13 +29,6 @@ describe('priceOrder', () => {
 });
 
 describe('order status', () => {
-  it('allows paying only while waiting for a successful payment', () => {
-    expect(canPay('pending_payment')).toBe(true);
-    expect(canPay('payment_rejected')).toBe(true);
-    expect(canPay('paid')).toBe(false);
-    expect(canPay('cancelled')).toBe(false);
-  });
-
   it('maps payment outcomes to order statuses', () => {
     expect(statusAfterPayment('approved')).toBe('paid');
     expect(statusAfterPayment('pending')).toBe('pending_payment');

@@ -37,7 +37,7 @@
 | v0.1.1   | Spanish (es-CO) storefront with COP, i18n dictionaries, Colombian addresses                                                                          | 9     | ~27 %        | ✅ done |
 | v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | ✅ done |
 | v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       | ✅ done |
-| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       | ⏳ A    |
+| v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       | ⏳ A–B  |
 | v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |         |
 | v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |         |
 
@@ -122,8 +122,10 @@ v0.1 pulled forward parts of phases 1, 2, 5, 6, 7 and 9, so the remaining MVP to
 
 Known limitations, to be addressed in later releases:
 
-- Abandoned unpaid orders keep their stock reserved; there is no expiry job yet.
-- Two concurrent payment attempts with different keys on the same order are not serialised.
+- Abandoned unpaid orders keep their stock reserved; there is no expiry job yet (fixed in
+  v0.4 B: reservations expire).
+- Two concurrent payment attempts with different keys on the same order are not serialised
+  (fixed in v0.4 B: one charge at a time per purchase).
 - Better Auth token expiry uses real time, not the simulated clock.
 
 ## v0.2 — progress
@@ -233,8 +235,39 @@ Known limitations added in v0.3:
     `/cart` with quantity, remove and the purchase summary. The demo buyer starts with two
     items from two sellers.
   - Not yet: checking out the cart (block B). Guest carts are never cleaned up yet.
-- B. Checkout from the cart: one order per item grouped in a pack per seller, stock reserved
-  with a TTL on the simulated clock, concurrent payments of one order serialised.
+- ✅ B. Checkout from the cart, with expiring reservations:
+  - `ordering.purchases` (one payment) → `ordering.packs` (one per seller, shipping quoted
+    per pack) → orders (one per item). Each pack's shipping is split across its orders by
+    subtotal in whole pesos, so orders add up to packs and packs to the purchase. "Buy now" is a
+    one-order purchase: there is a single way to pay. The migration turns every existing order
+    into a one-order purchase (same ids), and `payments.payments.order_id` became
+    `purchase_id`.
+  - `POST /purchases` (`from: listing | cart`) reserves every unit in one transaction (all or
+    nothing), always locking rows in the same order (listing, then variation) so concurrent
+    checkouts never deadlock. A cart with short stock answers 409 `cart_needs_review`; nothing
+    buyable answers 409 `cart_empty`; unavailable items stay in the cart. A new cart checkout
+    expires the buyer's earlier unpaid one, so stock is never held twice.
+    `GET /purchases/:id`, `POST /purchases/:id/payments`. `POST /orders` and
+    `POST /orders/:id/payments` are gone.
+  - The reservation lasts `CHECKOUT_RESERVATION_MINUTES` (30) of simulated time. **A rejected
+    payment now keeps it** (it used to give the stock back), so the buyer can retry. Unpaid
+    purchases expire (orders cancelled, stock back) every minute (pg-boss cron), right after the
+    simulated clock moves, and on the spot when someone pays too late (409 `checkout_expired`).
+  - One charge at a time per purchase: `charging_since` is set under a row lock before calling
+    the PSP; another attempt gets 409 `payment_in_progress`. It is measured in database time,
+    not simulated time, so moving the clock never makes a live charge look abandoned; after
+    60 s (PSP timeout: 10 s) a crashed attempt can be taken over. The same Idempotency-Key
+    replays the first outcome, rejected ones included.
+  - Approval pays every order, counts the sales, removes what was bought from the cart and emits
+    `ordering.order_paid` per order ("¡Vendiste!" to each seller) and `ordering.purchase_paid`
+    (one receipt to the buyer listing everything).
+  - Event bus: handlers now take pg-boss jobs in batches of 20 and keep fetching while batches
+    are full (it was one job per 2 s per queue, which delayed search indexing; see KI-001).
+  - Web: **Continuar compra** in the cart, one checkout for "Buy now" and the cart (summary per
+    seller, "Guardamos tus productos hasta las…", a link to start over when it expired), and a
+    confirmation on "Mis compras" when several orders were paid.
+  - Not yet: a pending (`CONT`) payment does not stop the reservation from expiring (block C,
+    with the webhooks). Packs are not shown to sellers yet (v0.5, shipping).
 - C. Pending payments (`CONT`) settled by HMAC-signed webhooks from the fake PSP;
   installments.
 - D. Wallet and double-entry ledger per seller (sale, fee, balance) and full refund.

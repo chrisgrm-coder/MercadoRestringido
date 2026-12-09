@@ -5,8 +5,8 @@ import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { type CardDetails, PaymentGateway } from './payment-gateway.js';
 
-export interface ChargeOrderCommand {
-  orderId: string;
+export interface ChargePurchaseCommand {
+  purchaseId: string;
   payerId: string;
   amount: Money;
   description: string;
@@ -23,7 +23,7 @@ export interface PaymentOutcome {
 }
 
 /**
- * Charges an order through the PSP and records every attempt.
+ * Charges a purchase through the PSP and records every attempt.
  *
  * Idempotency: the payment row is keyed by the client's Idempotency-Key and the same key is
  * forwarded to the PSP. A retry after a crash or timeout re-asks the PSP with that key and
@@ -37,14 +37,14 @@ export class PaymentService {
     private readonly clock: Clock,
   ) {}
 
-  /** The finished outcome of an earlier request with this key for this order, if any. */
+  /** The finished outcome of an earlier request with this key for this purchase, if any. */
   async previousOutcome(
-    orderId: string,
+    purchaseId: string,
     payerId: string,
     idempotencyKey: string,
   ): Promise<PaymentOutcome | null> {
     const row = await this.prisma.client.payment.findFirst({
-      where: { idempotencyKey, orderId, payerId, status: { not: 'processing' } },
+      where: { idempotencyKey, purchaseId, payerId, status: { not: 'processing' } },
     });
     return row
       ? {
@@ -56,13 +56,13 @@ export class PaymentService {
       : null;
   }
 
-  async chargeOrder(command: ChargeOrderCommand): Promise<PaymentOutcome> {
+  async chargePurchase(command: ChargePurchaseCommand): Promise<PaymentOutcome> {
     const existing = await this.prisma.client.payment.findUnique({
       where: { idempotencyKey: command.idempotencyKey },
     });
     if (
       existing &&
-      (existing.orderId !== command.orderId || existing.payerId !== command.payerId)
+      (existing.purchaseId !== command.purchaseId || existing.payerId !== command.payerId)
     ) {
       throw new DomainProblem(
         HttpStatus.CONFLICT,
@@ -84,7 +84,7 @@ export class PaymentService {
       existing ??
       (await this.prisma.client.payment.create({
         data: {
-          orderId: command.orderId,
+          purchaseId: command.purchaseId,
           payerId: command.payerId,
           amountMinor: command.amount.amount,
           currency: command.amount.currency,
@@ -96,7 +96,7 @@ export class PaymentService {
 
     const result = await this.gateway.charge({
       amount: command.amount,
-      externalReference: command.orderId,
+      externalReference: command.purchaseId,
       description: command.description,
       card: command.card,
       idempotencyKey: command.idempotencyKey,

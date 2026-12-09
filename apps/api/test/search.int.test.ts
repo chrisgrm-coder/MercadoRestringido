@@ -1,9 +1,9 @@
 import { OutboxRelay } from '../src/shared/events/outbox-relay.service.js';
 import {
+  buyNow,
   createListing,
   signUp,
   startTestApp,
-  TEST_ADDRESS,
   type TestContext,
   waitFor,
 } from './helpers.js';
@@ -182,12 +182,7 @@ describe('GET /v1/search/suggestions', () => {
 describe('index maintenance', () => {
   it('reflects stock changes through catalog.listing_changed', async () => {
     const buyer = await signUp(ctx, { verified: true, name: 'Search Buyer' });
-    const order = await ctx.http.inject({
-      method: 'POST',
-      url: '/api/v1/orders',
-      headers: { cookie: buyer.cookie },
-      payload: { listingId: ids.backpack, quantity: 2, newAddress: TEST_ADDRESS },
-    });
+    const order = await buyNow(ctx, buyer, { listingId: ids.backpack, quantity: 2 });
     expect(order.statusCode, order.body).toBe(201);
 
     await ctx.app.get(OutboxRelay).relayBatch();

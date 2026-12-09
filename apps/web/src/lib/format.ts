@@ -15,6 +15,11 @@ export function formatDate(iso: string): string {
   );
 }
 
+/** Only the time of day, e.g. "3:45 p. m.". */
+export function formatTime(iso: string): string {
+  return new Intl.DateTimeFormat(LOCALE, { timeStyle: 'short' }).format(new Date(iso));
+}
+
 /** A day without the time, e.g. "7 de diciembre de 2026". */
 export function formatDay(iso: string): string {
   return new Intl.DateTimeFormat(LOCALE, { dateStyle: 'long' }).format(new Date(iso));

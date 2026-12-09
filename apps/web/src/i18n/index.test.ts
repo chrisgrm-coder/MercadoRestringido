@@ -30,6 +30,11 @@ const API_CODES = [
   'cart_full',
   'cart_quantity_limit',
   'cart_item_not_found',
+  'cart_empty',
+  'cart_needs_review',
+  'purchase_not_found',
+  'checkout_expired',
+  'payment_in_progress',
 ];
 
 describe('es-CO dictionary', () => {

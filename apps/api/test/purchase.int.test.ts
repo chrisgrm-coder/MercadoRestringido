@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { OutboxRelay } from '../src/shared/events/outbox-relay.service.js';
 import {
+  buyNow,
   card,
   createListing,
+  payPurchase,
   signUp,
   startTestApp,
   TEST_ADDRESS,
@@ -28,23 +30,13 @@ afterAll(async () => {
 const stockOf = async (listingId: string) =>
   (await ctx.prisma.listing.findUniqueOrThrow({ where: { id: listingId } })).availableQuantity;
 
-async function placeOrder(user: TestUser, listingId: string, quantity = 1) {
-  return ctx.http.inject({
-    method: 'POST',
-    url: '/api/v1/orders',
-    headers: { cookie: user.cookie },
-    payload: { listingId, quantity, newAddress: TEST_ADDRESS },
-  });
-}
-
-async function pay(user: TestUser, orderId: string, holder: string, key = randomUUID()) {
-  return ctx.http.inject({
-    method: 'POST',
-    url: `/api/v1/orders/${orderId}/payments`,
-    headers: { cookie: user.cookie, 'idempotency-key': key },
-    payload: card(holder),
-  });
-}
+const placeOrder = (user: TestUser, listingId: string, quantity = 1) =>
+  buyNow(ctx, user, { listingId, quantity });
+const pay = (user: TestUser, purchaseId: string, holder: string, key?: string) =>
+  payPurchase(ctx, user, purchaseId, holder, key);
+/** The only order of a "Buy now" purchase. */
+const onlyOrder = (purchase: { packs: { orders: { id: string }[] }[] }) =>
+  purchase.packs[0]!.orders[0]!;
 
 describe('catalog (public)', () => {
   it('browses, filters by parent category, searches and shows details', async () => {
@@ -101,23 +93,28 @@ describe('checkout', () => {
     });
   });
 
-  it('buys: rejected payment gives stock back, retry approves, emails both sides', async () => {
+  it('buys: a rejected payment keeps the reservation, the retry approves, emails both sides', async () => {
     const listingId = await createListing(ctx, seller.id, { stock: 3 });
 
     const placed = await placeOrder(buyer, listingId, 2);
     expect(placed.statusCode).toBe(201);
-    const order = placed.json();
+    const purchase = placed.json();
+    expect(purchase).toMatchObject({ status: 'pending_payment', source: 'buy_now' });
+    expect(purchase.shippingAddress).toMatchObject({ city: 'Bogotá', country: 'CO' });
+    const order = onlyOrder(purchase);
     expect(order).toMatchObject({ status: 'pending_payment', quantity: 2 });
-    expect(order.shippingAddress).toMatchObject({ city: 'Bogotá', country: 'CO' });
     expect(await stockOf(listingId)).toBe(1);
 
-    const rejected = await pay(buyer, order.id, 'OTHE');
+    const rejected = await pay(buyer, purchase.id, 'OTHE');
     expect(rejected.statusCode).toBe(200);
-    expect(rejected.json()).toMatchObject({ status: 'rejected', orderStatus: 'payment_rejected' });
-    expect(await stockOf(listingId)).toBe(3);
+    expect(rejected.json()).toMatchObject({
+      status: 'rejected',
+      purchaseStatus: 'payment_rejected',
+    });
+    expect(await stockOf(listingId)).toBe(1); // still reserved for the retry
 
-    const approved = await pay(buyer, order.id, 'APRO');
-    expect(approved.json()).toMatchObject({ status: 'approved', orderStatus: 'paid' });
+    const approved = await pay(buyer, purchase.id, 'APRO');
+    expect(approved.json()).toMatchObject({ status: 'approved', purchaseStatus: 'paid' });
     expect(await stockOf(listingId)).toBe(1);
 
     const detail = await ctx.http.inject({
@@ -152,16 +149,16 @@ describe('checkout', () => {
 
   it('replays a payment with the same Idempotency-Key without charging twice', async () => {
     const listingId = await createListing(ctx, seller.id);
-    const order = (await placeOrder(buyer, listingId)).json();
+    const purchase = (await placeOrder(buyer, listingId)).json();
     const key = randomUUID();
 
-    const first = await pay(buyer, order.id, 'APRO', key);
-    const second = await pay(buyer, order.id, 'APRO', key);
+    const first = await pay(buyer, purchase.id, 'APRO', key);
+    const second = await pay(buyer, purchase.id, 'APRO', key);
     expect(second.statusCode).toBe(200);
     expect(second.json().paymentId).toBe(first.json().paymentId);
-    expect(await ctx.prisma.payment.count({ where: { orderId: order.id } })).toBe(1);
+    expect(await ctx.prisma.payment.count({ where: { purchaseId: purchase.id } })).toBe(1);
 
-    const again = await pay(buyer, order.id, 'APRO');
+    const again = await pay(buyer, purchase.id, 'APRO');
     expect(again.statusCode).toBe(409);
     expect(again.json().code).toBe('order_already_paid');
   });
@@ -183,16 +180,23 @@ describe('checkout', () => {
 
   it("hides other people's orders and blocks buying your own listing", async () => {
     const listingId = await createListing(ctx, seller.id);
-    const order = (await placeOrder(buyer, listingId)).json();
+    const purchase = (await placeOrder(buyer, listingId)).json();
     const stranger = await signUp(ctx, { verified: true });
 
-    const peek = await ctx.http.inject({
-      method: 'GET',
-      url: `/api/v1/orders/${order.id}`,
-      headers: { cookie: stranger.cookie },
-    });
-    expect(peek.statusCode).toBe(404);
-    expect((await pay(stranger, order.id, 'APRO')).statusCode).toBe(404);
+    for (const url of [
+      `/api/v1/orders/${onlyOrder(purchase).id}`,
+      `/api/v1/purchases/${purchase.id}`,
+    ]) {
+      const peek = await ctx.http.inject({
+        method: 'GET',
+        url,
+        headers: { cookie: stranger.cookie },
+      });
+      expect(peek.statusCode).toBe(404);
+    }
+    const paid = await pay(stranger, purchase.id, 'APRO');
+    expect(paid.statusCode).toBe(404);
+    expect(paid.json().code).toBe('purchase_not_found');
 
     const own = await placeOrder(seller, listingId);
     expect(own.statusCode).toBe(409);
@@ -201,10 +205,10 @@ describe('checkout', () => {
 
   it('requires an Idempotency-Key header to pay', async () => {
     const listingId = await createListing(ctx, seller.id);
-    const order = (await placeOrder(buyer, listingId)).json();
+    const purchase = (await placeOrder(buyer, listingId)).json();
     const res = await ctx.http.inject({
       method: 'POST',
-      url: `/api/v1/orders/${order.id}/payments`,
+      url: `/api/v1/purchases/${purchase.id}/payments`,
       headers: { cookie: buyer.cookie },
       payload: card('APRO'),
     });

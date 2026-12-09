@@ -6,9 +6,10 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { errorMessage, fill, getDictionary } from '@/i18n';
+import { CART_CHECKOUT_HREF } from '@/lib/checkout';
 import { ApiError, sendJson } from '@/lib/client-api';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -39,6 +40,9 @@ export function CartView({ cart: initial }: { cart: CartDto }) {
 
   const setQuantity = (item: CartItemDto, quantity: number) =>
     change(() => sendJson<CartDto>('PATCH', `/api/v1/cart/items/${item.id}`, { quantity }));
+  const needsReview = cart.packages.some((pkg) =>
+    pkg.items.some((item) => item.status === 'insufficient_stock'),
+  );
   const remove = (item: CartItemDto) =>
     change(() => sendJson<CartDto>('DELETE', `/api/v1/cart/items/${item.id}`));
 
@@ -103,6 +107,20 @@ export function CartView({ cart: initial }: { cart: CartDto }) {
             ) : (
               <p className="text-sm text-muted-foreground">{t.nothingToBuy}</p>
             )}
+            {cart.total &&
+              (needsReview ? (
+                <p className="text-sm font-medium" data-testid="cart-review">
+                  {t.reviewFirst}
+                </p>
+              ) : (
+                <Link
+                  href={CART_CHECKOUT_HREF}
+                  className={cn(buttonVariants({ size: 'lg' }), 'w-full')}
+                  data-testid="cart-checkout"
+                >
+                  {t.checkout}
+                </Link>
+              ))}
             <p className="text-xs text-muted-foreground">{t.simulatedNote}</p>
           </CardContent>
         </Card>

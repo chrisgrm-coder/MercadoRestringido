@@ -10,6 +10,20 @@ export const OrderStatusSchema = z.enum([
 ]);
 export type OrderStatus = z.infer<typeof OrderStatusSchema>;
 
+/**
+ * - `pending_payment`: placed, stock reserved until `expiresAt`, not paid yet.
+ * - `payment_rejected`: the last attempt was rejected; the stock stays reserved for a retry.
+ * - `paid`: one payment settled every order.
+ * - `expired`: not paid in time; the stock went back and its orders are cancelled.
+ */
+export const PurchaseStatusSchema = z.enum([
+  'pending_payment',
+  'payment_rejected',
+  'paid',
+  'expired',
+]);
+export type PurchaseStatus = z.infer<typeof PurchaseStatusSchema>;
+
 /** Price breakdown shown on the checkout page before placing the order. */
 export const CheckoutQuoteQuerySchema = z.object({
   listingId: z.uuid(),
@@ -35,27 +49,41 @@ export const CheckoutQuoteSchema = z.object({
 });
 export type CheckoutQuoteDto = z.infer<typeof CheckoutQuoteSchema>;
 
-/** Place an order: ship to a saved address or to a new one (saved on the way). */
-export const PlaceOrderSchema = z
+/**
+ * Place a purchase and reserve its stock: "Buy now" one listing (`from: 'listing'`) or
+ * every available item of the cart (`from: 'cart'`). Ship to a saved address or to a new
+ * one (saved on the way).
+ */
+export const PlacePurchaseSchema = z
   .object({
-    listingId: z.uuid(),
-    /** Required when the listing has variations. */
-    variationId: z.uuid().optional(),
-    quantity: z.number().int().min(1).max(50),
+    from: z.enum(['listing', 'cart']),
+    /** Required with `from: 'listing'`. */
+    listing: z
+      .object({
+        listingId: z.uuid(),
+        /** Required when the listing has variations. */
+        variationId: z.uuid().optional(),
+        quantity: z.number().int().min(1).max(50),
+      })
+      .optional(),
     addressId: z.uuid().optional(),
     newAddress: AddressInputSchema.optional(),
   })
   .refine((v) => (v.addressId === undefined) !== (v.newAddress === undefined), {
     message: 'Provide either addressId or newAddress',
     path: ['addressId'],
+  })
+  .refine((v) => (v.from === 'listing') === (v.listing !== undefined), {
+    message: 'Send listing with from=listing, and only then',
+    path: ['listing'],
   });
-export type PlaceOrderInput = z.infer<typeof PlaceOrderSchema>;
+export type PlacePurchaseInput = z.infer<typeof PlacePurchaseSchema>;
 
 /**
  * Simulated card. The cardholder name picks the outcome (APRO approves, OTHE rejects…);
  * any 13–19 digit number works. Never send real card data: nothing here is a real PSP.
  */
-export const PayOrderSchema = z.object({
+export const PayPurchaseSchema = z.object({
   cardNumber: z
     .string()
     .transform((value) => value.replace(/\s+/g, ''))
@@ -67,13 +95,13 @@ export const PayOrderSchema = z.object({
     .regex(/^(0[1-9]|1[0-2])\/\d{2}$/, 'Use MM/YY'),
   securityCode: z.string().regex(/^\d{3,4}$/, 'Enter 3 or 4 digits'),
 });
-export type PayOrderInput = z.infer<typeof PayOrderSchema>;
+export type PayPurchaseInput = z.infer<typeof PayPurchaseSchema>;
 
 export const PaymentResultSchema = z.object({
   paymentId: z.string(),
   status: z.enum(['approved', 'pending', 'rejected']),
   statusDetail: z.string().nullable(),
-  orderStatus: OrderStatusSchema,
+  purchaseStatus: PurchaseStatusSchema,
 });
 export type PaymentResultDto = z.infer<typeof PaymentResultSchema>;
 
@@ -85,6 +113,8 @@ export const ShippingAddressSnapshotSchema = AddressSchema.omit({
 
 export const OrderSchema = z.object({
   id: z.string(),
+  purchaseId: z.string(),
+  packId: z.string(),
   status: OrderStatusSchema,
   listingId: z.string(),
   title: z.string(),
@@ -114,3 +144,42 @@ export const OrderListSchema = z.object({
   items: z.array(OrderSchema.omit({ history: true, shippingAddress: true })),
 });
 export type OrderListDto = z.infer<typeof OrderListSchema>;
+
+/** A purchase as its buyer sees it: one pack per seller, one order per item. */
+export const PurchaseSchema = z.object({
+  id: z.string(),
+  status: PurchaseStatusSchema,
+  source: z.enum(['buy_now', 'cart']),
+  subtotal: MoneySchema,
+  shipping: MoneySchema,
+  total: MoneySchema,
+  shippingAddress: ShippingAddressSnapshotSchema,
+  /** Until when the stock is reserved (simulated clock). */
+  expiresAt: z.string(),
+  createdAt: z.string(),
+  paidAt: z.string().nullable(),
+  packs: z.array(
+    z.object({
+      id: z.string(),
+      seller: z.object({ id: z.string(), nickname: z.string() }),
+      subtotal: MoneySchema,
+      shipping: MoneySchema,
+      total: MoneySchema,
+      orders: z.array(
+        OrderSchema.pick({
+          id: true,
+          status: true,
+          listingId: true,
+          title: true,
+          variationLabel: true,
+          pictureUrl: true,
+          quantity: true,
+          unitPrice: true,
+          shipping: true,
+          total: true,
+        }),
+      ),
+    }),
+  ),
+});
+export type PurchaseDto = z.infer<typeof PurchaseSchema>;

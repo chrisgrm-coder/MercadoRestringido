@@ -169,6 +169,40 @@ export const TEST_ADDRESS = {
   references: 'Chicó Norte',
 };
 
+/** "Buy now": places a one-listing purchase shipped to TEST_ADDRESS. */
+export function buyNow(
+  ctx: TestContext,
+  user: TestUser,
+  listing: { listingId: string; variationId?: string; quantity?: number },
+) {
+  return ctx.http.inject({
+    method: 'POST',
+    url: '/api/v1/purchases',
+    headers: { cookie: user.cookie },
+    payload: {
+      from: 'listing',
+      listing: { quantity: 1, ...listing },
+      newAddress: TEST_ADDRESS,
+    },
+  });
+}
+
+/** Pays a purchase with a test card; the holder name picks the outcome (APRO, OTHE, CONT…). */
+export function payPurchase(
+  ctx: TestContext,
+  user: TestUser,
+  purchaseId: string,
+  holder: string,
+  key: string = randomUUID(),
+) {
+  return ctx.http.inject({
+    method: 'POST',
+    url: `/api/v1/purchases/${purchaseId}/payments`,
+    headers: { cookie: user.cookie, 'idempotency-key': key },
+    payload: card(holder),
+  });
+}
+
 export const card = (holderName: string) => ({
   cardNumber: '4509 9535 6623 3704',
   holderName,

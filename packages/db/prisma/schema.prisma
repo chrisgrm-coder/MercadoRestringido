@@ -314,9 +314,65 @@ model ListingPicture {
 // ordering
 // ---------------------------------------------------------------------------
 
-/// A purchase of one listing. Title, price and address are copied at purchase time.
+/// One checkout: everything a buyer pays with a single payment ("Buy now" or the cart).
+/// It holds one pack per seller, and each pack one order per item. Placing it reserves the
+/// stock until `expiresAt` (simulated clock); paying settles every order at once.
+model Purchase {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  buyerId         String    @map("buyer_id")
+  /// pending_payment | payment_rejected | paid | expired
+  status          String
+  /// buy_now | cart
+  source          String
+  subtotalMinor   BigInt    @map("subtotal_minor")
+  shippingMinor   BigInt    @map("shipping_minor")
+  totalMinor      BigInt    @map("total_minor")
+  currency        String
+  shippingAddress Json      @map("shipping_address")
+  /// The stock stays reserved until then; unpaid, the purchase expires and gives it back.
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// Set while a charge is in flight: one payment attempt at a time per purchase.
+  chargingSince   DateTime? @map("charging_since") @db.Timestamptz(3)
+  paidAt          DateTime? @map("paid_at") @db.Timestamptz(3)
+  createdAt       DateTime  @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  packs  Pack[]
+  orders Order[]
+
+  @@index([buyerId, createdAt])
+  @@index([status, expiresAt])
+  @@map("purchases")
+  @@schema("ordering")
+}
+
+/// The orders of one purchase that one seller ships together; shipping is quoted per pack.
+model Pack {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  purchaseId    String   @map("purchase_id") @db.Uuid
+  buyerId       String   @map("buyer_id")
+  sellerId      String   @map("seller_id")
+  subtotalMinor BigInt   @map("subtotal_minor")
+  shippingMinor BigInt   @map("shipping_minor")
+  totalMinor    BigInt   @map("total_minor")
+  currency      String
+  createdAt     DateTime @map("created_at") @db.Timestamptz(3)
+
+  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  orders   Order[]
+
+  @@index([purchaseId])
+  @@index([sellerId, createdAt])
+  @@map("packs")
+  @@schema("ordering")
+}
+
+/// One item of a purchase (a listing, or one variation of it). Title, price and address are
+/// copied at purchase time. `shippingMinor` is this order's share of its pack's shipping.
 model Order {
   id              String    @id @default(uuid(7)) @db.Uuid
+  purchaseId      String    @map("purchase_id") @db.Uuid
+  packId          String    @map("pack_id") @db.Uuid
   buyerId         String    @map("buyer_id")
   sellerId        String    @map("seller_id")
   listingId       String    @map("listing_id") @db.Uuid
@@ -338,8 +394,12 @@ model Order {
   createdAt       DateTime  @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  history OrderStatusHistory[]
+  purchase Purchase             @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  pack     Pack                 @relation(fields: [packId], references: [id], onDelete: Cascade)
+  history  OrderStatusHistory[]
 
+  @@index([purchaseId])
+  @@index([packId])
   @@index([buyerId, createdAt])
   @@index([sellerId, createdAt])
   @@map("orders")
@@ -402,10 +462,10 @@ model OrderStatusHistory {
 // payments
 // ---------------------------------------------------------------------------
 
-/// One charge attempt against the fake PSP. `orderId` references ordering.orders by id.
+/// One charge attempt against the fake PSP. `purchaseId` references ordering.purchases by id.
 model Payment {
   id             String   @id @default(uuid(7)) @db.Uuid
-  orderId        String   @map("order_id") @db.Uuid
+  purchaseId     String   @map("purchase_id") @db.Uuid
   payerId        String   @map("payer_id")
   amountMinor    BigInt   @map("amount_minor")
   currency       String
@@ -419,7 +479,7 @@ model Payment {
   createdAt      DateTime @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  @@index([orderId])
+  @@index([purchaseId])
   @@map("payments")
   @@schema("payments")
 }

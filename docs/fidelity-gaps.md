@@ -45,8 +45,8 @@ prices, like Mercado Libre's Colombian site.
 
 Known technical limits of v0.1 (from [plan.md](plan.md)):
 
-- Unpaid orders keep their stock reserved forever (fixed by the reservation TTL in v0.4).
-- Two concurrent payments with different keys on one order are not serialised.
+- Unpaid orders keep their stock reserved forever (fixed in v0.4: the reservation expires).
+- Two concurrent payments with different keys on one order are not serialised (fixed in v0.4).
 - Better Auth token expiry uses real time, not the simulated clock.
 
 ## C. Backlog (outside the MVP)

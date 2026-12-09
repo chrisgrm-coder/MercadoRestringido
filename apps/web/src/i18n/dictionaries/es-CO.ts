@@ -247,6 +247,8 @@ export const esCO = {
     shippings: 'Envíos',
     total: 'Total',
     nothingToBuy: 'Ninguno de los productos de tu carrito está disponible.',
+    checkout: 'Continuar compra',
+    reviewFirst: 'Ajusta las cantidades marcadas antes de continuar.',
     simulatedNote: 'Compra simulada: pagas con una tarjeta de prueba y no se cobra nada.',
   },
   questions: {
@@ -485,16 +487,21 @@ export const esCO = {
     title: 'Finalizar compra',
     unavailable: 'Este producto ya no está disponible.',
     keepBrowsing: 'Seguir explorando',
+    emptyCart: 'No hay productos disponibles en tu carrito.',
+    backToCart: 'Volver al carrito',
     verifyTitle: 'Confirma tu e-mail para comprar',
     address: {
       title: '¿Dónde quieres recibir tu compra?',
       legend: 'Dirección de envío',
       useNew: 'Usar otra dirección',
       submit: 'Continuar con el pago',
-      pending: 'Reservando tu producto…',
+      pending: 'Reservando…',
     },
     payment: {
-      title: 'Producto reservado. ¿Cómo quieres pagar?',
+      title: 'Te reservamos la compra. ¿Cómo quieres pagar?',
+      reservedUntil:
+        'Guardamos tus productos hasta las {time}; si no pagas antes, vuelven a estar disponibles para otros compradores.',
+      startOver: 'Empezar de nuevo',
       testCard:
         'Tarjeta de prueba: cualquier número de 16 dígitos, un vencimiento futuro y cualquier código de 3 dígitos. El nombre del titular define el resultado:',
       approves: 'aprueba',
@@ -527,6 +534,7 @@ export const esCO = {
     summary: {
       title: 'Resumen de compra',
       quantity: 'Cantidad: {count}',
+      soldBy: 'Vendido por {seller}',
       products: 'Productos',
       shipping: 'Envío',
       free: 'Gratis',
@@ -555,6 +563,8 @@ export const esCO = {
       saleTitle: 'Detalle de la venta',
       confirmed:
         '¡Listo! Tu compra está confirmada. Te enviamos el comprobante por e-mail y le avisamos al vendedor.',
+      confirmedMany:
+        '¡Listo! Tu compra está confirmada. Te enviamos el comprobante por e-mail y les avisamos a los vendedores.',
       seller: 'Vendedor: {nickname}',
       buyer: 'Comprador: {nickname}',
       orderLine: 'Pedido {id} · realizado el {date}',
@@ -587,6 +597,12 @@ export const esCO = {
       cart_full: 'Tu carrito ya tiene 50 productos distintos. Elimina alguno para agregar otro.',
       cart_quantity_limit: 'Puedes comprar hasta 50 unidades de un mismo producto.',
       cart_item_not_found: 'Ese producto ya no está en tu carrito.',
+      cart_empty: 'No hay productos disponibles en tu carrito.',
+      cart_needs_review: 'Algunos productos de tu carrito tienen menos stock. Revisa tu carrito.',
+      purchase_not_found: 'No encontramos esa compra.',
+      checkout_expired:
+        'Se venció el tiempo para pagar y liberamos los productos. Vuelve a iniciar la compra.',
+      payment_in_progress: 'Ya estamos procesando un pago de esta compra. Espera el resultado.',
       email_not_verified: 'Confirma tu e-mail para continuar.',
       cannot_buy_own_listing: 'No puedes comprar tu propia publicación.',
       listing_unavailable: 'Esta publicación ya no está disponible.',

@@ -5,6 +5,8 @@ import { PgBossService } from '../jobs/pg-boss.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { DomainEvent, EventHandler } from './domain-event.js';
 
+const WORK_BATCH_SIZE = 20;
+
 interface Registration {
   eventType: string;
   handlerName: string;
@@ -51,9 +53,17 @@ export class EventBus implements OnApplicationBootstrap {
       await boss.createQueue(queue, { retryLimit: 5, retryDelay: 2, retryBackoff: true });
       await boss.subscribe(eventType, queue);
       if (!this.env.RUN_WORKERS) continue;
-      await boss.work<DomainEvent>(queue, async (jobs) => {
-        for (const job of jobs) await this.deliver(handlerName, handler, job.data);
-      });
+      // pg-boss defaults to one job per 2 s poll, which lets a burst of events (every stock
+      // movement is one) queue up for minutes. Take batches, and keep fetching while they come
+      // back full. Deliveries stay one transaction each; a failed batch is retried and the
+      // events already processed are skipped (processed_events).
+      await boss.work<DomainEvent>(
+        queue,
+        { batchSize: WORK_BATCH_SIZE, burstWhenBatchFull: true, pollingIntervalSeconds: 1 },
+        async (jobs) => {
+          for (const job of jobs) await this.deliver(handlerName, handler, job.data);
+        },
+      );
       this.logger.log(`Handler "${handlerName}" listening to "${eventType}"`);
     }
     this.markReady();

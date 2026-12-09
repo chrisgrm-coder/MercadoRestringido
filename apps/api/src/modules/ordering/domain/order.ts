@@ -18,12 +18,7 @@ export function priceOrder(unitPrice: Money, quantity: number): OrderPricing {
   return { subtotal, shipping, total: subtotal.add(shipping) };
 }
 
-/** A buyer may (re)try paying only while the order waits for a successful payment. */
-export function canPay(status: OrderStatus): boolean {
-  return status === 'pending_payment' || status === 'payment_rejected';
-}
-
-/** Order status after a payment attempt finishes. */
+/** Purchase (and order) status after a payment attempt finishes. */
 export function statusAfterPayment(
   payment: 'approved' | 'pending' | 'rejected',
 ): Extract<OrderStatus, 'paid' | 'pending_payment' | 'payment_rejected'> {

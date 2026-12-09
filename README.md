@@ -64,12 +64,12 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
 4. Enter a Colombian shipping address (postal code optional), then pay with a **test card**: any 16-digit number, any future
    expiry (`11/30`) and any security code. The **cardholder name** picks the outcome:
 
-   | Cardholder | Result                         |
-   | ---------- | ------------------------------ |
-   | `APRO`     | approved                       |
-   | `OTHE`     | rejected (stock is given back) |
-   | `CONT`     | pending                        |
-   | `FUND`     | rejected, insufficient funds   |
+   | Cardholder | Result                       |
+   | ---------- | ---------------------------- |
+   | `APRO`     | approved                     |
+   | `OTHE`     | rejected (you can retry)     |
+   | `CONT`     | pending                      |
+   | `FUND`     | rejected, insufficient funds |
 
 5. After approval you land on the purchase. The receipt ("Tu compra está confirmada") and the
    seller's "¡Vendiste!" email appear in Mailpit, and the product's stock went down.
@@ -109,6 +109,14 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
    joins that cart, and the same product adds up. Pause one of the products as its seller and
    it shows **Ya no está disponible** and leaves the totals. The cart API is on
    http://localhost:4000/docs (tag `cart`).
+4. Press **Continuar compra**: the checkout shows one block per seller. Choosing the address
+   reserves every item (the stock goes down right away) and says until when. Pay with `OTHE`
+   (rejected, the reservation stays) and then `APRO`: one payment pays everything, you land on
+   **Mis compras** with one order per item, the cart keeps only what could not be bought, the
+   buyer gets one receipt and each seller a "¡Vendiste!" (Mailpit).
+5. Unpaid purchases give their stock back after 30 minutes of simulated time
+   (`CHECKOUT_RESERVATION_MINUTES`). To see it, reserve and then move the clock with
+   `POST /api/v1/system/clock/advance` `{ "byHours": 1 }` on http://localhost:4000/docs.
 
 Demo users (password `Password123!`, all emails verified):
 

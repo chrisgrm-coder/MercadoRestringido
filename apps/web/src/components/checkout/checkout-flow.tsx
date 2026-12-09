@@ -4,12 +4,12 @@ import {
   type AddressDto,
   type AddressInput,
   AddressInputSchema,
-  type CheckoutQuoteDto,
-  type OrderDto,
   type PaymentResultDto,
-  PayOrderSchema,
+  PayPurchaseSchema,
+  type PurchaseDto,
 } from '@mr/contracts';
 import { CheckCircle2 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { AddressFields } from '@/components/account/address-fields';
@@ -20,7 +20,13 @@ import { Field, type FieldErrors, toFieldErrors } from '@/components/ui/form-fie
 import { SubmitButton } from '@/components/ui/submit-button';
 import { errorMessage, fill, getDictionary } from '@/i18n';
 import { ApiError, postJson } from '@/lib/client-api';
-import { formatMoney } from '@/lib/format';
+import {
+  type CheckoutSummary,
+  paidHref,
+  type Placement,
+  summaryFromPurchase,
+} from '@/lib/checkout';
+import { formatMoney, formatTime } from '@/lib/format';
 import { useKeptValues } from '@/lib/use-kept-values';
 
 type Step = 'address' | 'payment';
@@ -37,16 +43,31 @@ const toErrors = (issues: Parameters<typeof toFieldErrors>[0]) =>
   toFieldErrors(issues, FIELD_ERRORS, getDictionary().errors.generic);
 
 interface Props {
-  quote: CheckoutQuoteDto;
+  summary: CheckoutSummary;
+  placement: Placement;
   email: string;
   emailVerified: boolean;
   addresses: AddressDto[];
   checkoutUrl: string;
 }
 
-export function CheckoutFlow({ quote, email, emailVerified, addresses, checkoutUrl }: Props) {
+/**
+ * Checkout for "Buy now" and for the cart: confirm the e-mail if needed, choose the address
+ * (which places the purchase and reserves the stock), then pay with a test card.
+ */
+export function CheckoutFlow({
+  summary,
+  placement,
+  email,
+  emailVerified,
+  addresses,
+  checkoutUrl,
+}: Props) {
   const [step, setStep] = useState<Step>('address');
-  const [order, setOrder] = useState<OrderDto | null>(null);
+  const [purchase, setPurchase] = useState<PurchaseDto | null>(null);
+  // Once placed, show what will be charged.
+  const shown = purchase ? summaryFromPurchase(purchase, placement.from === 'cart') : summary;
+  const startOver = placement.from === 'cart' ? '/cart' : `/listing/${placement.listing.listingId}`;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
@@ -54,32 +75,32 @@ export function CheckoutFlow({ quote, email, emailVerified, addresses, checkoutU
         <h1 className="text-2xl font-semibold">{t.title}</h1>
         {!emailVerified ? (
           <VerifyEmailCard title={t.verifyTitle} email={email} callbackUrl={checkoutUrl} />
-        ) : step === 'address' || !order ? (
+        ) : step === 'address' || !purchase ? (
           <AddressStep
-            quote={quote}
+            placement={placement}
             addresses={addresses}
             onPlaced={(placed) => {
-              setOrder(placed);
+              setPurchase(placed);
               setStep('payment');
             }}
           />
         ) : (
-          <PaymentStep order={order} />
+          <PaymentStep purchase={purchase} startOver={startOver} />
         )}
       </div>
-      <OrderSummary quote={quote} />
+      <OrderSummary summary={shown} />
     </div>
   );
 }
 
 function AddressStep({
-  quote,
+  placement,
   addresses,
   onPlaced,
 }: {
-  quote: CheckoutQuoteDto;
+  placement: Placement;
   addresses: AddressDto[];
-  onPlaced: (order: OrderDto) => void;
+  onPlaced: (purchase: PurchaseDto) => void;
 }) {
   const [selected, setSelected] = useState<string>(addresses[0]?.id ?? 'new');
   const [errors, setErrors] = useState<Errors>({});
@@ -104,14 +125,7 @@ function AddressStep({
     }
     setErrors({});
     try {
-      onPlaced(
-        await postJson<OrderDto>('/api/v1/orders', {
-          listingId: quote.listingId,
-          ...(quote.variationId ? { variationId: quote.variationId } : {}),
-          quantity: quote.quantity,
-          ...target,
-        }),
-      );
+      onPlaced(await postJson<PurchaseDto>('/api/v1/purchases', { ...placement, ...target }));
     } catch (error) {
       setFormError(errorMessage(error instanceof ApiError ? error : null));
       kept.keep(formData);
@@ -171,17 +185,18 @@ function AddressStep({
   );
 }
 
-function PaymentStep({ order }: { order: OrderDto }) {
+function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver: string }) {
   const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  const [expired, setExpired] = useState(false);
   const kept = useKeptValues();
 
   async function submit(formData: FormData) {
     setMessage(null);
     // After a failed attempt the card stays filled in, except the security code.
     const keepCard = () => kept.keep(formData, ['securityCode']);
-    const parsed = PayOrderSchema.safeParse(Object.fromEntries(formData));
+    const parsed = PayPurchaseSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) {
       setErrors(toErrors(parsed.error.issues));
       keepCard();
@@ -192,12 +207,12 @@ function PaymentStep({ order }: { order: OrderDto }) {
       // A new key per attempt: a double click or a network retry of *this* attempt is
       // deduplicated by the API, while a deliberate retry after a rejection is a new charge.
       const result = await postJson<PaymentResultDto>(
-        `/api/v1/orders/${order.id}/payments`,
+        `/api/v1/purchases/${purchase.id}/payments`,
         parsed.data,
         { 'idempotency-key': crypto.randomUUID() },
       );
       if (result.status === 'approved') {
-        router.push(`/account/purchases/${order.id}?paid=1`);
+        router.push(paidHref(purchase));
         router.refresh();
         return;
       }
@@ -212,6 +227,7 @@ function PaymentStep({ order }: { order: OrderDto }) {
       );
     } catch (error) {
       keepCard();
+      if (error instanceof ApiError && error.code === 'checkout_expired') setExpired(true);
       setMessage({
         kind: 'error',
         text: errorMessage(error instanceof ApiError ? error : null),
@@ -227,6 +243,9 @@ function PaymentStep({ order }: { order: OrderDto }) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        <p className="text-sm text-muted-foreground" data-testid="reserved-until">
+          {fill(t.payment.reservedUntil, { time: formatTime(purchase.expiresAt) })}
+        </p>
         <Alert>
           {t.payment.testCard} <code>APRO</code> {t.payment.approves}, <code>OTHE</code>{' '}
           {t.payment.rejects}, <code>CONT</code> {t.payment.staysPending}.
@@ -237,6 +256,14 @@ function PaymentStep({ order }: { order: OrderDto }) {
             data-testid="payment-message"
           >
             {message.text}
+            {expired && (
+              <>
+                {' '}
+                <Link href={startOver} className="font-medium text-primary hover:underline">
+                  {t.payment.startOver}
+                </Link>
+              </>
+            )}
           </Alert>
         )}
         <form key={kept.key} action={submit} noValidate className="grid gap-4 sm:grid-cols-2">
@@ -285,41 +312,52 @@ function PaymentStep({ order }: { order: OrderDto }) {
   );
 }
 
-function OrderSummary({ quote }: { quote: CheckoutQuoteDto }) {
+function OrderSummary({ summary }: { summary: CheckoutSummary }) {
   return (
     <Card className="h-fit">
       <CardHeader>
         <CardTitle>{t.summary.title}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
-        <div className="flex gap-3">
-          {quote.pictureUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- local SVG files
-            <img src={quote.pictureUrl} alt="" className="size-16 rounded-md object-cover" />
-          )}
-          <div>
-            <p className="font-medium">{quote.title}</p>
-            {quote.variationLabel && (
-              <p className="text-sm text-muted-foreground" data-testid="checkout-variation">
-                {quote.variationLabel}
+        {summary.packs.map((pack) => (
+          <div key={pack.key} className="space-y-3" data-testid="checkout-pack">
+            {pack.seller && (
+              <p className="text-xs font-medium text-muted-foreground">
+                {fill(t.summary.soldBy, { seller: pack.seller })}
               </p>
             )}
-            <p className="text-muted-foreground">
-              {fill(t.summary.quantity, { count: quote.quantity })}
-            </p>
+            {pack.items.map((item) => (
+              <div key={item.key} className="flex gap-3" data-testid="checkout-item">
+                {item.pictureUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element -- local files
+                  <img src={item.pictureUrl} alt="" className="size-16 rounded-md object-cover" />
+                )}
+                <div>
+                  <p className="font-medium">{item.title}</p>
+                  {item.variationLabel && (
+                    <p className="text-sm text-muted-foreground" data-testid="checkout-variation">
+                      {item.variationLabel}
+                    </p>
+                  )}
+                  <p className="text-muted-foreground">
+                    {fill(t.summary.quantity, { count: item.quantity })}
+                  </p>
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
+        ))}
         <dl className="space-y-2 border-t pt-4">
-          <Row label={t.summary.products}>{formatMoney(quote.subtotal)}</Row>
+          <Row label={t.summary.products}>{formatMoney(summary.subtotal)}</Row>
           <Row label={t.summary.shipping}>
-            {quote.shipping.amount === '0' ? (
+            {summary.shipping.amount === '0' ? (
               <span className="text-success">{t.summary.free}</span>
             ) : (
-              formatMoney(quote.shipping)
+              formatMoney(summary.shipping)
             )}
           </Row>
           <Row label={<strong>{t.summary.total}</strong>}>
-            <strong data-testid="checkout-total">{formatMoney(quote.total)}</strong>
+            <strong data-testid="checkout-total">{formatMoney(summary.total)}</strong>
           </Row>
         </dl>
       </CardContent>

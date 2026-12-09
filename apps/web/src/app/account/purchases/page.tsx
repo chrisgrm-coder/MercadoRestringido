@@ -9,10 +9,22 @@ const t = getDictionary().account;
 
 export const metadata: Metadata = { title: t.purchases };
 
-export default async function PurchasesPage() {
-  const orders = await apiGet<OrderListDto>('/api/v1/orders?role=buyer');
+export default async function PurchasesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ paid?: string }>;
+}) {
+  const [orders, { paid }] = await Promise.all([
+    apiGet<OrderListDto>('/api/v1/orders?role=buyer'),
+    searchParams,
+  ]);
   return (
     <div className="space-y-4">
+      {paid === '1' && (
+        <Alert variant="success" data-testid="purchase-confirmed">
+          {t.detail.confirmedMany}
+        </Alert>
+      )}
       <h1 className="text-2xl font-semibold">{t.purchases}</h1>
       {orders ? (
         <OrderList orders={orders.items} role="buyer" />

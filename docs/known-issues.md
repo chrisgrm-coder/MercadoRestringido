@@ -8,7 +8,8 @@ moving it to "Closed" with the commit that fixed it or the reason it was not a b
 
 ### KI-001 — E2E suite: several specs fail on one run, then pass
 
-- **Status:** open, not reproduced. Seen once, on 2026-12-07.
+- **Status:** open, probable cause found (cold `next dev` compiles). Seen on 2026-12-07 and
+  2026-12-09.
 - **Where:** `pnpm test:e2e` against an already running `pnpm dev` (local, Windows, Chromium,
   several workers). Not seen in CI yet. CI retries failed tests once, which could hide it.
 - **What happened:** the first full run after adding `e2e/tests/selling.spec.ts` failed 4 of 11
@@ -35,6 +36,20 @@ moving it to "Closed" with the commit that fixed it or the reason it was not a b
      facets while it runs.
   3. Background work starting up after an API restart (outbox relay, pg-boss, search
      indexing).
+- **Second occurrence, 2026-12-09** (v0.4 block B, artifacts kept outside the repository):
+  - Right after restarting the whole `pnpm dev` stack, a full run failed 4 of 11 tests:
+    `navigation.spec.ts`, `purchase.spec.ts`, `search.spec.ts` (`toHaveURL` to `/search`) and
+    `questions.spec.ts` (`not.toHaveURL(/login/)` to `/account/questions`).
+  - Every failure is the **first navigation to a route** not yet compiled by `next dev`, timing
+    out at Playwright's 5 s default. The page snapshots show the previous page, nothing broken.
+  - The next run, with nothing changed, passed 11 of 11.
+  - So hypothesis 1 (cold compiles) is now very likely. Hypothesis 3 had a real part too: the
+    event bus handled **one job every 2 s per queue** (pg-boss defaults), so a burst of stock
+    movements delayed search indexing by tens of seconds. Fixed in v0.4 block B (batches of 20,
+    and it keeps fetching while batches come back full).
+  - Fix to try next: warm the routes before the specs (a Playwright `globalSetup` that requests
+    `/`, `/search`, `/listing/…`, `/cart`, `/checkout`, `/account/*`), or run E2E against
+    `next build && next start` as CI does.
 - **Next time it happens:**
   1. Copy `e2e/test-results/` and `e2e/playwright-report/` somewhere else **before** running
      again. Each run deletes them, and they hold the traces:

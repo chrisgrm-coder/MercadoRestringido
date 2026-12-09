@@ -38,6 +38,8 @@ export const EnvSchema = z.object({
    * git-ignored storage/ folder; tests point it at a temporary folder.
    */
   STORAGE_DIR: z.string().min(1).optional(),
+  /** How long placing a purchase reserves its stock while it waits for payment (simulated time). */
+  CHECKOUT_RESERVATION_MINUTES: z.coerce.number().int().min(1).max(1440).default(30),
   /** Base URL of the simulated payment provider (apps/fake-psp). */
   FAKE_PSP_URL: z.url().default('http://127.0.0.1:4100'),
   /** The site works like one Mercado Libre country site: one currency, language and country. */

@@ -1,5 +1,11 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import type { OrderDto, OrderListDto, OrderStatus } from '@mr/contracts';
+import type {
+  OrderDto,
+  OrderListDto,
+  OrderStatus,
+  PurchaseDto,
+  PurchaseStatus,
+} from '@mr/contracts';
 import type { Order, OrderStatusHistory } from '@mr/db';
 import { Money, isCurrencyCode } from '@mr/money';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
@@ -8,7 +14,7 @@ import { IdentityReader } from '../../identity/index.js';
 
 type OrderRow = Order & { history?: OrderStatusHistory[] };
 
-/** Orders as seen by their buyer or their seller. Anyone else gets 404. */
+/** Orders and purchases as seen by their buyer (or, for orders, their seller). Others get 404. */
 @Injectable()
 export class OrderQueryService {
   constructor(
@@ -42,6 +48,62 @@ export class OrderQueryService {
     const profiles = await this.identity.publicProfiles([row.buyerId, row.sellerId]);
     return toDto(row, profiles);
   }
+
+  getPurchase(buyerId: string, purchaseId: string): Promise<PurchaseDto> {
+    return loadPurchase(this.prisma, this.identity, buyerId, purchaseId);
+  }
+}
+
+/** A purchase of this buyer, with its packs and orders. */
+export async function loadPurchase(
+  prisma: PrismaService,
+  identity: IdentityReader,
+  buyerId: string,
+  purchaseId: string,
+): Promise<PurchaseDto> {
+  const row = await prisma.client.purchase.findFirst({
+    where: { id: purchaseId, buyerId },
+    include: {
+      packs: { orderBy: { createdAt: 'asc' }, include: { orders: { orderBy: { id: 'asc' } } } },
+    },
+  });
+  if (!row) throw purchaseNotFound();
+  const sellers = await identity.publicProfiles(row.packs.map((p) => p.sellerId));
+  return {
+    id: row.id,
+    status: row.status as PurchaseStatus,
+    source: row.source as PurchaseDto['source'],
+    subtotal: money(row.subtotalMinor, row.currency),
+    shipping: money(row.shippingMinor, row.currency),
+    total: money(row.totalMinor, row.currency),
+    shippingAddress: row.shippingAddress as PurchaseDto['shippingAddress'],
+    expiresAt: row.expiresAt.toISOString(),
+    createdAt: row.createdAt.toISOString(),
+    paidAt: row.paidAt?.toISOString() ?? null,
+    packs: row.packs.map((pack) => ({
+      id: pack.id,
+      seller: sellers.get(pack.sellerId) ?? { id: pack.sellerId, nickname: 'USER' },
+      subtotal: money(pack.subtotalMinor, pack.currency),
+      shipping: money(pack.shippingMinor, pack.currency),
+      total: money(pack.totalMinor, pack.currency),
+      orders: pack.orders.map((order) => ({
+        id: order.id,
+        status: order.status as OrderStatus,
+        listingId: order.listingId,
+        title: order.title,
+        variationLabel: order.variationLabel,
+        pictureUrl: order.pictureUrl,
+        quantity: order.quantity,
+        unitPrice: money(order.unitPriceMinor, order.currency),
+        shipping: money(order.shippingMinor, order.currency),
+        total: money(order.totalMinor, order.currency),
+      })),
+    })),
+  };
+}
+
+export function purchaseNotFound(): DomainProblem {
+  return new DomainProblem(HttpStatus.NOT_FOUND, 'purchase_not_found', 'Purchase not found.');
 }
 
 export function orderNotFound(): DomainProblem {
@@ -57,6 +119,8 @@ function toDto(row: OrderRow, profiles: Map<string, { id: string; nickname: stri
   const profile = (id: string) => profiles.get(id) ?? { id, nickname: 'USER' };
   return {
     id: row.id,
+    purchaseId: row.purchaseId,
+    packId: row.packId,
     status: row.status as OrderStatus,
     listingId: row.listingId,
     title: row.title,
