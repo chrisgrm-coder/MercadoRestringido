@@ -3,20 +3,23 @@
 This folder documents **what is tested, how, and what is not tested yet**. It complements the
 short "Testing strategy" table in [`../architecture.md`](../architecture.md#testing-strategy).
 
-| File                                         | Contents                                                               |
-| -------------------------------------------- | ---------------------------------------------------------------------- |
-| [`README.md`](README.md)                     | Conventions, suites, how to run them, coverage and gap summary         |
-| [`cases/platform.md`](cases/platform.md)     | `TC-PLT` system, problem details, clock, outbox, mail; `TC-MNY` money  |
-| [`cases/identity.md`](cases/identity.md)     | `TC-IDN` sign-up, sessions, nickname, roles, addresses, auth on demand |
-| [`cases/catalog.md`](cases/catalog.md)       | `TC-CAT` categories, listing detail, pricing, variations, shipping     |
-| [`cases/search.md`](cases/search.md)         | `TC-SRC` faceted search, suggestions, index adapters, search URL state |
-| [`cases/checkout.md`](cases/checkout.md)     | `TC-ORD` checkout, orders, payments, idempotency; `TC-PSP` fake PSP    |
-| [`cases/questions.md`](cases/questions.md)   | `TC-QNA` questions and answers, contact moderation                     |
-| [`cases/storefront.md`](cases/storefront.md) | `TC-WEB` home, navigation, i18n and web helpers                        |
-| [`ci.md`](ci.md)                             | CI pipeline: jobs, reports, artifacts, and proposals                   |
+| File                                         | Contents                                                                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| [`README.md`](README.md)                     | Conventions, suites, how to run them, coverage and gap summary                                                      |
+| [`cases/platform.md`](cases/platform.md)     | `TC-PLT` system, problem details, clock, outbox, mail; `TC-MNY` money                                               |
+| [`cases/identity.md`](cases/identity.md)     | `TC-IDN` sign-up, sessions, nickname, roles, addresses, auth on demand                                              |
+| [`cases/catalog.md`](cases/catalog.md)       | `TC-CAT` categories, listing detail, pricing, variations, shipping, recommendations                                 |
+| [`cases/search.md`](cases/search.md)         | `TC-SRC` faceted search, suggestions, index adapters, search URL state                                              |
+| [`cases/selling.md`](cases/selling.md)       | `TC-SEL` fees, publishing, managing listings, pictures, listing wizard                                              |
+| [`cases/cart.md`](cases/cart.md)             | `TC-CRT` guest and signed-in cart, merge, added-to-cart panel                                                       |
+| [`cases/checkout.md`](cases/checkout.md)     | `TC-ORD` purchases, reservations, concurrency; `TC-PAY` pending payments, webhooks, installments; `TC-PSP` fake PSP |
+| [`cases/wallet.md`](cases/wallet.md)         | `TC-WAL` seller wallet, double-entry ledger, refunds                                                                |
+| [`cases/questions.md`](cases/questions.md)   | `TC-QNA` questions and answers, contact moderation                                                                  |
+| [`cases/storefront.md`](cases/storefront.md) | `TC-WEB` home, navigation, i18n, layout                                                                             |
+| [`ci.md`](ci.md)                             | CI pipeline: jobs, reports, artifacts, and proposals                                                                |
 
-The catalog describes the `main` branch (`b92b34e`). Work in progress on
-`feat/v0.3-anyone-can-sell` is listed in [Pending in v0.3](#pending-in-feat-v03-anyone-can-sell).
+The catalog describes the `main` branch after v0.4 "Cart and simulated payments" (December
+2026).
 
 ## Conventions
 
@@ -33,8 +36,12 @@ number of their area.
 | `TC-IDN` | Identity: Better Auth, sessions, roles, nickname, addresses   | `cases/identity.md`   |
 | `TC-CAT` | Catalog: categories, listing detail, pricing, variations      | `cases/catalog.md`    |
 | `TC-SRC` | Search: listings search, facets, suggestions, index           | `cases/search.md`     |
-| `TC-ORD` | Ordering and payments: quote, order, stock, pay               | `cases/checkout.md`   |
+| `TC-SEL` | Selling: fees, seller listing API, pictures, wizard           | `cases/selling.md`    |
+| `TC-CRT` | Cart: guest cookie, merge, cart pricing, added-to-cart panel  | `cases/cart.md`       |
+| `TC-ORD` | Ordering: quote, purchases, packs, reservations, stock        | `cases/checkout.md`   |
+| `TC-PAY` | Payments: pending (`CONT`), signed webhooks, installments     | `cases/checkout.md`   |
 | `TC-PSP` | `apps/fake-psp`                                               | `cases/checkout.md`   |
+| `TC-WAL` | Wallet: ledger, sale fee, refunds                             | `cases/wallet.md`     |
 | `TC-QNA` | Questions and answers                                         | `cases/questions.md`  |
 | `TC-WEB` | Storefront (Next.js) pages and helpers                        | `cases/storefront.md` |
 
@@ -102,9 +109,15 @@ pnpm --filter @mr/e2e exec playwright show-report
 
 - **Integration** (`apps/api/vitest.config.ts`, `apps/api/test/global-setup.ts`): one run applies
   the migrations to `mercado_test`, **truncates every application table** and drops the pg-boss
-  schema, then starts an in-process fake PSP on port 4199. Files run one at a time
+  schema, then starts an in-process fake PSP on port 4199 that never settles `CONT` payments on
+  its own (tests resolve them and sign the webhook themselves). Files run one at a time
   (`fileParallelism: false`); tests in a file share state, so order inside a file matters. Mail is
-  in memory, search uses the PostgreSQL adapter, dev tools are on.
+  in memory, search uses the PostgreSQL adapter, dev tools are on, uploads go to a temporary
+  `STORAGE_DIR`.
+- **Do not advance the shared simulated clock in integration tests.** It emits
+  `platform.clock_advanced`, whose handlers (purchase expiry, …) also reach the next test files.
+  To test a deadline, move the record instead (for example `purchase.expiresAt`, see
+  `checkout.int.test.ts`).
 - **Meilisearch contract**: `apps/api/test/search-index.int.test.ts` runs the same contract
   against the Meilisearch adapter **only when** `MEILI_URL/health` answers within 1 s; otherwise
   that block is skipped silently. Check the Vitest output for `skipped`.
@@ -113,14 +126,24 @@ pnpm --filter @mr/e2e exec playwright show-report
   file in order, but spec files still run in parallel on the default workers (half the CPU
   cores); CI passes `--workers=1` (see [`ci.md`](ci.md#e2e)). Locally it
   reuses already running servers (`pnpm dev`); then mail is read from Mailpit instead of the API's
-  memory inbox (`e2e/tests/support/inbox.ts`).
+  memory inbox (`e2e/tests/support/inbox.ts`). Against `pnpm dev` with several workers some specs
+  fail now and then (KI-001, `next dev` under parallel load): run against `pnpm build` +
+  `next start`, or pass `--workers=1`.
+- **E2E needs Meilisearch.** Playwright starts the API, the fake PSP and the web app, but not
+  Meilisearch: run `pnpm services` (or `pnpm dev`) first, or every catalog page fails.
+- **E2E needs the fake PSP's default delay.** The cart journey (TC-ORD-038) waits for the fake
+  PSP to approve a `CONT` payment on its own after `FAKE_PSP_PENDING_SECONDS` (15).
 - **E2E depends on the demo seed** (`apps/api/scripts/seed-demo.ts`): users `buyer@demo.local` and
   `seller3@demo.local` (password `Password123!`), listing id `00000000-0000-7000-8000-000000000038`
   ("Tenis de lona blancos clásicos"), "Funda antigolpes" sold by `TECH_CORNER` at `$ 24.900`,
-  categories "Tecnología › Celulares y smartphones", "Smart TV" listings. Changing that seed can
-  break E2E.
+  categories "Tecnología › Celulares y smartphones", "Smart TV" listings. Since v0.3 and v0.4 also
+  "Funda antigolpes" `…0006` and "Juego de sartenes" `…0015` (both Premium, TECH_CORNER and
+  CASA_VIVA: the cart total is `$ 184.700`), "Camiseta básica Ruana" `…0175` (layout check),
+  category "Ropa y Calzado › Calzado" with a required brand (wizard) and the fixture picture
+  `e2e/tests/fixtures/sneaker.jpg`. Changing that seed can break E2E.
 - **Test cards** (fake PSP): any card number; the holder name decides: `APRO` approved, `CONT`
-  pending, `OTHE`/`FUND`/`SECU`/`EXPI` and any other name rejected.
+  pending (approved after `FAKE_PSP_PENDING_SECONDS`, or by hand on `http://localhost:4100`),
+  `OTHE`/`FUND`/`SECU`/`EXPI` and any other name rejected.
 
 ### Writing a new test
 
@@ -135,75 +158,72 @@ pnpm --filter @mr/e2e exec playwright show-report
 | Area                  | Cases | Automated | Not automated | Unit | Integration | E2E |
 | --------------------- | ----: | --------: | ------------: | ---: | ----------: | --: |
 | Platform (`TC-PLT`)   |    13 |        10 |             3 |    4 |           6 |   0 |
-| Money (`TC-MNY`)      |    11 |        11 |             0 |   11 |           0 |   0 |
-| Identity (`TC-IDN`)   |    17 |        15 |             2 |    6 |           6 |   3 |
-| Catalog (`TC-CAT`)    |    19 |        19 |             0 |   13 |           5 |   1 |
+| Money (`TC-MNY`)      |    13 |        13 |             0 |   13 |           0 |   0 |
+| Identity (`TC-IDN`)   |    24 |        22 |             2 |    6 |          13 |   3 |
+| Catalog (`TC-CAT`)    |    23 |        23 |             0 |   14 |           8 |   1 |
 | Search (`TC-SRC`)     |    40 |        37 |             3 |   15 |          21 |   1 |
-| Checkout (`TC-ORD`)   |    28 |        19 |             9 |    7 |          11 |   1 |
-| Fake PSP (`TC-PSP`)   |     7 |         6 |             1 |    6 |           0 |   0 |
+| Selling (`TC-SEL`)    |    42 |        42 |             0 |   24 |          17 |   1 |
+| Cart (`TC-CRT`)       |    20 |        19 |             1 |    9 |           9 |   1 |
+| Ordering (`TC-ORD`)   |    48 |        40 |             8 |   18 |          20 |   2 |
+| Payments (`TC-PAY`)   |    13 |        12 |             1 |    2 |          10 |   0 |
+| Fake PSP (`TC-PSP`)   |    14 |        13 |             1 |   13 |           0 |   0 |
+| Wallet (`TC-WAL`)     |    12 |        10 |             2 |    4 |           6 |   0 |
 | Questions (`TC-QNA`)  |    11 |         7 |             4 |    2 |           4 |   1 |
-| Storefront (`TC-WEB`) |    13 |        13 |             0 |    8 |           0 |   5 |
+| Storefront (`TC-WEB`) |    14 |        14 |             0 |    8 |           0 |   6 |
+| **Total**             |   287 |       262 |            25 |  132 |         114 |  16 |
 
 A case can be checked by more than one level; the level columns count the main automated test.
+Retired cases (TC-ORD-017, TC-ORD-018) and TC-ORD-020, now covered by TC-PAY-001, are not
+counted.
 
 ## Main gaps
 
 Behaviour that exists in the code but no test checks, most important first. Each one is a
 **Not automated** case in its file.
 
-| Case       | Gap                                                                             | Priority |
-| ---------- | ------------------------------------------------------------------------------- | -------- |
-| TC-ORD-021 | A key reused for another order answers 409 `idempotency_key_reused`             | P1       |
-| TC-ORD-023 | PSP down answers 502 `psp_unavailable` and a retry does not charge twice        | P1       |
-| TC-ORD-025 | A paused listing cannot be bought (409 `listing_unavailable`)                   | P1       |
-| TC-ORD-027 | Paying with someone else's saved address answers 404 `address_not_found` (IDOR) | P1       |
-| TC-ORD-020 | `CONT` (pending) keeps the order in `pending_payment` with the stock reserved   | P2       |
-| TC-ORD-022 | Idempotency-Key length limits (8–128)                                           | P2       |
-| TC-ORD-024 | Quantity limits 1–50 on quote and order                                         | P2       |
-| TC-ORD-026 | `addressId` and `newAddress` together, or neither, answer 422                   | P2       |
-| TC-SRC-037 | Meilisearch down answers 503 `search_unavailable` (the API still starts)        | P2       |
-| TC-QNA-009 | Asking on a listing that is not active answers 409 `listing_unavailable`        | P2       |
-| TC-PLT-011 | Dev tools answer 404 when `ENABLE_DEV_TOOLS` is off                             | P2       |
-| TC-IDN-014 | Address limit (10) answers 422 `address_limit`                                  | P3       |
-| TC-QNA-008 | Question and answer length limits (5–500)                                       | P3       |
-| TC-QNA-010 | Seller inbox filter `status=answered` and public list order (newest first)      | P3       |
-| TC-PSP-007 | `FUND`, `SECU`, `EXPI` cardholders and their `statusDetail`                     | P3       |
+| Case       | Gap                                                                                | Priority |
+| ---------- | ---------------------------------------------------------------------------------- | -------- |
+| TC-ORD-021 | A key reused for another purchase answers 409 `idempotency_key_reused`             | P1       |
+| TC-ORD-023 | PSP down answers 502 `psp_unavailable` and a retry does not charge twice           | P1       |
+| TC-ORD-025 | A paused listing cannot be bought with "Comprar ahora" (409 `listing_unavailable`) | P1       |
+| TC-ORD-027 | Buying with someone else's saved address answers 404 `address_not_found` (IDOR)    | P1       |
+| TC-ORD-022 | Idempotency-Key length limits (8–128)                                              | P2       |
+| TC-ORD-024 | Quantity limits 1–50 on quote and Buy now                                          | P2       |
+| TC-ORD-026 | `addressId` and `newAddress` together, or neither, answer 422                      | P2       |
+| TC-ORD-028 | Buying with a saved address (`addressId`)                                          | P2       |
+| TC-WAL-011 | Refund from the storefront and the wallet page                                     | P2       |
+| TC-WAL-012 | Refund while the PSP is down (502, retry refunds once)                             | P2       |
+| TC-SRC-037 | Meilisearch down answers 503 `search_unavailable` (the API still starts)           | P2       |
+| TC-QNA-009 | Asking on a listing that is not active answers 409 `listing_unavailable`           | P2       |
+| TC-PLT-011 | Dev tools answer 404 when `ENABLE_DEV_TOOLS` is off                                | P2       |
+| TC-CRT-020 | A cart holds at most 50 lines (422 `cart_full`)                                    | P3       |
+| TC-PAY-013 | Pending payments are lost when the fake PSP restarts (known v0.4 limitation)       | P3       |
+| TC-IDN-014 | Address limit (10) answers 422 `address_limit`                                     | P3       |
+| TC-QNA-008 | Question and answer length limits (5–500)                                          | P3       |
+| TC-QNA-010 | Seller inbox filter `status=answered` and public list order (newest first)         | P3       |
+| TC-PSP-007 | `FUND`, `SECU`, `EXPI` cardholders and their `statusDetail`                        | P3       |
 
 Other weak spots found while auditing the tests:
 
-- **Stale code list.** `apps/web/src/i18n/index.test.ts` › "translates every API problem code"
-  lists 16 codes. The API also returns `contact_info_not_allowed`, `cannot_ask_own_listing`,
-  `too_many_questions`, `question_not_found`, `question_already_answered`, `variation_required`,
-  `variation_not_found` and `search_unavailable`. The dictionary has them all today, but the test
+- **Hand-kept code list.** `apps/web/src/i18n/index.test.ts` › "translates every API problem
+  code" lists 34 codes but misses 16 user-facing ones from v0.3 (`seller_mode_required`,
+  `nickname_taken`, `picture_too_large`, …). The dictionary has them all today, but the test
   would not catch a missing one (see TC-WEB-006).
 - **Assertions weaker than the test name.** `questions.int.test.ts` › "rejects contact details,
   own listings and unknown listings" does not assert the status of `cannot_ask_own_listing`
   (409). "lets only the seller answer, once…" names "newest first" but does not assert order.
+  `seller-listings.int.test.ts` › "needs seller mode and a verified email" checks seller mode
+  and the session only (the verified e-mail is checked on seller mode, TC-IDN-022).
 - **Threshold boundaries.** Installments are checked at 1,299,900, 259,900, 64,900 and 24,900
   COP, not at the tier limits (60,000, 200,000, 1,000,000). Free shipping is checked at the exact
-  threshold (79,900) only in the unit test.
+  threshold (79,900) only in unit tests (TC-CAT-011, TC-CRT-012, TC-ORD-041).
 - **Integration data stays in `mercado_test`.** Global setup truncates at the start of a run, not
   at the end. In the old single-job CI, E2E ran on the same database after the integration tests
   (fixed by separate jobs, see [`ci.md`](ci.md)).
-- **E2E data drift locally.** `purchase.spec.ts` lowers the stock of "Funda antigolpes" on every
-  run, and `questions.spec.ts` adds answered questions to the demo listing. `seed:demo` keeps
-  stock and sales, so after many local runs use `pnpm db:reset`.
-- **Order status `cancelled`** exists in the type and the dictionary, but nothing sets it yet: no
-  case covers it on purpose.
-
-## Pending in `feat/v0.3-anyone-can-sell`
-
-Not on `main` yet, so not in the catalog. When the branch merges, add cases for them (suggested
-prefixes in brackets) and update the paths that moved.
-
-| Test file                                                                                   | Covers                                                                                                                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `e2e/tests/selling.spec.ts` (new)                                                           | A new user becomes a seller from "Vender", signs up, verifies the e-mail, publishes a Premium listing with variations in the `/sell/new` wizard, finds it in search, then pauses, activates, quick-edits and closes it in `/account/listings` (`TC-SEL`) |
-| `apps/api/test/seller-listings.int.test.ts` (new)                                           | Seller listing API (`TC-SEL`)                                                                                                                                                                                                                            |
-| `apps/api/test/profile.int.test.ts` (new)                                                   | Seller mode, profile, address book (`TC-IDN`)                                                                                                                                                                                                            |
-| `apps/api/test/pictures.int.test.ts` (new)                                                  | Picture upload processed with sharp (`TC-CAT`)                                                                                                                                                                                                           |
-| `apps/api/src/modules/catalog/domain/{fees,listing-rules,pictures}.test.ts` (new)           | Listing types, selling fees, listing rules (`TC-CAT`)                                                                                                                                                                                                    |
-| `apps/web/src/components/sell/draft.test.ts`, `apps/web/src/lib/listing-form.test.ts` (new) | Listing wizard draft and form (`TC-WEB`)                                                                                                                                                                                                                 |
-| `identity/http/session.guard.test.ts` → `identity/domain/roles.test.ts`                     | Moved: update TC-IDN-009 and TC-IDN-010                                                                                                                                                                                                                  |
-| `questions/domain/moderation.test.ts` → `shared/moderation/contact-info.test.ts`            | Moved: update TC-QNA-005 and TC-QNA-006                                                                                                                                                                                                                  |
-| `search-index.int.test.ts` (changed)                                                        | Relevance puts Premium first: TC-SRC-012 changes                                                                                                                                                                                                         |
+- **E2E data drift locally.** `purchase.spec.ts` and `cart.spec.ts` lower the stock of "Funda
+  antigolpes" and "Juego de sartenes" on every run, `selling.spec.ts` adds a closed listing and
+  `questions.spec.ts` adds answered questions to the demo listing. `seed:demo` keeps stock and
+  sales, so after many local runs use `pnpm db:reset`.
+- **The web pages of v0.4 have one journey each.** The cart, checkout and pending-payment
+  screens are covered by TC-ORD-038 and TC-CRT-019 only; error states (a cart that needs review,
+  an expired checkout, installments refused) are checked in the API but not in the browser.

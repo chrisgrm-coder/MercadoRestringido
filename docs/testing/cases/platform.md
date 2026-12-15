@@ -289,3 +289,27 @@ All money cases are unit tests in `packages/money/src/money.test.ts`.
 - **Expected:** 2, 4, −2, −4, 3, 4, −4.
 - **Priority / type:** P1 · boundary · unit
 - **Automated by:** `money.test.ts` › `divideHalfEven` › `%s / %s = %s` (7 rows)
+
+### TC-MNY-012 · COP rounds to whole pesos
+
+- **Module:** `@mr/money` · `Money.roundToCashUnit`
+- **Objective:** Fees and installments in COP are whole pesos (half to even); other currencies
+  keep their cents.
+- **Preconditions:** none.
+- **Test data:** COP 78,500.50; 78,501.50; 78,500.51; −1.50; USD 19.99.
+- **Steps:** 1) Round each.
+- **Expected:** 78,500; 78,502; 78,501; −2; USD 19.99 unchanged.
+- **Priority / type:** P1 · boundary · unit
+- **Automated by:** `money.test.ts` › `roundToCashUnit` ›
+  `rounds COP to whole pesos, half to even, and leaves other currencies alone`
+
+### TC-MNY-013 · Negate keeps the currency
+
+- **Module:** `@mr/money` · `Money.negate` (ledger refunds)
+- **Objective:** Flipping the sign never changes the currency.
+- **Preconditions:** none.
+- **Test data:** ARS 12.5; COP −3.
+- **Steps:** 1) Negate each.
+- **Expected:** ARS −12.5; COP 3 (`300n`).
+- **Priority / type:** P2 · positive · unit
+- **Automated by:** `money.test.ts` › `negate` › `flips the sign and keeps the currency`

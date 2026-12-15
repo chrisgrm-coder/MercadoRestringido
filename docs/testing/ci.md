@@ -155,13 +155,15 @@ node .github/workflows/scripts/junit-summary.mjs "End-to-end tests" e2e/test-res
 
 ## Flaky E2E (KI-001)
 
-Known issue **KI-001** (recorded in `docs/known-issues.md` on `feat/v0.3-anyone-can-sell`): one
-local run of the full E2E suite against `pnpm dev`, with several workers, failed 4 of 11 tests
-with different assertion timeouts (`toHaveURL`, `toBeVisible`, `toHaveCount`) in
-`purchase.spec.ts`, `product.spec.ts`, `search.spec.ts` and `selling.spec.ts`. The next runs
-passed. Not reproduced, not seen in CI yet. Hypotheses: cold compiles in `next dev` under
-parallel load; one spec's data (a new Premium listing) changing another spec's search results;
-background work starting after an API restart.
+Known issue **KI-001** ([`docs/known-issues.md`](../known-issues.md)): local runs of the full
+E2E suite against `pnpm dev`, with several workers, failed up to 4 tests at a time with
+assertion timeouts (`toHaveURL`, `toBeVisible`, `toHaveCount`) in `purchase.spec.ts`,
+`product.spec.ts`, `search.spec.ts` and `selling.spec.ts`; reruns passed. Seen three times in
+December 2026, never in CI. **Cause found:** `next dev` under parallel load (8 workers): clicks
+on pages that are not hydrated yet are lost, even on routes already compiled. With
+`--workers=1` against `pnpm dev`, or with `next start` and 8 workers, the suite passed every
+time. CI runs the production build with one worker, so it should not hit it. The issue stays
+open by choice (no fix planned now).
 
 `retries: 1` on CI could hide it: a test that times out once and passes on retry leaves the job
 green. The pipeline keeps it visible instead of hiding it:
@@ -232,12 +234,12 @@ Not implemented; each one needs a decision.
    release binary), so a broken expression fails the pull request instead of the first run.
 2. **Keep the API and web logs of E2E runs.** `webServer` ignores server stdout by default. On
    CI, set `stdout: 'pipe'` or write the logs to `e2e/test-results/` so they are uploaded with
-   the traces. This is the evidence KI-001 is missing (background work after start-up).
+   the traces, as evidence for the next flaky failure.
 3. **Hunt flakiness on a schedule.** A nightly `schedule` run with `--repeat-each=3` and
-   `--retries=0` (and one run with the default workers) would show whether KI-001 is real,
-   without slowing pull requests.
-4. **Fail on new flakiness** once KI-001 is closed: add `--fail-on-flaky-tests` to the
-   Playwright step, so a retry that passes still fails the job.
+   `--retries=0` (and one run with the default workers) would show new flakiness without
+   slowing pull requests.
+4. **Fail on new flakiness:** add `--fail-on-flaky-tests` to the Playwright step, so a retry
+   that passes still fails the job. KI-001 only affects `next dev`, which CI does not use.
 5. **Isolate E2E data per spec** (unique users and listings per run), then drop `--workers=1`
    and consider `--shard` when the suite grows.
 6. **Cache Turborepo outputs** with `actions/cache` on `.turbo/cache` (local cache, no remote

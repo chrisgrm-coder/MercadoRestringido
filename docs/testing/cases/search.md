@@ -121,10 +121,11 @@ COP 30,000 used Brisa/41; "Morral Aurora" COP 90,000, stock 3. Free shipping fro
 ### TC-SRC-009 · Stock changes reach the index through `catalog.listing_changed`
 
 - **Module:** search · `SearchIndexer` subscribed to the catalog event (outbox → pg-boss)
-- **Objective:** Placing an order updates the searchable stock asynchronously.
+- **Objective:** Placing a purchase (stock reserved) updates the searchable stock asynchronously.
 - **Preconditions:** fixture; verified buyer.
-- **Test data:** order 2 × "Morral Aurora" (stock 3).
-- **Steps:** 1) `POST /api/v1/orders`. 2) Relay the outbox. 3) Poll `q=morral`.
+- **Test data:** Buy now 2 × "Morral Aurora" (stock 3).
+- **Steps:** 1) `POST /api/v1/purchases` (`from: 'listing'`). 2) Relay the outbox. 3) Poll
+  `q=morral`.
 - **Expected:** 201; within 25 s the first hit has `availableQuantity: 1`.
 - **Priority / type:** P1 · positive · integration
 - **Automated by:** `search.int` › `index maintenance` ›
@@ -150,18 +151,18 @@ size 32), "Teléfono Nova X" (900,000, sold 50, Celulares › Tecnología, free 
 runs as `PostgresSearchIndex › …` and, when Meilisearch is up, `with Meilisearch running ›
 MeilisearchSearchIndex › …`.
 
-| ID         | Objective and steps                                                       | Expected                                                                                            | Priority / type             | Automated by (`contract` › adapter ›)                                          |
-| ---------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------ |
-| TC-SRC-011 | Replace all documents, count                                              | 4                                                                                                   | P2 · positive · integration | `indexes every document`                                                       |
-| TC-SRC-012 | Browse without text by relevance                                          | Best sellers first: Teléfono, Running, Urbanos, Niño                                                | P2 · positive · integration | `browses by relevance (best sellers first) without text`                       |
-| TC-SRC-013 | Match without accents, by prefix, by brand, by category name              | `telefono` → Teléfono; `kora teni` → 2; `celulares` → 1                                             | P1 · positive · integration | `matches words without accents, by prefix, and brand names`                    |
-| TC-SRC-014 | Filter by root category, price, condition, shipping, discount, attributes | 3, 2, 1, 2, 1, 2, and 1 for size 41 + brand Nova                                                    | P1 · positive · integration | `filters by root category, price, condition, shipping, discount and attribute` |
-| TC-SRC-015 | Sort by price ascending with pages of 2; newest                           | Page 1 Niño, Urbanos; page 2 Running, Teléfono; newest Teléfono                                     | P1 · positive · integration | `sorts and paginates`                                                          |
-| TC-SRC-016 | Facets and price stats of a filtered result (`moda`)                      | category tenis 3; new 2 / used 1; free 1; discount 1; brand and size counts; min 30,000 max 120,000 | P1 · positive · integration | `counts facets and price stats for the filtered result`                        |
-| TC-SRC-017 | No results                                                                | total 0, `priceStats: null`                                                                         | P2 · boundary · integration | `has no price stats without results`                                           |
-| TC-SRC-018 | Count per price range, bounds inclusive                                   | `[2, 2, 1]` for ≤80,000 / 80,000–200,000 / ≥200,000                                                 | P2 · boundary · integration | `counts results per price range (inclusive bounds)`                            |
-| TC-SRC-019 | Suggest titles for `tenis kor`                                            | Both Kora titles                                                                                    | P2 · positive · integration | `suggests titles`                                                              |
-| TC-SRC-020 | Upsert a new title, then remove the document                              | `trail` finds "Tenis Trail Nova"; count drops to 3                                                  | P1 · positive · integration | `updates and removes documents`                                                |
+| ID         | Objective and steps                                                               | Expected                                                                                            | Priority / type             | Automated by (`contract` › adapter ›)                                                  |
+| ---------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------- |
+| TC-SRC-011 | Replace all documents, count                                                      | 4                                                                                                   | P2 · positive · integration | `indexes every document`                                                               |
+| TC-SRC-012 | Browse without text by relevance                                                  | Premium first, then best sellers: Niño (Premium), Teléfono, Running, Urbanos                        | P2 · positive · integration | `browses by relevance (Premium, then best sellers) without text`                       |
+| TC-SRC-013 | Match without accents, by prefix, by brand, by category name                      | `telefono` → Teléfono; `kora teni` → 2; `celulares` → 1                                             | P1 · positive · integration | `matches words without accents, by prefix, and brand names`                            |
+| TC-SRC-014 | Filter by root category, seller, price, condition, shipping, discount, attributes | 3; seller → Teléfono; 2, 1, 2, 1, 2, and 1 for size 41 + brand Nova                                 | P1 · positive · integration | `filters by root category, seller, price, condition, shipping, discount and attribute` |
+| TC-SRC-015 | Sort by price ascending with pages of 2; newest                                   | Page 1 Niño, Urbanos; page 2 Running, Teléfono; newest Teléfono                                     | P1 · positive · integration | `sorts and paginates`                                                                  |
+| TC-SRC-016 | Facets and price stats of a filtered result (`moda`)                              | category tenis 3; new 2 / used 1; free 1; discount 1; brand and size counts; min 30,000 max 120,000 | P1 · positive · integration | `counts facets and price stats for the filtered result`                                |
+| TC-SRC-017 | No results                                                                        | total 0, `priceStats: null`                                                                         | P2 · boundary · integration | `has no price stats without results`                                                   |
+| TC-SRC-018 | Count per price range, bounds inclusive                                           | `[2, 2, 1]` for ≤80,000 / 80,000–200,000 / ≥200,000                                                 | P2 · boundary · integration | `counts results per price range (inclusive bounds)`                                    |
+| TC-SRC-019 | Suggest titles for `tenis kor`                                                    | Both Kora titles                                                                                    | P2 · positive · integration | `suggests titles`                                                                      |
+| TC-SRC-020 | Upsert a new title, then remove the document                                      | `trail` finds "Tenis Trail Nova"; count drops to 3                                                  | P1 · positive · integration | `updates and removes documents`                                                        |
 
 Preconditions for all: PostgreSQL `mercado_test`; for the Meilisearch rows a running
 Meilisearch at `MEILI_URL` (index `listings_contract_test`). Test data: the fixture above.
@@ -203,7 +204,7 @@ Meilisearch at `MEILI_URL` (index `listings_contract_test`). Test data: the fixt
 - **Priority / type:** P1 · positive · e2e
 - **Automated by:** `e2e/tests/search.spec.ts` ›
   `a shopper picks a suggestion, filters by a facet and removes the filter`
-- **Note:** this spec timed out once in a parallel local run (known issue KI-001, see
+- **Note:** this spec timed out in parallel local runs against `pnpm dev` (known issue KI-001, see
   [`../ci.md`](../ci.md#flaky-e2e-ki-001)).
 
 ## Not automated

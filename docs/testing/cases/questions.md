@@ -63,7 +63,7 @@ answeredAt` and the body does not contain the buyer id; emails reach the seller 
 
 ### TC-QNA-005 · Contact details are detected
 
-- **Module:** questions/domain · `findContactInfo`
+- **Module:** shared/moderation · `findContactInfo`
 - **Objective:** Emails (also "arroba"), phone numbers in Colombian formats, URLs and bare
   domains, and social networks are found.
 - **Preconditions:** none.
@@ -73,13 +73,13 @@ answeredAt` and the body does not contain the buyer id; emails reach the seller 
 - **Steps:** 1) Check each text.
 - **Expected:** the kind above for each.
 - **Priority / type:** P1 · negative · unit
-- **Automated by:** `apps/api/src/modules/questions/domain/moderation.test.ts` ›
-  `findContactInfo` › `blocks %s` (11 rows; moves to `shared/moderation/contact-info.test.ts`
-  in v0.3)
+- **Automated by:** `apps/api/src/shared/moderation/contact-info.test.ts` ›
+  `findContactInfo` › `blocks %s` (11 rows; the same check also guards listing texts,
+  TC-SEL-006)
 
 ### TC-QNA-006 · Normal product questions are not blocked
 
-- **Module:** questions/domain · `findContactInfo`
+- **Module:** shared/moderation · `findContactInfo`
 - **Objective:** No false positives on sizes, storage, prices, postal codes, years or specs.
 - **Preconditions:** none.
 - **Test data:** "¿Tienes talla 40, 41 o 42?", "¿Viene en 128 GB o 256 GB?", "¿Lo dejas en
@@ -88,7 +88,7 @@ answeredAt` and the body does not contain the buyer id; emails reach the seller 
 - **Steps:** 1) Check each text.
 - **Expected:** `null` for each.
 - **Priority / type:** P1 · regression · unit
-- **Automated by:** `moderation.test.ts` › `findContactInfo` › `allows %s` (6 rows)
+- **Automated by:** `contact-info.test.ts` › `findContactInfo` › `allows %s` (6 rows)
 
 ### TC-QNA-007 · Ask as a guest, sign in, get refused contact data, then the seller answers
 

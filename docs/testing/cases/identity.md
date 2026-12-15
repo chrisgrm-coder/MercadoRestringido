@@ -106,26 +106,26 @@ Sign-up and sign-in are Better Auth routes under `/api/auth/*`; they need an `Or
 
 ### TC-IDN-009 · Roles default to buyer
 
-- **Module:** identity/http · `parseRoles`
+- **Module:** identity/domain · `parseRoles`
 - **Objective:** A user without stored roles is a buyer.
 - **Preconditions:** none.
 - **Test data:** `null`.
 - **Steps:** 1) Parse.
 - **Expected:** `['buyer']`.
 - **Priority / type:** P2 · positive · unit
-- **Automated by:** `apps/api/src/modules/identity/http/session.guard.test.ts` › `parseRoles` ›
-  `defaults to buyer` (moves to `identity/domain/roles.test.ts` in v0.3)
+- **Automated by:** `apps/api/src/modules/identity/domain/roles.test.ts` › `parseRoles` ›
+  `defaults to buyer`
 
 ### TC-IDN-010 · Unknown roles are dropped
 
-- **Module:** identity/http · `parseRoles`
+- **Module:** identity/domain · `parseRoles`
 - **Objective:** A stored role string cannot grant unknown roles.
 - **Preconditions:** none.
 - **Test data:** `'buyer, seller,root'`.
 - **Steps:** 1) Parse.
 - **Expected:** `['buyer', 'seller']`.
 - **Priority / type:** P2 · negative · unit (security)
-- **Automated by:** `session.guard.test.ts` › `parseRoles` ›
+- **Automated by:** `roles.test.ts` › `parseRoles` ›
   `parses comma-separated roles and drops unknown ones`
 
 ### TC-IDN-011 · Public profile shows the nickname, never the email
@@ -216,3 +216,89 @@ Sign-up and sign-in are Better Auth routes under `/api/auth/*`; they need an `Or
 - **Priority / type:** P1 · positive · e2e
 - **Automated by:** `e2e/tests/purchase.spec.ts` ›
   `a guest finds a product, signs up at checkout and buys it`
+
+## Profile, seller mode and address book (v0.3)
+
+`profile.int` is `apps/api/test/profile.int.test.ts`.
+
+### TC-IDN-018 · The profile needs a session
+
+- **Module:** identity · `GET /api/v1/me/profile`
+- **Objective:** Private data is never served to guests.
+- **Preconditions:** none.
+- **Test data:** no cookie.
+- **Steps:** 1) Read the profile.
+- **Expected:** 401.
+- **Priority / type:** P1 · negative · integration
+- **Automated by:** `profile.int` › `profile` › `needs a session`
+
+### TC-IDN-019 · Read and update my own profile
+
+- **Module:** identity · `GET/PATCH /api/v1/me/profile`
+- **Objective:** A user changes name, nickname and phone; the nickname is stored upper case.
+- **Preconditions:** a new user "Profile Owner".
+- **Test data:** name "Profile Renamed", a lower-case free nickname, phone `+57 310 555 0000`.
+- **Steps:** 1) Read. 2) Update. 3) `GET /api/v1/me`.
+- **Expected:** `isSeller: false`, `sellerSince: null`; 200 with the new values and the
+  nickname in upper case; `/me` shows the new nickname.
+- **Priority / type:** P2 · positive · integration
+- **Automated by:** `profile.int` › `profile` › `returns and updates my own profile`
+
+### TC-IDN-020 · A nickname someone else has is refused
+
+- **Module:** identity · `PATCH /api/v1/me/profile`
+- **Objective:** Nicknames are unique.
+- **Preconditions:** two users.
+- **Test data:** the first user's nickname.
+- **Steps:** 1) The second user takes it.
+- **Expected:** 409 `nickname_taken`.
+- **Priority / type:** P2 · negative · integration
+- **Automated by:** `profile.int` › `profile` › `rejects a nickname someone else has`
+
+### TC-IDN-021 · Nickname format and empty updates
+
+- **Module:** `@mr/contracts` profile schema
+- **Objective:** Invalid nicknames and empty bodies are refused.
+- **Preconditions:** a user.
+- **Test data:** `nickname: 'a b'`; `{}`.
+- **Steps:** 1) Update with each.
+- **Expected:** 422; 422.
+- **Priority / type:** P3 · negative · integration
+- **Automated by:** `profile.int` › `profile` › `validates the nickname and needs at least one field`
+
+### TC-IDN-022 · Seller mode needs a verified email and the terms
+
+- **Module:** identity · `POST /api/v1/me/seller`
+- **Objective:** Selling has consequences: verified e-mail and accepted terms first.
+- **Preconditions:** an unverified and a verified user.
+- **Test data:** `{ acceptTerms: true }`; `{}`.
+- **Steps:** 1) The unverified user turns it on. 2) The verified one without the terms.
+- **Expected:** 403 `email_not_verified`; 422.
+- **Priority / type:** P1 · negative · integration
+- **Automated by:** `profile.int` › `seller mode` › `needs a verified email and the terms`
+
+### TC-IDN-023 · Any buyer becomes a seller, once
+
+- **Module:** identity · `POST /api/v1/me/seller`, outbox
+- **Objective:** Seller mode adds the role, keeps the first date and emits one event.
+- **Preconditions:** a verified user.
+- **Test data:** `{ acceptTerms: true }` twice.
+- **Steps:** 1) Turn it on. 2) `GET /api/v1/me`. 3) Turn it on again. 4) Count events.
+- **Expected:** 200 `isSeller: true` with `sellerSince`; roles `['buyer', 'seller']`; same
+  `sellerSince`; one `identity.seller_enabled` event.
+- **Priority / type:** P1 · positive · integration
+- **Automated by:** `profile.int` › `seller mode` › `turns any buyer into a seller once, with an event`
+
+### TC-IDN-024 · Edit, change the default and delete, only my own addresses
+
+- **Module:** identity · `PUT/DELETE /api/v1/me/addresses/:id`, `POST …/:id/default`
+- **Objective:** The address book works and checks ownership (IDOR).
+- **Preconditions:** an owner with "Casa" (default) and "Oficina" (Medellín); a stranger.
+- **Test data:** label "Trabajo"; the stranger uses the owner's ids; id `not-a-uuid`.
+- **Steps:** 1) Edit "Oficina". 2) Make it the default and list. 3) The stranger edits, sets
+  the default and deletes. 4) Delete a malformed id. 5) Delete the default.
+- **Expected:** 200 "Trabajo" in Bogotá; it becomes the only default and is listed first; 404
+  `address_not_found` three times; 404; 204, and the remaining address becomes the default.
+- **Priority / type:** P1 · negative · integration (security)
+- **Automated by:** `profile.int` › `address book` ›
+  `edits, changes the default and deletes, only my own addresses`

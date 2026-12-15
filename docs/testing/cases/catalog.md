@@ -42,22 +42,24 @@ test-leaf]`.
 - **Automated by:** `purchase.int` › `catalog (public)` ›
   `answers 404 problem details for unknown listings`
 
-### TC-CAT-004 · Detail with specifications, variations, installments and discount
+### TC-CAT-004 · Detail with specifications, variations, Premium installments and discount
 
 - **Module:** catalog · listing detail
-- **Objective:** The product page gets everything it shows in one call.
+- **Objective:** The product page gets everything it shows in one call; only Premium listings
+  offer interest-free installments.
 - **Preconditions:** category `pd-shoes` with attribute `pd_material` and variation attributes
-  `pd_color`, `pd_size`; listing "Tenis Aurora".
+  `pd_color`, `pd_size`; Premium listing "Tenis Aurora".
 - **Test data:** price COP 250,000, original COP 300,000, material "Lona", variations
   Negro/40 (stock 2, picture `/negro.svg`), Negro/41 (stock 0), Blanco/41 (stock 3).
 - **Steps:** 1) `GET /api/v1/listings/:id`.
 - **Expected:** `availableQuantity: 5` (sum of variations), `originalPrice.amount: '30000000'`,
   `discountPercent: 17`, `freeShipping: true`, attribute Material = Lona, variation attributes
-  Color [Negro, Blanco] and Talla [40, 41], `installments: { count: 6, amount: '4166667' COP }`,
-  3 variations, the first with stock 2 and its picture.
+  Color [Negro, Blanco] and Talla [40, 41], `listingType: 'premium'`,
+  `installments: { count: 6, amount: '4166700' COP }` (whole pesos), 3 variations, the first
+  with stock 2 and its picture.
 - **Priority / type:** P1 · positive · integration
 - **Automated by:** `product.int` › `GET /v1/listings/:id` ›
-  `shows specifications, variations, installments and the discount`
+  `shows specifications, variations, Premium installments and the discount`
 
 ### TC-CAT-005 · Cheap single item: no variations, no installments
 
@@ -121,7 +123,7 @@ test-leaf]`.
 - **Preconditions:** none.
 - **Test data:** 1,299,900; 259,900; 64,900 COP.
 - **Steps:** 1) Compute each plan.
-- **Expected:** 12 × `108325.00`; 6; 3.
+- **Expected:** 12 × `108325.00`; 6 × `43317.00` (43,316.67 rounded up to whole pesos); 3.
 - **Priority / type:** P2 · positive · unit (regression)
 - **Automated by:** `pricing.test.ts` › `installmentPlan` ›
   `picks the count by price and splits without losing a peso`
@@ -247,3 +249,60 @@ test-leaf]`.
 - **Priority / type:** P2 · positive · unit
 - **Automated by:** `variations.test.ts` › `variation picker` ›
   `moves the other attributes when a choice breaks the combination`
+
+## Recommendations and free-shipping hint (v0.4)
+
+`recommendations.int` is `apps/api/test/recommendations.int.test.ts`. The "Agregaste a tu
+carrito" panel shows these lists (TC-CRT-019).
+
+### TC-CAT-020 · More from the seller, then related products
+
+- **Module:** search · `GET /api/v1/listings/:id/recommendations` (`RecommendationsService`)
+- **Objective:** `fromSeller` lists the seller's other listings; `related` fills from the same
+  leaf, then its root, without repeating them.
+- **Preconditions:** a base listing; the same seller in the same and another leaf; another
+  seller in the leaf and in the root; a sold-out listing.
+- **Test data:** the base listing.
+- **Steps:** 1) Request the recommendations.
+- **Expected:** `fromSeller` = the seller's two other listings (never the base or the sold-out
+  one); `related` = the other seller's leaf item, then the root item.
+- **Priority / type:** P2 · positive · integration
+- **Automated by:** `recommendations.int` › `GET /v1/listings/:id/recommendations` ›
+  `lists the seller's other listings, then related ones from the leaf and its root`
+
+### TC-CAT-021 · A paused listing still gets recommendations, never itself
+
+- **Module:** search · recommendations
+- **Objective:** A paused product page still shows alternatives, even while the index has not
+  dropped it yet.
+- **Preconditions:** a listing paused in the database only (no catalog event).
+- **Test data:** that listing.
+- **Steps:** 1) Request its recommendations.
+- **Expected:** 200; it is not in `fromSeller`.
+- **Priority / type:** P3 · boundary · integration
+- **Automated by:** `recommendations.int` › `GET /v1/listings/:id/recommendations` ›
+  `still answers for a paused listing`
+
+### TC-CAT-022 · Unknown listing
+
+- **Module:** search · recommendations
+- **Objective:** Unknown or malformed ids answer a problem, not an empty list.
+- **Preconditions:** none.
+- **Test data:** `00000000-0000-7000-8000-ffffffffffff`; `not-a-uuid`.
+- **Steps:** 1) Request each.
+- **Expected:** 404 `listing_not_found`; 404.
+- **Priority / type:** P3 · negative · integration
+- **Automated by:** `recommendations.int` › `GET /v1/listings/:id/recommendations` ›
+  `answers 404 for an unknown listing`
+
+### TC-CAT-023 · How much is missing for free shipping
+
+- **Module:** shared/site · `missingForFreeShipping`
+- **Objective:** The cart and the panel say how much more gives free shipping.
+- **Preconditions:** none.
+- **Test data:** COP 67,600; 79,900; 0.
+- **Steps:** 1) Compute each.
+- **Expected:** `12300.00`; `null`; `79900.00`.
+- **Priority / type:** P2 · boundary · unit
+- **Automated by:** `apps/api/src/shared/site/shipping.test.ts` › `simulated shipping` ›
+  `says how much is missing for free shipping`
