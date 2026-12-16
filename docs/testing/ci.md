@@ -77,16 +77,17 @@ the same as the local `commit-msg` hook. Merge commits are ignored by commitlint
      setup migrates again and truncates every table; the explicit step fails fast with a clear
      log if a migration is broken.
   3. `pnpm exec turbo run test --continue -- --reporter=default --reporter=github-actions
---reporter=junit --outputFile.junit=test-results/junit.xml`. Arguments after `--` reach only
+--reporter=../../scripts/test-report/vitest-junit-reporter.mjs`. Arguments after `--` reach only
      the `test` tasks (all of them `vitest run`), not their `^build` dependencies. `--continue`
      runs every package even if one fails, so one run shows every failure.
 - **Meilisearch contract:** with the service up, the `with Meilisearch running` block of
   `apps/api/test/search-index.int.test.ts` runs instead of being skipped (TC-SRC-040).
 - **Reports:**
-  - The Vitest `github-actions` reporter annotates failures and writes the
-    job summary.
-  - Artifact **`vitest-junit`**: `apps/*/test-results/junit.xml` and
-    `packages/*/test-results/junit.xml`, kept 14 days, uploaded unless the run was cancelled.
+  - The Vitest `github-actions` reporter annotates failures. Its own job summary only has
+    totals, so the step turns it off with an empty `GITHUB_STEP_SUMMARY`.
+  - `node scripts/test-report/report.mjs vitest` writes the [job summary](#test-report-scripts).
+  - Artifact **`vitest-report`**: `test-results/vitest.html` (open it in a browser) and the
+    `junit.xml` of every package, kept 14 days.
 
 ### `e2e`
 
@@ -112,17 +113,17 @@ the same as the local `commit-msg` hook. Merge commits are ignored by commitlint
      the API, the fake PSP and the web app (`webServer` in `e2e/playwright.config.ts`;
      `reuseExistingServer` is off on CI). Config on CI: `forbidOnly`, `retries: 1`, reporters
      `github` and `html`, `trace: retain-on-failure`.
-  6. `node .github/workflows/scripts/junit-summary.mjs "End-to-end tests" e2e/test-results/junit.xml`.
+  6. `node scripts/test-report/report.mjs e2e`.
 - **Why one worker:** specs share the demo data and some of them change it (orders lower
   stock, questions get answered). See [KI-001](#flaky-e2e-ki-001).
-- **Reports and artifacts** (all uploaded unless the run was cancelled, kept 14 days):
+- **Reports and artifacts** (always uploaded, also after failures; kept 14 days):
 
-  | Name / place              | Contents                                                                                                                                   |
-  | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-  | Annotations               | `github` reporter: one per failed test, on the spec line.                                                                                  |
-  | Job summary               | `junit-summary.mjs`: passed / failed / **flaky** / skipped table, failed and flaky lists; a warning annotation per flaky test.             |
-  | `playwright-report`       | HTML report (`e2e/playwright-report`). Open with `pnpm --filter @mr/e2e exec playwright show-report <folder>`.                             |
-  | `playwright-test-results` | `e2e/test-results`: traces, screenshots and `junit.xml`. Open a trace with `pnpm --filter @mr/e2e exec playwright show-trace <trace.zip>`. |
+  | Name / place              | Contents                                                                                                                                            |
+  | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Annotations               | `github` reporter: one per failed test, on the spec line.                                                                                           |
+  | Job summary               | `report.mjs e2e`: totals, failures with error and `file:line`, flaky tests (also a warning annotation each), and every test with what it validates. |
+  | `playwright-report`       | HTML report (`e2e/playwright-report`). Open with `pnpm --filter @mr/e2e exec playwright show-report <folder>`.                                      |
+  | `playwright-test-results` | `e2e/test-results`: traces, screenshots and `junit.xml`. Open a trace with `pnpm --filter @mr/e2e exec playwright show-trace <trace.zip>`.          |
 
 ### `ci-result`
 
@@ -130,28 +131,26 @@ the same as the local `commit-msg` hook. Merge commits are ignored by commitlint
 three are `success` (a skipped or cancelled job also fails it). Make this the only required
 status check in branch protection, so adding or renaming jobs does not need a settings change.
 
-## JUnit summary script
+## Test report scripts
 
-[`.github/workflows/scripts/junit-summary.mjs`](../../.github/workflows/scripts/junit-summary.mjs)
-reads one or more JUnit XML files (Playwright or Vitest) with no dependencies.
+`scripts/test-report/` turns the JUnit files of a run into one report, in Spanish, grouped by
+business module. No dependencies. How to read the results: [`results.md`](results.md).
 
-- Classifies each `<testcase>`: `failure`/`error` → failed; `skipped` → skipped;
-  `flakyFailure`/`flakyError` → flaky; otherwise passed. CDATA (test output, stack traces) is
-  ignored, so a log line that contains `<failure>` cannot change the result.
-- Appends the table to `$GITHUB_STEP_SUMMARY` (prints to stdout when it is not set) and prints a
-  `::warning` annotation per flaky test when `GITHUB_ACTIONS=true`.
-- A missing report is listed as "No report at …" (the run crashed or never started).
-- It never fails the job: the test step already does.
+| File                        | Role                                                                                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vitest-junit-reporter.mjs` | Vitest reporter. Writes `test-results/junit.xml` per package with what each test validates and the file and line of each failure.                 |
+| `report.mjs vitest\|e2e`    | Reads the JUnit files, writes `test-results/<suite>.html` and the job summary (or prints the report when not on CI), and warns about flaky tests. |
+| `run.mjs`                   | `pnpm test:report [--e2e]`: runs the tests, then the report.                                                                                      |
+| `modules.mjs`               | Maps test files to modules. **Add new `apps/api/test/*.int.test.ts` files here**; an unknown file gets a group of its own.                        |
 
-Flaky tests only appear because the Playwright step sets `PLAYWRIGHT_JUNIT_INCLUDE_RETRIES=true`.
-With it, a test that fails and then passes on retry is written as a passed `<testcase>` with
-a `<flakyFailure>` child; a test that fails every attempt gets `<failure>` plus `<rerunFailure>`.
+- A test is failed, skipped, **flaky** (failed, then passed on retry) or passed.
+- A `beforeAll` or import that fails is reported as a failure of its own, because its tests only
+  show up as skipped.
+- A package with tests but no report is listed as missing: it crashed or never started.
+- The report never fails the job: the test step already does.
 
-Try it locally:
-
-```bash
-node .github/workflows/scripts/junit-summary.mjs "End-to-end tests" e2e/test-results/junit.xml
-```
+Flaky E2E tests only appear because the Playwright step sets
+`PLAYWRIGHT_JUNIT_INCLUDE_RETRIES=true`.
 
 ## Flaky E2E (KI-001)
 
@@ -196,9 +195,7 @@ block)
 
 ```bash
 pnpm --filter @mr/db exec prisma migrate deploy   # with DATABASE_URL=…/mercado_test
-pnpm exec turbo run test --continue -- --reporter=default --reporter=junit \
-  --outputFile.junit=test-results/junit.xml
-node .github/workflows/scripts/junit-summary.mjs "Unit and integration" apps/*/test-results/junit.xml packages/*/test-results/junit.xml
+pnpm test:report   # runs the tests and prints the same report as the job summary
 ```
 
 **`e2e`** (stop `pnpm dev` first, or Playwright reuses its servers and reads Mailpit; services
@@ -215,7 +212,7 @@ pnpm --filter @mr/db seed && pnpm --filter @mr/api seed:demo
 cd e2e
 CI=1 PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/junit.xml PLAYWRIGHT_JUNIT_INCLUDE_RETRIES=true \
   pnpm exec playwright test --workers=1 --add-reporter=junit
-node ../.github/workflows/scripts/junit-summary.mjs "End-to-end tests" test-results/junit.xml
+cd .. && node scripts/test-report/report.mjs e2e
 ```
 
 `CI=1` turns on the CI settings of the Playwright config (`retries: 1`, `forbidOnly`, no server

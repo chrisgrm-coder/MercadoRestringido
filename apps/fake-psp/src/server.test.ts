@@ -15,43 +15,69 @@ describe('POST /v1/payments', () => {
   const app = buildServer({ logger: false });
   afterAll(() => app.close());
 
-  it('approves APRO and rejects OTHE', async () => {
-    const approved = await app.inject({
-      method: 'POST',
-      url: '/v1/payments',
-      headers: { 'idempotency-key': 'key-approve-1' },
-      payload: charge('APRO'),
-    });
-    expect(approved.statusCode).toBe(201);
-    expect(approved.json()).toMatchObject({ status: 'approved', cardLastFour: '3704' });
-
-    const rejected = await app.inject({
-      method: 'POST',
-      url: '/v1/payments',
-      headers: { 'idempotency-key': 'key-reject-1' },
-      payload: charge('OTHE'),
-    });
-    expect(rejected.json()).toMatchObject({ status: 'rejected' });
-  });
-
-  it('replays the first response for a repeated idempotency key', async () => {
-    const send = () =>
-      app.inject({
+  it(
+    'approves a charge with cardholder APRO and rejects one with OTHE',
+    {
+      meta: {
+        validates:
+          'El medio de pago simulado aprueba la tarjeta de prueba a nombre de APRO y rechaza la de OTHE.',
+      },
+    },
+    async () => {
+      const approved = await app.inject({
         method: 'POST',
         url: '/v1/payments',
-        headers: { 'idempotency-key': 'key-replay-1' },
+        headers: { 'idempotency-key': 'key-approve-1' },
         payload: charge('APRO'),
       });
-    const first = await send();
-    const second = await send();
-    expect(second.statusCode).toBe(200);
-    expect(second.json().id).toBe(first.json().id);
-  });
+      expect(approved.statusCode).toBe(201);
+      expect(approved.json()).toMatchObject({ status: 'approved', cardLastFour: '3704' });
 
-  it('requires an idempotency key', async () => {
-    const res = await app.inject({ method: 'POST', url: '/v1/payments', payload: charge('APRO') });
-    expect(res.statusCode).toBe(400);
-  });
+      const rejected = await app.inject({
+        method: 'POST',
+        url: '/v1/payments',
+        headers: { 'idempotency-key': 'key-reject-1' },
+        payload: charge('OTHE'),
+      });
+      expect(rejected.json()).toMatchObject({ status: 'rejected' });
+    },
+  );
+
+  it(
+    'replays the first response for a repeated idempotency key',
+    {
+      meta: {
+        validates:
+          'Repetir un cobro con el mismo identificador devuelve el pago original y no cobra de nuevo.',
+      },
+    },
+    async () => {
+      const send = () =>
+        app.inject({
+          method: 'POST',
+          url: '/v1/payments',
+          headers: { 'idempotency-key': 'key-replay-1' },
+          payload: charge('APRO'),
+        });
+      const first = await send();
+      const second = await send();
+      expect(second.statusCode).toBe(200);
+      expect(second.json().id).toBe(first.json().id);
+    },
+  );
+
+  it(
+    'requires an idempotency key',
+    { meta: { validates: 'El medio de pago simulado no acepta cobros sin identificador único.' } },
+    async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/payments',
+        payload: charge('APRO'),
+      });
+      expect(res.statusCode).toBe(400);
+    },
+  );
 });
 
 describe('pending payments and webhooks', () => {
@@ -97,66 +123,92 @@ describe('pending payments and webhooks', () => {
       })
     ).json();
 
-  it('keeps CONT pending until resolved, then sends a signed webhook', async () => {
-    const payment = await pay('CONT', 'key-cont-1');
-    expect(payment).toMatchObject({ status: 'pending', installments: 6 });
+  it(
+    'keeps CONT pending until resolved, then sends a signed webhook',
+    {
+      meta: {
+        validates:
+          'Un pago a nombre de CONT queda en revisión y, al resolverse, se avisa a la tienda con una notificación firmada.',
+      },
+    },
+    async () => {
+      const payment = await pay('CONT', 'key-cont-1');
+      expect(payment).toMatchObject({ status: 'pending', installments: 6 });
 
-    const resolved = await app.inject({
-      method: 'POST',
-      url: `/v1/sandbox/payments/${payment.id}/resolve`,
-      payload: { status: 'approved' },
-    });
-    expect(resolved.json()).toMatchObject({ status: 'approved', statusDetail: 'accredited' });
-    await vi.waitFor(() => expect(received).toHaveLength(1));
+      const resolved = await app.inject({
+        method: 'POST',
+        url: `/v1/sandbox/payments/${payment.id}/resolve`,
+        payload: { status: 'approved' },
+      });
+      expect(resolved.json()).toMatchObject({ status: 'approved', statusDetail: 'accredited' });
+      await vi.waitFor(() => expect(received).toHaveLength(1));
 
-    const { headers, body } = received[0]!;
-    expect(body).toMatchObject({ type: 'payment', data: { id: payment.id } });
-    const ts = /ts=(\d+)/.exec(String(headers['x-signature']))![1]!;
-    expect(headers['x-signature']).toBe(
-      signWebhook(secret, payment.id, String(headers['x-request-id']), ts),
-    );
+      const { headers, body } = received[0]!;
+      expect(body).toMatchObject({ type: 'payment', data: { id: payment.id } });
+      const ts = /ts=(\d+)/.exec(String(headers['x-signature']))![1]!;
+      expect(headers['x-signature']).toBe(
+        signWebhook(secret, payment.id, String(headers['x-request-id']), ts),
+      );
 
-    const fetched = await app.inject({ method: 'GET', url: `/v1/payments/${payment.id}` });
-    expect(fetched.json()).toMatchObject({ status: 'approved' });
-  });
+      const fetched = await app.inject({ method: 'GET', url: `/v1/payments/${payment.id}` });
+      expect(fetched.json()).toMatchObject({ status: 'approved' });
+    },
+  );
 
-  it('retries the webhook until the receiver accepts it', async () => {
-    failuresLeft = 2;
-    const payment = await pay('CONT', 'key-cont-2');
-    await app.inject({
-      method: 'POST',
-      url: `/v1/sandbox/payments/${payment.id}/resolve`,
-      payload: { status: 'rejected' },
-    });
-    await vi.waitFor(() => expect(received).toHaveLength(1));
-    expect(failuresLeft).toBe(0);
-  });
+  it(
+    'retries the webhook until the receiver accepts it',
+    {
+      meta: {
+        validates:
+          'Si la tienda no recibe la notificación de pago, el medio de pago simulado insiste hasta lograrlo.',
+      },
+    },
+    async () => {
+      failuresLeft = 2;
+      const payment = await pay('CONT', 'key-cont-2');
+      await app.inject({
+        method: 'POST',
+        url: `/v1/sandbox/payments/${payment.id}/resolve`,
+        payload: { status: 'rejected' },
+      });
+      await vi.waitFor(() => expect(received).toHaveLength(1));
+      expect(failuresLeft).toBe(0);
+    },
+  );
 
-  it('only resolves pending payments', async () => {
-    const payment = await pay('APRO', 'key-apro-3');
-    const res = await app.inject({
-      method: 'POST',
-      url: `/v1/sandbox/payments/${payment.id}/resolve`,
-      payload: { status: 'rejected' },
-    });
-    expect(res.statusCode).toBe(409);
-  });
+  it(
+    'only resolves pending payments',
+    { meta: { validates: 'No se puede cambiar el resultado de un pago que ya fue decidido.' } },
+    async () => {
+      const payment = await pay('APRO', 'key-apro-3');
+      const res = await app.inject({
+        method: 'POST',
+        url: `/v1/sandbox/payments/${payment.id}/resolve`,
+        payload: { status: 'rejected' },
+      });
+      expect(res.statusCode).toBe(409);
+    },
+  );
 
-  it('approves CONT on its own after the configured delay', async () => {
-    const auto = buildServer({ logger: false, pendingResolveMs: 10 });
-    const res = await auto.inject({
-      method: 'POST',
-      url: '/v1/payments',
-      headers: { 'idempotency-key': 'key-auto-1' },
-      payload: charge('CONT'),
-    });
-    const id = res.json().id as string;
-    await vi.waitFor(async () => {
-      const fetched = await auto.inject({ method: 'GET', url: `/v1/payments/${id}` });
-      expect(fetched.json().status).toBe('approved');
-    });
-    await auto.close();
-  });
+  it(
+    'approves CONT on its own after the configured delay',
+    { meta: { validates: 'Un pago en revisión se aprueba solo después del tiempo configurado.' } },
+    async () => {
+      const auto = buildServer({ logger: false, pendingResolveMs: 10 });
+      const res = await auto.inject({
+        method: 'POST',
+        url: '/v1/payments',
+        headers: { 'idempotency-key': 'key-auto-1' },
+        payload: charge('CONT'),
+      });
+      const id = res.json().id as string;
+      await vi.waitFor(async () => {
+        const fetched = await auto.inject({ method: 'GET', url: `/v1/payments/${id}` });
+        expect(fetched.json().status).toBe('approved');
+      });
+      await auto.close();
+    },
+  );
 });
 
 describe('POST /v1/payments/:id/refunds', () => {
@@ -180,37 +232,59 @@ describe('POST /v1/payments/:id/refunds', () => {
       payload: { amount },
     });
 
-  it('refunds in parts, never more than was paid, and marks a full refund', async () => {
-    const payment = await approved('key-refund-pay-1');
-    expect((await refund(payment.id, '999900', 'refund-key-1')).statusCode).toBe(201);
-    let current = (await app.inject({ url: `/v1/payments/${payment.id}` })).json();
-    expect(current).toMatchObject({ status: 'approved', amountRefunded: '999900' });
+  it(
+    'refunds in parts, never more than was paid, and marks a full refund',
+    {
+      meta: {
+        validates:
+          'Se puede reembolsar por partes, nunca más de lo pagado; al completarse, el pago queda reembolsado.',
+      },
+    },
+    async () => {
+      const payment = await approved('key-refund-pay-1');
+      expect((await refund(payment.id, '999900', 'refund-key-1')).statusCode).toBe(201);
+      let current = (await app.inject({ url: `/v1/payments/${payment.id}` })).json();
+      expect(current).toMatchObject({ status: 'approved', amountRefunded: '999900' });
 
-    expect((await refund(payment.id, '1000001', 'refund-key-2')).statusCode).toBe(409);
-    expect((await refund(payment.id, '1000000', 'refund-key-3')).statusCode).toBe(201);
-    current = (await app.inject({ url: `/v1/payments/${payment.id}` })).json();
-    expect(current).toMatchObject({ status: 'refunded', amountRefunded: '1999900' });
-  });
+      expect((await refund(payment.id, '1000001', 'refund-key-2')).statusCode).toBe(409);
+      expect((await refund(payment.id, '1000000', 'refund-key-3')).statusCode).toBe(201);
+      current = (await app.inject({ url: `/v1/payments/${payment.id}` })).json();
+      expect(current).toMatchObject({ status: 'refunded', amountRefunded: '1999900' });
+    },
+  );
 
-  it('replays a repeated key instead of refunding twice', async () => {
-    const payment = await approved('key-refund-pay-2');
-    const first = await refund(payment.id, '100', 'refund-key-replay');
-    const second = await refund(payment.id, '100', 'refund-key-replay');
-    expect(second.statusCode).toBe(200);
-    expect(second.json().id).toBe(first.json().id);
-    const current = (await app.inject({ url: `/v1/payments/${payment.id}` })).json();
-    expect(current.amountRefunded).toBe('100');
-  });
+  it(
+    'replays a repeated key instead of refunding twice',
+    {
+      meta: {
+        validates:
+          'Repetir un reembolso con el mismo identificador no devuelve el dinero dos veces.',
+      },
+    },
+    async () => {
+      const payment = await approved('key-refund-pay-2');
+      const first = await refund(payment.id, '100', 'refund-key-replay');
+      const second = await refund(payment.id, '100', 'refund-key-replay');
+      expect(second.statusCode).toBe(200);
+      expect(second.json().id).toBe(first.json().id);
+      const current = (await app.inject({ url: `/v1/payments/${payment.id}` })).json();
+      expect(current.amountRefunded).toBe('100');
+    },
+  );
 
-  it('refuses payments that were not approved', async () => {
-    const rejected = (
-      await app.inject({
-        method: 'POST',
-        url: '/v1/payments',
-        headers: { 'idempotency-key': 'key-refund-pay-3' },
-        payload: charge('OTHE'),
-      })
-    ).json();
-    expect((await refund(rejected.id, '100', 'refund-key-4')).statusCode).toBe(409);
-  });
+  it(
+    'refuses payments that were not approved',
+    { meta: { validates: 'No se puede reembolsar un pago que fue rechazado.' } },
+    async () => {
+      const rejected = (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/payments',
+          headers: { 'idempotency-key': 'key-refund-pay-3' },
+          payload: charge('OTHE'),
+        })
+      ).json();
+      expect((await refund(rejected.id, '100', 'refund-key-4')).statusCode).toBe(409);
+    },
+  );
 });

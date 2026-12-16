@@ -113,7 +113,7 @@ test-leaf]`.
 - **Steps:** 1) Compute each.
 - **Expected:** `null` each time.
 - **Priority / type:** P2 · boundary · unit
-- **Automated by:** `pricing.test.ts` › `discountPercent` › `is null without a real discount`
+- **Automated by:** `pricing.test.ts` › `discountPercent` › `gives no percentage when there is no real discount`
 
 ### TC-CAT-009 · Installment count by price, split without losing a peso
 
@@ -209,7 +209,7 @@ test-leaf]`.
 - **Steps:** 1) Build the label.
 - **Expected:** `Color: Negro · Talla: 40`.
 - **Priority / type:** P3 · positive · unit
-- **Automated by:** `variation.test.ts` › `variationLabel` › `names each attribute in order`
+- **Automated by:** `variation.test.ts` › `variationLabel` › `joins attribute names and values into one label, in order`
 
 ### TC-CAT-017 · Picker starts on the first variation in stock
 

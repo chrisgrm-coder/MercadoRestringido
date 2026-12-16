@@ -92,17 +92,22 @@ jobs:
         run: pnpm --filter @mr/db exec prisma migrate deploy
       - name: Run unit and integration tests
         # --continue runs every package even if one fails. The github-actions reporter annotates
-        # failures and writes the job summary; JUnit files are uploaded below.
+        # failures; its own job summary (totals only) is turned off by the empty
+        # GITHUB_STEP_SUMMARY, because the next step writes a complete one.
         run: >-
-          pnpm exec turbo run test --continue --
-          --reporter=default --reporter=github-actions --reporter=junit
-          --outputFile.junit=test-results/junit.xml
-      - name: Upload JUnit reports
-        if: ${{ !cancelled() }}
+          GITHUB_STEP_SUMMARY= pnpm exec turbo run test --continue --
+          --reporter=default --reporter=github-actions
+          --reporter=../../scripts/test-report/vitest-junit-reporter.mjs
+      - name: Summarize unit and integration results
+        if: ${{ always() }}
+        run: node scripts/test-report/report.mjs vitest
+      - name: Upload HTML report and JUnit files
+        if: ${{ always() }}
         uses: actions/upload-artifact@v5
         with:
-          name: vitest-junit
+          name: vitest-report
           path: |
+            test-results/vitest.html
             apps/*/test-results/junit.xml
             packages/*/test-results/junit.xml
           if-no-files-found: warn
@@ -195,10 +200,10 @@ jobs:
         # (KI-001). The config reporters (github, html) stay; JUnit is added.
         run: pnpm exec playwright test --workers=1 --add-reporter=junit
       - name: Summarize end-to-end results
-        if: ${{ !cancelled() }}
-        run: node .github/workflows/scripts/junit-summary.mjs "End-to-end tests" e2e/test-results/junit.xml
+        if: ${{ always() }}
+        run: node scripts/test-report/report.mjs e2e
       - name: Upload Playwright HTML report
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v5
         with:
           name: playwright-report
@@ -208,7 +213,7 @@ jobs:
       - name: Upload traces, screenshots and JUnit
         # Traces of failed attempts are kept even when the retry passes (trace:
         # retain-on-failure), so flaky runs can be investigated.
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v5
         with:
           name: playwright-test-results

@@ -43,35 +43,75 @@ const API_CODES = [
 describe('es-CO dictionary', () => {
   const t = getDictionary('es-CO');
 
-  it('translates every API problem code', () => {
-    const missing = API_CODES.filter((code) => !t.errors.codes[code]);
-    expect(missing).toEqual([]);
-  });
+  it(
+    'translates every API problem code',
+    {
+      meta: {
+        validates:
+          'Los errores conocidos del sistema tienen un mensaje en español para el usuario.',
+      },
+    },
+    () => {
+      const missing = API_CODES.filter((code) => !t.errors.codes[code]);
+      expect(missing).toEqual([]);
+    },
+  );
 
-  it('translates every order status', () => {
-    expect(Object.keys(t.account.status).sort()).toEqual([...OrderStatusSchema.options].sort());
-  });
+  it(
+    'translates every order status',
+    { meta: { validates: 'Todos los estados de un pedido tienen su texto en español.' } },
+    () => {
+      expect(Object.keys(t.account.status).sort()).toEqual([...OrderStatusSchema.options].sort());
+    },
+  );
 });
 
 describe('helpers', () => {
-  it('fills placeholders and keeps unknown ones', () => {
-    expect(fill('Página {page} de {total}', { page: 2, total: 5 })).toBe('Página 2 de 5');
-    expect(fill('Hola {name}', {})).toBe('Hola {name}');
-  });
+  it(
+    'fills placeholders and keeps unknown ones',
+    {
+      meta: {
+        validates:
+          'Los textos con datos variables, como "Página 2 de 5", se completan correctamente.',
+      },
+    },
+    () => {
+      expect(fill('Página {page} de {total}', { page: 2, total: 5 })).toBe('Página 2 de 5');
+      expect(fill('Hola {name}', {})).toBe('Hola {name}');
+    },
+  );
 
-  it('picks singular or plural', () => {
-    expect(plural(1, '{count} resultado', '{count} resultados')).toBe('1 resultado');
-    expect(plural(3, '{count} resultado', '{count} resultados')).toBe('3 resultados');
-  });
+  it(
+    'picks singular or plural',
+    {
+      meta: {
+        validates:
+          'Los textos usan singular o plural según la cantidad: "1 resultado", "3 resultados".',
+      },
+    },
+    () => {
+      expect(plural(1, '{count} resultado', '{count} resultados')).toBe('1 resultado');
+      expect(plural(3, '{count} resultado', '{count} resultados')).toBe('3 resultados');
+    },
+  );
 
-  it('maps errors by code, never showing the English detail', () => {
-    expect(errorMessage({ code: 'out_of_stock' })).toBe(
-      'No hay stock suficiente para la cantidad elegida.',
-    );
-    expect(errorMessage({ code: 'INVALID_EMAIL_OR_PASSWORD', status: 401 })).toBe(
-      'E-mail o contraseña incorrectos.',
-    );
-    expect(errorMessage({ status: 401 })).toBe('Ingresa a tu cuenta para continuar.');
-    expect(errorMessage({ code: 'something_new' })).toBe('Algo salió mal. Intenta de nuevo.');
-  });
+  it(
+    'maps errors by code, never showing the English detail',
+    {
+      meta: {
+        validates:
+          'El usuario siempre ve los errores en español, nunca el detalle técnico en inglés.',
+      },
+    },
+    () => {
+      expect(errorMessage({ code: 'out_of_stock' })).toBe(
+        'No hay stock suficiente para la cantidad elegida.',
+      );
+      expect(errorMessage({ code: 'INVALID_EMAIL_OR_PASSWORD', status: 401 })).toBe(
+        'E-mail o contraseña incorrectos.',
+      );
+      expect(errorMessage({ status: 401 })).toBe('Ingresa a tu cuenta para continuar.');
+      expect(errorMessage({ code: 'something_new' })).toBe('Algo salió mal. Intenta de nuevo.');
+    },
+  );
 });

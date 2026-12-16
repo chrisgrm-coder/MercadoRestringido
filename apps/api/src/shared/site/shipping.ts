@@ -7,7 +7,6 @@ import { type CurrencyCode, Money } from '@mr/money';
  */
 export const SHIPPING_RATES: Partial<Record<CurrencyCode, { flat: string; freeFrom: string }>> = {
   COP: { flat: '9900', freeFrom: '79900' },
-  ARS: { flat: '2500', freeFrom: '60000' },
 };
 
 function ratesFor(currency: CurrencyCode): { flat: string; freeFrom: string } {

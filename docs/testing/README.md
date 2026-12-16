@@ -17,6 +17,7 @@ short "Testing strategy" table in [`../architecture.md`](../architecture.md#test
 | [`cases/questions.md`](cases/questions.md)   | `TC-QNA` questions and answers, contact moderation                                                                  |
 | [`cases/storefront.md`](cases/storefront.md) | `TC-WEB` home, navigation, i18n, layout                                                                             |
 | [`ci.md`](ci.md)                             | CI pipeline: jobs, reports, artifacts, and proposals                                                                |
+| [`results.md`](results.md)                   | How to read test results locally and with `gh`, and how to describe a test                                          |
 
 The catalog describes the `main` branch after v0.4 "Cart and simulated payments" (December
 2026).
@@ -164,16 +165,16 @@ pnpm --filter @mr/e2e exec playwright show-report
 | Search (`TC-SRC`)     |    40 |        37 |             3 |   15 |          21 |   1 |
 | Selling (`TC-SEL`)    |    42 |        42 |             0 |   24 |          17 |   1 |
 | Cart (`TC-CRT`)       |    20 |        19 |             1 |    9 |           9 |   1 |
-| Ordering (`TC-ORD`)   |    48 |        40 |             8 |   18 |          20 |   2 |
+| Ordering (`TC-ORD`)   |    47 |        39 |             8 |   17 |          20 |   2 |
 | Payments (`TC-PAY`)   |    13 |        12 |             1 |    2 |          10 |   0 |
 | Fake PSP (`TC-PSP`)   |    14 |        13 |             1 |   13 |           0 |   0 |
 | Wallet (`TC-WAL`)     |    12 |        10 |             2 |    4 |           6 |   0 |
 | Questions (`TC-QNA`)  |    11 |         7 |             4 |    2 |           4 |   1 |
 | Storefront (`TC-WEB`) |    14 |        14 |             0 |    8 |           0 |   6 |
-| **Total**             |   287 |       262 |            25 |  132 |         114 |  16 |
+| **Total**             |   286 |       261 |            25 |  131 |         114 |  16 |
 
 A case can be checked by more than one level; the level columns count the main automated test.
-Retired cases (TC-ORD-017, TC-ORD-018) and TC-ORD-020, now covered by TC-PAY-001, are not
+Retired cases (TC-ORD-014, TC-ORD-017, TC-ORD-018) and TC-ORD-020, now covered by TC-PAY-001, are not
 counted.
 
 ## Main gaps
