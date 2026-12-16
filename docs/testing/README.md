@@ -17,6 +17,7 @@ short "Testing strategy" table in [`../architecture.md`](../architecture.md#test
 | [`cases/questions.md`](cases/questions.md)   | `TC-QNA` questions and answers, contact moderation                                                                  |
 | [`cases/storefront.md`](cases/storefront.md) | `TC-WEB` home, navigation, i18n, layout                                                                             |
 | [`ci.md`](ci.md)                             | CI pipeline: jobs, reports, artifacts, and proposals                                                                |
+| [`results.md`](results.md)                   | How to read test results locally and with `gh`, and how to describe a test                                          |
 
 The catalog describes the `main` branch after v0.4 "Cart and simulated payments" (December
 2026).

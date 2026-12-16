@@ -19,6 +19,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:report": "node scripts/test-report/run.mjs",
     "test:e2e": "pnpm --filter @mr/e2e e2e",
     "db:migrate": "pnpm --filter @mr/db migrate:dev",
     "db:deploy": "pnpm --filter @mr/db migrate:deploy",
