@@ -23,6 +23,15 @@
 - After editing `packages/db/prisma/schema.prisma`: `pnpm db:migrate` (then `pnpm --filter @mr/db build`).
 - Integration tests use the `mercado_test` database and in-memory email.
 
+## Local site while working
+
+- The site must be up for manual testing during the whole session. A SessionStart hook runs
+  `scripts/site.mjs` (`pnpm dev` in the background, log in `.tools/site.log`); if it is down, run
+  `pnpm site:start`. Check with `pnpm site:status`, and say so if it does not come up.
+- Do not stop it unless the user asks, the task needs it (then start it again right after and say
+  so) or the session ends. `/clear` is not a session end: leave it running.
+- Stop it with `pnpm site:stop`. The SessionEnd hook does it on a real session end.
+
 ## Architecture rules (apps/api)
 
 - Modular monolith: `src/modules/<context>/{domain,application,infrastructure,http}` + `index.ts`.
