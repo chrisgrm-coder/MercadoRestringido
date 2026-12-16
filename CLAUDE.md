@@ -3,7 +3,7 @@
 ## Language
 
 - The team talks in Spanish. **Technical artifacts are in English**: code, identifiers, comments,
-  docs, ADRs, PR descriptions, API error `detail`, route paths and test names.
+  docs, ADRs, API error `detail`, route paths and test names.
 - **Everything the shopper sees is in Spanish (es-CO, Colombia, "tú")**: UI, emails, user-facing
   error messages and seed content (products, categories). The site currency is COP.
 - UI text lives in i18n dictionaries (`apps/web/src/i18n/dictionaries/`, API emails in
@@ -58,6 +58,7 @@
 
 ## Conventions
 
+- PR titles and descriptions are in Spanish; the title follows the commit format.
 - Conventional Commits (commitlint) **in Spanish**: the type stays in English (`feat`, `fix`, …) and
   so does the scope (module name); subject in lower case, present tense, header up to 100
   characters. Example: `feat(cart): agrega el panel de envío gratis`. Prettier formatting (lint-staged on commit).

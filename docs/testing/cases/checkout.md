@@ -159,15 +159,15 @@ unpaid purchase expires and gives the stock back. `POST /api/v1/orders` and
 
 ## Ordering domain (unit)
 
-| ID         | Objective                              | Test data → expected                                                       | Priority / type      | Automated by (`apps/api/src/modules/ordering/domain/order.test.ts` ›)         |
-| ---------- | -------------------------------------- | -------------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------------------------- |
-| TC-ORD-012 | Flat shipping below the free threshold | 2 × COP 19,900 → subtotal 39,800, shipping 9,900, total 49,700             | P1 · positive · unit | `priceOrder` › `adds the flat shipping fee below the free-shipping threshold` |
-| TC-ORD-013 | Free shipping from the threshold on    | 2 × COP 39,950 = 79,900 → shipping 0, total 79,900                         | P1 · boundary · unit | `priceOrder` › `ships for free from the threshold on`                         |
-| TC-ORD-014 | Rates follow the price currency        | ARS 100 → shipping 2,500                                                   | P3 · positive · unit | `priceOrder` › `uses the rates of the price currency`                         |
-| TC-ORD-015 | Currencies without rates are refused   | USD → `RangeError`                                                         | P3 · negative · unit | `priceOrder` › `refuses currencies without shipping rates`                    |
-| TC-ORD-016 | Quantity must be positive              | quantity 0 → `RangeError`                                                  | P2 · boundary · unit | `priceOrder` › `rejects non-positive quantities`                              |
-| TC-ORD-017 | **Retired** in v0.4                    | Order payment rules moved to the purchase: see TC-ORD-043                  | —                    | —                                                                             |
-| TC-ORD-018 | **Retired** in v0.4                    | Payment outcome → status moved to the purchase: see TC-ORD-045, TC-ORD-046 | —                    | —                                                                             |
+| ID         | Objective                              | Test data → expected                                                             | Priority / type      | Automated by (`apps/api/src/modules/ordering/domain/order.test.ts` ›)         |
+| ---------- | -------------------------------------- | -------------------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------------------------- |
+| TC-ORD-012 | Flat shipping below the free threshold | 2 × COP 19,900 → subtotal 39,800, shipping 9,900, total 49,700                   | P1 · positive · unit | `priceOrder` › `adds the flat shipping fee below the free-shipping threshold` |
+| TC-ORD-013 | Free shipping from the threshold on    | 2 × COP 39,950 = 79,900 → shipping 0, total 79,900                               | P1 · boundary · unit | `priceOrder` › `ships for free from the threshold on`                         |
+| TC-ORD-014 | **Retired** after v0.4                 | The ARS shipping rate was a leftover and was removed: the site only sells in COP | —                    | —                                                                             |
+| TC-ORD-015 | Currencies without rates are refused   | USD → `RangeError`                                                               | P3 · negative · unit | `priceOrder` › `refuses currencies without shipping rates`                    |
+| TC-ORD-016 | Quantity must be positive              | quantity 0 → `RangeError`                                                        | P2 · boundary · unit | `priceOrder` › `rejects non-positive quantities`                              |
+| TC-ORD-017 | **Retired** in v0.4                    | Order payment rules moved to the purchase: see TC-ORD-043                        | —                    | —                                                                             |
+| TC-ORD-018 | **Retired** in v0.4                    | Payment outcome → status moved to the purchase: see TC-ORD-045, TC-ORD-046       | —                    | —                                                                             |
 
 Preconditions: none (pure functions). Steps: call the function with the test data.
 

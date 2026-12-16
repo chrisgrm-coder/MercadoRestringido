@@ -24,19 +24,6 @@ describe('priceOrder', () => {
   );
 
   it(
-    'uses the rates of the price currency',
-    {
-      meta: {
-        validates:
-          'TODO(negocio): un precio en pesos argentinos usa su propia tarifa de envío (2.500). Confirmar si esa moneda y esa tarifa aplican, porque el sitio solo vende en COP.',
-      },
-    },
-    () => {
-      expect(priceOrder(Money.fromMajor('100', 'ARS'), 1).shipping.toMajorString()).toBe('2500.00');
-    },
-  );
-
-  it(
     'refuses currencies without shipping rates',
     {
       meta: {
