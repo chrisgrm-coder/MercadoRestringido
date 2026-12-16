@@ -14,9 +14,18 @@ describe('findContactInfo', () => {
     ['búscame en mitienda.com', 'url'],
     ['¿Me escribes por WhatsApp?', 'social'],
     ['te paso mi insta', 'social'],
-  ])('blocks %s', (text, kind) => {
-    expect(findContactInfo(text)).toBe(kind);
-  });
+  ])(
+    'blocks %s',
+    {
+      meta: {
+        validates:
+          'Se detectan los textos con datos de contacto (e-mail, teléfono, enlaces o redes) para poder bloquearlos.',
+      },
+    },
+    (text, kind) => {
+      expect(findContactInfo(text)).toBe(kind);
+    },
+  );
 
   it.each([
     '¿Tienes talla 40, 41 o 42?',
@@ -25,7 +34,16 @@ describe('findContactInfo', () => {
     '¿Hacen envíos a Bogotá? Mi código postal es 110111',
     '¿Sirve para el modelo 2024? ¿Cuántos meses de garantía tiene?',
     'Pantalla de 6,5 pulgadas y batería de 5000 mAh',
-  ])('allows %s', (text) => {
-    expect(findContactInfo(text)).toBeNull();
-  });
+  ])(
+    'allows %s',
+    {
+      meta: {
+        validates:
+          'Las preguntas normales con números (tallas, precios, medidas, código postal) no se confunden con datos de contacto.',
+      },
+    },
+    (text) => {
+      expect(findContactInfo(text)).toBeNull();
+    },
+  );
 });

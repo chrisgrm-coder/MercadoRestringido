@@ -114,7 +114,7 @@ Sign-up and sign-in are Better Auth routes under `/api/auth/*`; they need an `Or
 - **Expected:** `['buyer']`.
 - **Priority / type:** P2 · positive · unit
 - **Automated by:** `apps/api/src/modules/identity/domain/roles.test.ts` › `parseRoles` ›
-  `defaults to buyer`
+  `gives the buyer role when none is stored`
 
 ### TC-IDN-010 · Unknown roles are dropped
 

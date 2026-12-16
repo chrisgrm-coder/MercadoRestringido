@@ -74,7 +74,7 @@ root. `app.int` is `apps/api/test/app.int.test.ts`.
 - **Expected:** `{ status: 409, code: 'out_of_stock', detail: 'No stock left' }`.
 - **Priority / type:** P1 · positive · unit
 - **Automated by:** `problem-details.filter.test.ts` › `ProblemDetailsFilter.toProblem` ›
-  `maps domain problems with their code`
+  `keeps the status, code and detail of domain problems`
 
 ### TC-PLT-007 · Nest HTTP exceptions map with a title
 
@@ -86,7 +86,7 @@ root. `app.int` is `apps/api/test/app.int.test.ts`.
 - **Expected:** `{ status: 409, detail: 'Already exists', title: 'Conflict' }`.
 - **Priority / type:** P3 · positive · unit
 - **Automated by:** `problem-details.filter.test.ts` › `ProblemDetailsFilter.toProblem` ›
-  `maps Nest HTTP exceptions`
+  `keeps the status and message of Nest HTTP exceptions`
 
 ### TC-PLT-008 · Unexpected errors do not leak internals
 
@@ -98,7 +98,7 @@ root. `app.int` is `apps/api/test/app.int.test.ts`.
 - **Expected:** `status: 500`; `detail` does not contain `secret`.
 - **Priority / type:** P1 · negative · unit (security)
 - **Automated by:** `problem-details.filter.test.ts` › `ProblemDetailsFilter.toProblem` ›
-  `hides unexpected errors`
+  `answers 500 without leaking the message of unexpected errors`
 
 ### TC-PLT-009 · Simulated clock and transactional outbox deliver events
 
@@ -255,7 +255,7 @@ All money cases are unit tests in `packages/money/src/money.test.ts`.
 - **Steps:** 1) Compare.
 - **Expected:** `true` for each assertion.
 - **Priority / type:** P3 · positive · unit
-- **Automated by:** `money.test.ts` › `Money` › `compares values`
+- **Automated by:** `money.test.ts` › `Money` › `tells which amount is larger, smaller or zero`
 
 ### TC-MNY-009 · Display format for another locale
 
@@ -266,7 +266,7 @@ All money cases are unit tests in `packages/money/src/money.test.ts`.
 - **Steps:** 1) Format.
 - **Expected:** `$1,234.56`.
 - **Priority / type:** P3 · positive · unit
-- **Automated by:** `money.test.ts` › `Money` › `formats for display`
+- **Automated by:** `money.test.ts` › `Money` › `formats with the symbol and separators of the locale`
 
 ### TC-MNY-010 · Colombian pesos look like the storefront
 
@@ -288,7 +288,7 @@ All money cases are unit tests in `packages/money/src/money.test.ts`.
 - **Steps:** 1) Divide each pair.
 - **Expected:** 2, 4, −2, −4, 3, 4, −4.
 - **Priority / type:** P1 · boundary · unit
-- **Automated by:** `money.test.ts` › `divideHalfEven` › `%s / %s = %s` (7 rows)
+- **Automated by:** `money.test.ts` › `divideHalfEven` › `divides %s by %s to %s, rounding ties to the even number` (7 rows)
 
 ### TC-MNY-012 · COP rounds to whole pesos
 

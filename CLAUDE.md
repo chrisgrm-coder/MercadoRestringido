@@ -18,7 +18,8 @@
 
 ## Commands
 
-- `pnpm dev` · `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm build` · `pnpm test:e2e`
+- `pnpm dev` · `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm build` · `pnpm test:e2e` ·
+  `pnpm test:report [--e2e]`
 - After editing `packages/db/prisma/schema.prisma`: `pnpm db:migrate` (then `pnpm --filter @mr/db build`).
 - Integration tests use the `mercado_test` database and in-memory email.
 
@@ -50,3 +51,5 @@
 
 - Conventional Commits (commitlint). Prettier formatting (lint-staged on commit).
 - Tests next to code (`*.test.ts`); API integration tests in `apps/api/test`.
+- Every test says what it validates, in Spanish and business language (`meta.validates`, or a
+  `validates` annotation in Playwright). See docs/testing/results.md.

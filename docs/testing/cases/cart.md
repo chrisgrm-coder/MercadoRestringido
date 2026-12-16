@@ -143,7 +143,7 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
 | ID         | Objective                                        | Test data → expected                                                                           | Priority / type      | Automated by (`apps/web/src/lib/checkout.test.ts` › `summaryFromCart` ›) |
 | ---------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------ |
 | TC-CRT-017 | The checkout summary skips what cannot be bought | one available and one unavailable line, plus a package with nothing available → 1 pack, 1 item | P1 · positive · unit | `leaves unavailable items and empty packages out`                        |
-| TC-CRT-018 | No summary when nothing can be bought            | empty cart → `null`                                                                            | P2 · boundary · unit | `is null when nothing can be bought`                                     |
+| TC-CRT-018 | No summary when nothing can be bought            | empty cart → `null`                                                                            | P2 · boundary · unit | `gives no summary when nothing can be bought`                            |
 
 ### TC-CRT-019 · "Agregaste a tu carrito" panel
 
