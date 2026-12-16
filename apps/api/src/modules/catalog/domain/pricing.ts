@@ -22,11 +22,6 @@ const INSTALLMENT_TIERS: Partial<Record<CurrencyCode, [minMajor: string, count: 
     ['200000', 6],
     ['60000', 3],
   ],
-  ARS: [
-    ['300000', 12],
-    ['60000', 6],
-    ['20000', 3],
-  ],
 };
 
 export interface InstallmentPlan {
