@@ -72,7 +72,7 @@ test(
 
     await expect(page).toHaveURL(/\/account\/purchases\/[\w-]+\?paid=1/);
     await expect(page.getByTestId('purchase-confirmed')).toContainText('Tu compra está confirmada');
-    await expect(page.getByTestId('order-status')).toHaveText('Pagada');
+    await expect(page.getByTestId('shipment-status')).toHaveText('En preparación');
 
     await page.goto('/account/purchases');
     await expect(page.getByTestId('order-row').first()).toContainText('Funda antigolpes');

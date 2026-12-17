@@ -86,6 +86,7 @@ const DEFAULT_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000];
  *   the sandbox endpoints) and the change is announced by a signed webhook
  *   (`{ type: 'payment', action: 'payment.updated', data: { id } }`, see signature.ts),
  *   retried with backoff until the receiver answers 2xx.
+ * - `GET /v1/payments/search?externalReference=` lists the payments of a reference.
  * - `GET /v1/payments/:id` is the source of truth a receiver reads after a webhook.
  */
 export function buildServer(options: ServerOptions = {}): FastifyInstance {
@@ -189,6 +190,18 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     }
     return reply.status(201).send(payment);
   });
+
+  // Mercado Pago's GET /v1/payments/search: how a shop finds a charge whose answer it lost.
+  app.get<{ Querystring: { externalReference?: string } }>(
+    '/v1/payments/search',
+    async (request, reply) => {
+      const { externalReference } = request.query;
+      if (!externalReference) return reply.status(400).send({ error: 'invalid_request' });
+      return {
+        results: [...byId.values()].filter((p) => p.externalReference === externalReference),
+      };
+    },
+  );
 
   app.get<{ Params: { id: string } }>('/v1/payments/:id', async (request, reply) => {
     const payment = byId.get(request.params.id);

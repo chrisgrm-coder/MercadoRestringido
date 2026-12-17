@@ -93,6 +93,29 @@ export class FakePspGateway extends PaymentGateway {
     return { pspRefundId: body.id };
   }
 
+  async findPayments(externalReference: string): Promise<ChargeResult[]> {
+    const url = new URL('/v1/payments/search', this.env.FAKE_PSP_URL);
+    url.searchParams.set('externalReference', externalReference);
+    let response: Response;
+    try {
+      response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch (error) {
+      this.logger.warn(`Fake PSP unreachable: ${String(error)}`);
+      throw pspUnavailable();
+    }
+    if (!response.ok) throw pspUnavailable();
+    const { results } = (await response.json()) as {
+      results: (Omit<ChargeResult, 'pspPaymentId'> & { id: string })[];
+    };
+    return results.map((payment) => ({
+      pspPaymentId: payment.id,
+      status: payment.status,
+      statusDetail: payment.statusDetail,
+      cardLastFour: payment.cardLastFour,
+      installments: payment.installments,
+    }));
+  }
+
   async getPayment(pspPaymentId: string): Promise<PspPayment | null> {
     let response: Response;
     try {

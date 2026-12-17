@@ -42,6 +42,15 @@ export interface EmailTemplates {
     title: string;
     amount: string;
     sellerNickname: string | undefined;
+    cancelledBy: 'buyer' | 'seller';
+    orderId: string;
+  }): RenderedEmail;
+  /** To the seller, when the buyer cancels before the package ships. */
+  saleCancelled(input: {
+    name: string;
+    title: string;
+    quantity: number;
+    buyerNickname: string | undefined;
     orderId: string;
   }): RenderedEmail;
   packageShipped(input: PackageEmail & { estimatedDelivery: Date }): RenderedEmail;
@@ -92,11 +101,26 @@ const esCO: EmailTemplates = {
     html: `<p>Hola, ${escapeHtml(name)}:</p><p>${escapeHtml(buyerNickname ?? 'Un comprador')} compró ${quantity} × ${escapeHtml(title)} por <strong>${amount}</strong>.</p><p>Pedido <code>${orderId}</code>.</p>`,
     text: `${buyerNickname ?? 'Un comprador'} compró ${quantity} x ${title} por ${amount}. Pedido ${orderId}.`,
   }),
-  orderRefunded: ({ name, title, amount, sellerNickname, orderId }) => ({
-    subject: `Te devolvimos el dinero de ${title}`,
-    html: `<p>Hola, ${escapeHtml(name)}:</p><p>${escapeHtml(sellerNickname ?? 'El vendedor')} canceló la venta de <strong>${escapeHtml(title)}</strong> y te devolvimos <strong>${amount}</strong> a la tarjeta con la que pagaste. Según tu banco, puede tardar unos días en verse.</p><p>Pedido <code>${orderId}</code>.</p>`,
-    text: `${sellerNickname ?? 'El vendedor'} canceló la venta de ${title} y te devolvimos ${amount} a tu tarjeta. Pedido ${orderId}.`,
-  }),
+  orderRefunded: ({ name, title, amount, sellerNickname, cancelledBy, orderId }) => {
+    const seller = sellerNickname ?? 'El vendedor';
+    const what =
+      cancelledBy === 'buyer'
+        ? `Cancelamos tu compra de ${title}`
+        : `${seller} canceló la venta de ${title}`;
+    return {
+      subject: `Te devolvimos el dinero de ${title}`,
+      html: `<p>Hola, ${escapeHtml(name)}:</p><p>${escapeHtml(what)} y te devolvimos <strong>${amount}</strong> a la tarjeta con la que pagaste. Según tu banco, puede tardar unos días en verse.</p><p>Pedido <code>${orderId}</code>.</p>`,
+      text: `${what} y te devolvimos ${amount} a tu tarjeta. Pedido ${orderId}.`,
+    };
+  },
+  saleCancelled: ({ name, title, quantity, buyerNickname, orderId }) => {
+    const what = `${buyerNickname ?? 'El comprador'} canceló la compra de ${quantity} × ${title}`;
+    return {
+      subject: `No despaches: cancelaron la compra de ${title}`,
+      html: `<p>Hola, ${escapeHtml(name)}:</p><p>${escapeHtml(what)} antes de que la despacharas. <strong>No la incluyas en el paquete.</strong></p><p>Las unidades volvieron a tu publicación y no te cobramos el cargo por venta.</p><p>Pedido <code>${orderId}</code>.</p>`,
+      text: `${what}. No la despaches: las unidades volvieron a tu publicación. Pedido ${orderId}.`,
+    };
+  },
   packageShipped: ({ name, items, trackingNumber, estimatedDelivery, url }) => {
     const day = new Intl.DateTimeFormat('es-CO', {
       weekday: 'long',

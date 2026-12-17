@@ -82,9 +82,11 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
 6. Sign in as `seller1@demo.local` and open **Mis ventas** (my sales) from the user menu.
    The sale shows the **cargo por venta** (fee) and what the seller receives. **Mi dinero**
    (my money) lists it as money to be released, fee already taken off.
-7. On the sale, **Cancelar venta y devolver el dinero** refunds the buyer in full (card, via the
-   fake PSP), puts the units back on sale and reverses the movement in **Mi dinero**; the buyer
-   gets a "Te devolvimos el dinero" email.
+7. Until the package ships, the sale offers **Cancelar venta y devolver el dinero** and the
+   purchase **Cancelar compra**. Both ask for a reason, refund the buyer in full (card, via the
+   fake PSP), put the units back on sale and reverse the movement in **Mi dinero**. The buyer gets
+   a "Te devolvimos el dinero" email, and the seller a "No despaches" one if the buyer cancelled.
+   The filters of **Mis compras** and **Mis ventas** find them under **Canceladas**.
 
 **Anyone can sell (v0.3):**
 

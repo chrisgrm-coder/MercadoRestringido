@@ -72,29 +72,27 @@ moving it to "Closed" with the commit that fixed it or the reason it was not a b
   3. Run `pnpm exec playwright test --workers=1`. If it passes, the cause is parallel load or
      specs sharing data.
 
+## Closed
+
 ### KI-003 — A charge whose answer is lost can outlive its purchase
 
-- **Status:** open, found on 2026-12-16 by reading the code; not reproduced.
-- **What can happen:** the PSP charges the card but its answer never reaches the API
-  (`psp_unavailable`). If the buyer does not try again, the purchase expires and gives its stock
-  back, while the PSP keeps an approved payment that no order matches.
-- **What is already covered:** trying again resumes the same charge, with any key, so the buyer
-  is never charged twice (TC-ORD-023).
-- **Fix to try:** before expiring a purchase with a `processing` payment, look the payment up in
-  the PSP by its external reference, then settle or refund it.
+- **Status:** closed 2026-12-16 (v0.5 block B). Found the same day by reading the code.
+- **What happened:** the PSP charged the card but its answer never reached the API
+  (`psp_unavailable`). If the buyer did not try again, the purchase expired and gave its stock
+  back, while the PSP kept an approved payment that no order matched. Starting the checkout over
+  had the same effect, and charged again.
+- **Fix:** such a purchase never expires blindly. Every minute, and before replacing it, the API
+  asks the PSP for the payments of that purchase: charged → the purchase is paid; never received →
+  it expires at its deadline; PSP down → it waits (TC-PAY-014 to TC-PAY-016).
 
-### KI-004 — Cancelling and dispatching at the same time can refund a package that ships
+### KI-004 — Cancelling and dispatching at the same time could refund a package that ships
 
-- **Status:** open, found on 2026-12-16 by reading the code; not reproduced.
-- **What can happen:** `OrderRefundService` checks that the package was not dispatched, then asks
-  the PSP for the refund. If the seller dispatches in between (another tab), or the refund's answer
-  is lost and they dispatch before trying again, the buyer gets the money back and the package too.
-  In the second case the order also stays `paid`, because the retry answers
-  `order_already_shipped`.
-- **Fix to try (v0.5 block B, cancellations):** hold the package in its own transaction before
-  calling the PSP, so that dispatching is refused while a cancellation is under way.
-
-## Closed
+- **Status:** closed 2026-12-16 (v0.5 block B). Found the same day by reading the code.
+- **What happened:** the refund was asked to the PSP after checking that the package had not
+  shipped, so dispatching in between left the buyer with the money and the package.
+- **Fix:** cancelling first takes the item out of its package, under the lock that dispatching also
+  needs, and only then refunds. If the PSP is down, the order waits in `pending_cancel` and the
+  refund is finished by a sweep (TC-ORD-054, TC-WAL-012).
 
 ### KI-002 — Product page: a tall info column pushes the picture wide and overflows the page
 

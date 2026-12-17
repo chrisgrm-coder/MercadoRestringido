@@ -13,25 +13,13 @@ import { EventBus } from '../../../shared/events/event-bus.service.js';
 import { PgBossService } from '../../../shared/jobs/pg-boss.service.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { CatalogReader } from '../../catalog/index.js';
+import { PaymentService } from '../../payments/index.js';
 import { CHARGE_LOCK_MS, orderStatusFor } from '../domain/purchase.js';
+import { lineKey } from './purchase-lock.js';
+import { PurchaseSettlementService } from './purchase-settlement.service.js';
 
 const SWEEP_QUEUE = 'ordering.expire-purchases';
 const BATCH = 50;
-
-export interface LockedPurchase {
-  id: string;
-  buyerId: string;
-  status: string;
-  source: string;
-  totalMinor: bigint;
-  currency: string;
-  expiresAt: Date;
-  maxInstallments: number;
-  /** Database time (not simulated) when a charge started; see {@link lockPurchase}. */
-  chargingSince: Date | null;
-  /** Database time at the lock, to judge `chargingSince` against. */
-  dbNow: Date;
-}
 
 /**
  * Gives back the stock of purchases nobody paid in time. A placed purchase reserves its stock
@@ -41,6 +29,10 @@ export interface LockedPurchase {
  * purchase is expired under a row lock (`FOR UPDATE SKIP LOCKED`), so concurrent sweeps and a
  * payment in progress never collide, and a purchase with a charge in flight is left alone
  * until that charge settles or is abandoned.
+ *
+ * A charge whose answer was lost may have gone through, so its purchase never expires blindly:
+ * each sweep first asks the PSP about those charges. While the PSP does not answer, the purchase
+ * (and its stock) waits.
  */
 @Injectable()
 export class PurchaseExpiryService implements OnModuleInit, OnApplicationBootstrap {
@@ -51,6 +43,8 @@ export class PurchaseExpiryService implements OnModuleInit, OnApplicationBootstr
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
     private readonly catalog: CatalogReader,
+    private readonly payments: PaymentService,
+    private readonly settlement: PurchaseSettlementService,
     private readonly bus: EventBus,
     private readonly pgBoss: PgBossService,
     @Inject(ENV) private readonly env: Env,
@@ -76,27 +70,47 @@ export class PurchaseExpiryService implements OnModuleInit, OnApplicationBootstr
 
   /** Expires every unpaid purchase past its reservation. Returns how many it expired. */
   async expireDue(): Promise<number> {
+    await this.recoverLostCharges();
     let total = 0;
+    const waiting: string[] = [];
     for (;;) {
       const now = this.clock.now();
-      const expired = await this.prisma.client.$transaction(async (tx) => {
-        const due = await tx.$queryRaw<LockedPurchase[]>`
-          SELECT id, buyer_id AS "buyerId", status, source, total_minor AS "totalMinor",
-                 currency, expires_at AS "expiresAt", charging_since AS "chargingSince",
-                 date_trunc('milliseconds', clock_timestamp()) AS "dbNow"
+      const found = await this.prisma.client.$transaction(async (tx) => {
+        const due = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id
             FROM ordering.purchases
            WHERE status IN ('pending_payment', 'payment_rejected')
              AND expires_at <= ${now}
+             AND id <> ALL(${waiting}::uuid[])
              AND (charging_since IS NULL
                   OR charging_since <= clock_timestamp() - ${CHARGE_LOCK_MS} * INTERVAL '1 millisecond')
            ORDER BY expires_at
            LIMIT ${BATCH}
              FOR UPDATE SKIP LOCKED`;
-        for (const purchase of due) await this.expireLocked(tx, purchase.id, 'Reservation expired');
+        for (const { id } of due) {
+          if (await this.payments.hasUnanswered(id)) {
+            waiting.push(id);
+          } else {
+            await this.expireLocked(tx, id, 'Reservation expired');
+            total++;
+          }
+        }
         return due.length;
       });
-      total += expired;
-      if (expired < BATCH) return total;
+      if (found < BATCH) return total;
+    }
+  }
+
+  /** Settles the purchases whose payment answer was lost, as the PSP says they ended. */
+  private async recoverLostCharges(): Promise<void> {
+    for (const { purchaseId, payerId } of await this.payments.unanswered(BATCH)) {
+      try {
+        const status = await this.settlement.recover(payerId, purchaseId);
+        if (status) this.logger.log(`Recovered a lost payment answer: ${purchaseId} ${status}`);
+      } catch (error) {
+        this.logger.warn(`Could not ask about the payment of ${purchaseId}: ${String(error)}`);
+        return; // the PSP is down: try again on the next sweep
+      }
     }
   }
 
@@ -124,32 +138,4 @@ export class PurchaseExpiryService implements OnModuleInit, OnApplicationBootstr
       });
     }
   }
-}
-
-/** Lock in the order: rows that reserve stock are always taken in this order. */
-export function lineKey(line: { listingId: string; variationId: string | null }): string {
-  return `${line.listingId}:${line.variationId ?? ''}`;
-}
-
-/**
- * Row lock on a purchase of this buyer for the rest of the transaction, or null.
- *
- * `charging_since` and `dbNow` are real database time, not the simulated clock: the
- * "one charge at a time" guard must not see a charge as abandoned because someone moved the
- * simulated clock forward while it was running.
- */
-export async function lockPurchase(
-  tx: Tx,
-  purchaseId: string,
-  buyerId: string,
-): Promise<LockedPurchase | null> {
-  const rows = await tx.$queryRaw<LockedPurchase[]>`
-    SELECT id, buyer_id AS "buyerId", status, source, total_minor AS "totalMinor", currency,
-           expires_at AS "expiresAt", max_installments AS "maxInstallments",
-           charging_since AS "chargingSince",
-           date_trunc('milliseconds', clock_timestamp()) AS "dbNow"
-      FROM ordering.purchases
-     WHERE id = ${purchaseId}::uuid AND buyer_id = ${buyerId}
-       FOR UPDATE`;
-  return rows[0] ?? null;
 }

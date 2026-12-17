@@ -385,7 +385,7 @@ model Order {
   variationId     String?   @map("variation_id") @db.Uuid
   /// Snapshot of the variation, e.g. "Color: Negro · Talla: 40".
   variationLabel  String?   @map("variation_label")
-  /// pending_payment | payment_rejected | paid | cancelled | refunded
+  /// pending_payment | payment_rejected | paid | pending_cancel | cancelled | refunded
   status          String
   title           String
   pictureUrl      String?   @map("picture_url")
@@ -399,6 +399,11 @@ model Order {
   shippingAddress Json      @map("shipping_address")
   paidAt          DateTime? @map("paid_at") @db.Timestamptz(3)
   refundedAt      DateTime? @map("refunded_at") @db.Timestamptz(3)
+  /// buyer | seller: who called off a paid order. Null if nobody did.
+  cancelledBy     String?   @map("cancelled_by")
+  /// One of the CANCEL_REASONS of who cancelled; null for sales cancelled before v0.5.
+  cancelReason    String?   @map("cancel_reason")
+  cancelledAt     DateTime? @map("cancelled_at") @db.Timestamptz(3)
   createdAt       DateTime  @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -410,6 +415,7 @@ model Order {
   @@index([packId])
   @@index([buyerId, createdAt])
   @@index([sellerId, createdAt])
+  @@index([status])
   @@map("orders")
   @@schema("ordering")
 }
@@ -688,6 +694,7 @@ model Shipment {
 
   @@index([status, nextEventAt])
   @@index([sellerId, createdAt])
+  @@index([buyerId, createdAt])
   @@map("shipments")
   @@schema("shipping")
 }

@@ -77,8 +77,7 @@ move the shared clock: they make the dispatched package older instead.
 
 ### TC-SHP-006 · Cancelled sales and packages
 
-- **Module:** ordering `POST /api/v1/orders/:id/refund`, shipping `removeOrder`,
-  `assertNotDispatched`
+- **Module:** ordering `POST /api/v1/orders/:id/cancel`, shipping `removeOrder`
 - **Objective:** Nobody ships a cancelled sale or cancels one already shipped.
 - **Preconditions:** a package with two sales; another with one, dispatched.
 - **Test data:** refunds by the seller.

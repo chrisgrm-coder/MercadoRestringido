@@ -44,6 +44,31 @@ describe('POST /v1/payments', () => {
   );
 
   it(
+    'finds the payments of a reference',
+    {
+      meta: {
+        validates:
+          'La tienda puede preguntarle al medio de pago qué cobros hizo para una compra, aunque no le haya llegado la respuesta.',
+      },
+    },
+    async () => {
+      const search = (query: string) =>
+        app.inject({ method: 'GET', url: `/v1/payments/search${query}` });
+      const paid = await app.inject({
+        method: 'POST',
+        url: '/v1/payments',
+        headers: { 'idempotency-key': 'key-search-1' },
+        payload: { ...charge('APRO'), externalReference: 'order-search' },
+      });
+      expect((await search('?externalReference=order-search')).json()).toEqual({
+        results: [paid.json()],
+      });
+      expect((await search('?externalReference=nobody')).json()).toEqual({ results: [] });
+      expect((await search('')).statusCode).toBe(400);
+    },
+  );
+
+  it(
     'replays the first response for a repeated idempotency key',
     {
       meta: {

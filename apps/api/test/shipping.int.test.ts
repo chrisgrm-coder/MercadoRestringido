@@ -308,13 +308,17 @@ describe('a package', () => {
       const [first, second] = purchase.packs[0]!.orders.map((o) => o.id);
       const { id } = (await orderOf(sellerA, first!)).shipment!;
 
-      expect((await call(sellerA, 'POST', `/orders/${first}/refund`)).status).toBe(200);
+      expect(
+        (await call(sellerA, 'POST', `/orders/${first}/cancel`, { reason: 'no_stock' })).status,
+      ).toBe(200);
       expect((await orderOf(buyer, first!)).shipment).toBeNull();
       const left = (await orderOf(buyer, second!)).shipment!;
       expect(left).toMatchObject({ id, status: 'handling' });
       expect(left.items.map((item) => item.orderId)).toEqual([second]);
 
-      expect((await call(sellerA, 'POST', `/orders/${second}/refund`)).status).toBe(200);
+      expect(
+        (await call(sellerA, 'POST', `/orders/${second}/cancel`, { reason: 'no_stock' })).status,
+      ).toBe(200);
       const row = await ctx.prisma.shipment.findUniqueOrThrow({ where: { id } });
       expect(row.status).toBe('cancelled');
       const dispatched = await call(sellerA, 'POST', `/shipments/${id}/dispatch`);
@@ -325,7 +329,9 @@ describe('a package', () => {
       const shipment = (await orderOf(sellerA, shippedOrder)).shipment!;
       await label(sellerA, shipment.id);
       await call(sellerA, 'POST', `/shipments/${shipment.id}/dispatch`);
-      const refused = await call(sellerA, 'POST', `/orders/${shippedOrder}/refund`);
+      const refused = await call(sellerA, 'POST', `/orders/${shippedOrder}/cancel`, {
+        reason: 'no_stock',
+      });
       expect(refused.status).toBe(409);
       expect(refused.body.code).toBe('order_already_shipped');
       expect((await orderOf(buyer, shippedOrder)).status).toBe('paid');

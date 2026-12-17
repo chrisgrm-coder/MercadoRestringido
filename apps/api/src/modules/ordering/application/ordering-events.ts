@@ -23,10 +23,17 @@ export interface OrderPaidPayload {
   saleFee: MoneyPayload;
 }
 
-/** The seller cancelled a paid order and the buyer got all of it back (same amounts). */
+/** A paid order was called off before shipping; its money is about to go back. */
+export const ORDER_CANCELLED = 'ordering.order_cancelled';
+
+/** The buyer got all of a cancelled order back (same amounts as when it was paid). */
 export const ORDER_REFUNDED = 'ordering.order_refunded';
 
-export type OrderRefundedPayload = OrderPaidPayload;
+export interface OrderCancelledPayload extends OrderPaidPayload {
+  cancelledBy: 'buyer' | 'seller';
+}
+
+export type OrderRefundedPayload = OrderCancelledPayload;
 
 /** A purchase was paid: one payment settled all its orders (the buyer's receipt). */
 export const PURCHASE_PAID = 'ordering.purchase_paid';

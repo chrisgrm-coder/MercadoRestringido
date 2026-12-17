@@ -27,7 +27,7 @@ transaction adds up to zero, and database triggers refuse unbalanced transaction
 
 ### TC-WAL-002 · A refund gives everything back, restocks and reverses the ledger, once
 
-- **Module:** ordering `POST /api/v1/orders/:id/refund` (seller), fake PSP refunds, wallet (on
+- **Module:** ordering `POST /api/v1/orders/:id/cancel` (seller, `no_stock`), fake PSP refunds, wallet (on
   `ordering.order_refunded`)
 - **Objective:** A full refund undoes the sale everywhere and is idempotent.
 - **Preconditions:** a paid order of 1 unit at COP 100,000 from a listing with stock 3, booked
@@ -45,7 +45,7 @@ transaction adds up to zero, and database triggers refuse unbalanced transaction
 
 ### TC-WAL-003 · Two clicks at once are one refund
 
-- **Module:** ordering `OrderRefundService` (row lock)
+- **Module:** ordering `OrderCancellationService` (row lock)
 - **Objective:** Concurrent refunds of one order never refund twice.
 - **Preconditions:** a paid order.
 - **Test data:** two refund requests in parallel.
@@ -60,22 +60,22 @@ transaction adds up to zero, and database triggers refuse unbalanced transaction
 - **Objective:** A purchase paid in one charge can be refunded per order, by its own seller only.
 - **Preconditions:** a cart purchase with one COP 50,000 item from seller A and one from seller
   B, paid with `APRO`.
-- **Test data:** refunds by A, by A on B's order, by the buyer on B's order, by B.
-- **Steps:** 1) A refunds their order. 2) A and the buyer try B's order. 3) B refunds theirs.
-- **Expected:** 200, payment still `approved` with `refundedMinor` = A's order total; 404 and
-  404; 200, payment `refunded` with `refundedMinor` = amount paid.
+- **Test data:** refunds by A, by A on B's order, by B.
+- **Steps:** 1) A refunds their order. 2) A tries B's order. 3) B refunds theirs.
+- **Expected:** 200, payment still `approved` with `refundedMinor` = A's order total; 404;
+  200, payment `refunded` with `refundedMinor` = amount paid.
 - **Priority / type:** P1 · negative · integration (security)
 - **Automated by:** `wallet.int` › `refunding a sale` ›
   `refunds one order of a multi-seller purchase without touching the other`
 
 ### TC-WAL-005 · Unpaid orders cannot be refunded
 
-- **Module:** ordering `OrderRefundService`
+- **Module:** ordering `OrderCancellationService`
 - **Objective:** Only paid orders can be refunded.
 - **Preconditions:** a placed, unpaid "Buy now" purchase.
 - **Test data:** its only order.
 - **Steps:** 1) The seller refunds it.
-- **Expected:** 409 `order_not_refundable`.
+- **Expected:** 409 `order_not_cancellable`.
 - **Priority / type:** P1 · negative · integration
 - **Automated by:** `wallet.int` › `refunding a sale` › `refuses orders that were not paid`
 
@@ -92,6 +92,19 @@ transaction adds up to zero, and database triggers refuse unbalanced transaction
 - **Automated by:** `wallet.int` › `the ledger, in the database` ›
   `rejects an unbalanced transaction and any change to past entries`
 
+### TC-WAL-012 · Cancelling while the PSP is down
+
+- **Module:** ordering `OrderCancellationService` (sweep), payments `FakePspGateway`
+- **Objective:** The cancellation stands and the money goes back by itself, once.
+- **Preconditions:** a paid order with its label printed; refunds fail.
+- **Test data:** the seller cancels, then the buyer too; two sweeps at once when the PSP is back.
+- **Steps:** 1) Cancel. 2) Dispatch. 3) Cancel again. 4) Sweep.
+- **Expected:** 200 `pending_cancel`; 409 `shipment_cancelled`; same order, cancelled by the
+  seller; then `refunded` once, the whole payment given back, units on sale again.
+- **Priority / type:** P1 · negative · integration
+- **Automated by:** `cancellation.int` › `cancelling a paid order` ›
+  `keeps the cancellation when the payment provider is down, and refunds once it is back`
+
 ## Ledger domain (unit)
 
 | ID         | Objective                                      | Test data → expected                                                                                                                       | Priority / type        | Automated by (`apps/api/src/modules/wallet/domain/ledger.test.ts` ›)                        |
@@ -107,7 +120,7 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
 
 ### TC-WAL-011 · Refund in the storefront
 
-- **Module:** web `components/account/refund-sale.tsx` on a sale's detail, `/account/wallet`
+- **Module:** web `components/account/cancel-order.tsx` on a sale's detail, `/account/wallet`
 - **Objective:** The seller refunds from "Ventas" after confirming, and the wallet shows both
   movements.
 - **Preconditions:** a paid sale of the signed-in seller.
@@ -117,16 +130,3 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
   pending amount goes back to 0.
 - **Priority / type:** P2 · positive · e2e
 - **Automated by:** Not automated (API covered by TC-WAL-002).
-
-### TC-WAL-012 · Refund while the PSP is down
-
-- **Module:** ordering `OrderRefundService`, payments `FakePspGateway`
-- **Objective:** A refund that cannot reach the PSP is refused cleanly and can be retried
-  without refunding twice.
-- **Preconditions:** a paid order; the fake PSP stopped.
-- **Test data:** two refund requests, before and after starting the PSP.
-- **Steps:** 1) Refund. 2) Start the PSP. 3) Refund again.
-- **Expected:** 502 `psp_unavailable`, order still `paid`, no ledger change; then 200 and one
-  refund.
-- **Priority / type:** P2 · negative · integration
-- **Automated by:** Not automated.

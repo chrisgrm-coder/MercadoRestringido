@@ -50,6 +50,8 @@ export abstract class PaymentGateway {
   abstract charge(request: ChargeRequest): Promise<ChargeResult>;
   /** Gives `amount` back to the buyer's card; returns the PSP's refund id. */
   abstract refund(request: RefundRequest): Promise<{ pspRefundId: string }>;
+  /** Every charge the PSP has for a purchase, whether its answer reached us or not. */
+  abstract findPayments(externalReference: string): Promise<ChargeResult[]>;
   /** Null when the PSP does not know the payment. */
   abstract getPayment(pspPaymentId: string): Promise<PspPayment | null>;
 }

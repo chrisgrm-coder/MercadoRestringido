@@ -356,7 +356,19 @@ Known limitations added in v0.3:
   - Not yet: failed deliveries and returns, weight and size, who pays for free shipping (nobody is
     charged), delivery estimate on the product page. The checkout summary is quoted to the default
     address and is corrected after choosing another one, before paying.
-- B. Post-sale statuses and cancellations (with KI-003 and KI-004).
+- ✅ B. Post-sale statuses and cancellations:
+  - `POST /orders/:id/cancel` `{ reason }` replaces `/refund`: the buyer or the seller, with a
+    reason of their own list, until the package ships. New order status `pending_cancel` while the
+    money is on its way; `OrderDto.cancellation` says who, why and when.
+  - The item leaves its package and goes back on sale before the refund is asked for, so an order
+    is never both shipped and refunded (KI-004). With the PSP down the refund is finished later.
+  - Charges whose answer was lost are looked up at the PSP (`GET /v1/payments/search`) before a
+    purchase expires or is replaced (KI-003). `PurchaseSettlementService` applies every outcome.
+  - `GET /orders?status=` (preparing, shipped, delivered, cancelled) and its filters in **Mis
+    compras** and **Mis ventas**. One badge combines payment, package and cancellation.
+  - E-mails: "No despaches: cancelaron la compra…" to the seller.
+  - Not yet: cancelling by itself a sale that is never dispatched, cancelling after it shipped
+    (returns), and the effect of cancellations on the seller's reputation (backlog).
 - C. Releasing the seller's money after the delivery, and withdrawals.
 - D. In-app notifications.
 - E. Messages after the sale.

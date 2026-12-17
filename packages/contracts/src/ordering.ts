@@ -3,15 +3,43 @@ import { MoneySchema } from './common.js';
 import { AddressInputSchema, AddressSchema } from './identity.js';
 import { ShipmentSchema, ShippingDestinationSchema } from './shipping.js';
 
-/** `refunded`: the seller cancelled the sale and the buyer got the whole order back. */
+/**
+ * - `cancelled`: never paid; its reservation ended.
+ * - `pending_cancel`: a paid order was cancelled and its money is on the way back.
+ * - `refunded`: a paid order was cancelled and the buyer got all of it back.
+ */
 export const OrderStatusSchema = z.enum([
   'pending_payment',
   'payment_rejected',
   'paid',
+  'pending_cancel',
   'cancelled',
   'refunded',
 ]);
 export type OrderStatus = z.infer<typeof OrderStatusSchema>;
+
+/** Why each side may cancel a paid order before it ships. */
+export const BUYER_CANCEL_REASONS = [
+  'changed_mind',
+  'wrong_item',
+  'found_better',
+  'late_dispatch',
+  'other',
+] as const;
+export const SELLER_CANCEL_REASONS = [
+  'no_stock',
+  'damaged',
+  'cannot_ship',
+  'buyer_request',
+  'other',
+] as const;
+
+/** The reason must be one of the caller's side: the API knows if they bought or sold it. */
+export const CancelOrderSchema = z.object({
+  reason: z.union([z.enum(BUYER_CANCEL_REASONS), z.enum(SELLER_CANCEL_REASONS)]),
+});
+export type CancelOrderInput = z.infer<typeof CancelOrderSchema>;
+export type CancelReason = CancelOrderInput['reason'];
 
 /**
  * - `pending_payment`: placed, stock reserved until `expiresAt`, not paid yet.
@@ -147,14 +175,28 @@ export const OrderSchema = z.object({
   createdAt: z.string(),
   paidAt: z.string().nullable(),
   refundedAt: z.string().nullable(),
+  /** Who called off the paid order, and why (null reason: cancelled before v0.5). */
+  cancellation: z
+    .object({
+      by: z.enum(['buyer', 'seller']),
+      reason: CancelOrderSchema.shape.reason.nullable(),
+      at: z.string(),
+    })
+    .nullable(),
   history: z.array(
     z.object({ status: OrderStatusSchema, note: z.string().nullable(), at: z.string() }),
   ),
 });
 export type OrderDto = z.infer<typeof OrderSchema>;
 
+/** Where an order is for its users: payment, package and cancellation combined. */
+export const OrderFilterSchema = z.enum(['preparing', 'shipped', 'delivered', 'cancelled']);
+export type OrderFilter = z.infer<typeof OrderFilterSchema>;
+
 export const OrderListQuerySchema = z.object({
   role: z.enum(['buyer', 'seller']).default('buyer'),
+  /** Without it, every order, the unpaid ones included. */
+  status: OrderFilterSchema.optional(),
 });
 export type OrderListQuery = z.infer<typeof OrderListQuerySchema>;
 

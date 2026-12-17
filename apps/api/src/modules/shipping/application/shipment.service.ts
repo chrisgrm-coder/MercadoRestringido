@@ -118,28 +118,41 @@ export class ShipmentService implements OnModuleInit, OnApplicationBootstrap {
     return new Map(rows.map((row) => [row.packId, toDto(row, now)]));
   }
 
-  /** A sale can be called off only while the seller still has the package. */
-  async assertNotDispatched(packId: string): Promise<void> {
-    const row = await this.prisma.client.shipment.findUnique({
-      where: { packId },
-      select: { dispatchedAt: true },
+  /** Latest packs of a buyer or seller whose package is in one of these statuses. */
+  async recentPacks(
+    userId: string,
+    role: 'buyer' | 'seller',
+    statuses: ShipmentStatus[],
+    limit: number,
+  ): Promise<string[]> {
+    const rows = await this.prisma.client.shipment.findMany({
+      where: {
+        ...(role === 'buyer' ? { buyerId: userId } : { sellerId: userId }),
+        status: { in: statuses },
+      },
+      select: { packId: true },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
     });
-    if (row?.dispatchedAt) {
-      throw new DomainProblem(
-        HttpStatus.CONFLICT,
-        'order_already_shipped',
-        'The package is already with the carrier: this sale can no longer be cancelled.',
-      );
-    }
+    return rows.map((row) => row.packId);
   }
 
-  /** Takes a cancelled sale out of its package; an empty package is cancelled. */
+  /**
+   * Takes a cancelled sale out of its package; an empty package is cancelled. Refused once the
+   * seller handed it over. The row lock makes dispatching wait, so it is one or the other.
+   */
   async removeOrder(tx: Tx, packId: string, orderId: string): Promise<void> {
     const [row] = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM shipping.shipments WHERE pack_id = ${packId}::uuid FOR UPDATE`;
     if (!row) return;
     const shipment = await tx.shipment.findUniqueOrThrow({ where: { id: row.id } });
-    if (shipment.dispatchedAt || shipment.status === 'cancelled') return;
+    if (shipment.dispatchedAt) {
+      throw new DomainProblem(
+        HttpStatus.CONFLICT,
+        'order_already_shipped',
+        'The package is already with the carrier: this order can no longer be cancelled.',
+      );
+    }
     const items = (shipment.items as ShipmentItem[]).filter((item) => item.orderId !== orderId);
     if (items.length > 0) {
       await tx.shipment.update({ where: { id: row.id }, data: { items } });

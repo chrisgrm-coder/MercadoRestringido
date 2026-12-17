@@ -42,7 +42,8 @@ const API_CODES = [
   'checkout_expired',
   'payment_in_progress',
   'installments_not_available',
-  'order_not_refundable',
+  'order_not_cancellable',
+  'invalid_cancel_reason',
 ];
 
 describe('es-CO dictionary', () => {

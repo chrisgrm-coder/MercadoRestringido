@@ -52,7 +52,7 @@ describe('catalog (public)', () => {
 
       const page = await ctx.http.inject({
         method: 'GET',
-        url: '/api/v1/listings?category=test-root',
+        url: '/api/v1/listings?category=test-root&sort=newest',
       });
       expect(page.statusCode).toBe(200);
       expect(page.json().items.map((i: { id: string }) => i.id)).toContain(listingId);

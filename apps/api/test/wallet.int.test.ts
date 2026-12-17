@@ -38,8 +38,9 @@ async function walletOf(user: TestUser): Promise<WalletDto> {
 function refund(user: TestUser, orderId: string) {
   return ctx.http.inject({
     method: 'POST',
-    url: `/api/v1/orders/${orderId}/refund`,
+    url: `/api/v1/orders/${orderId}/cancel`,
     headers: { cookie: user.cookie, 'idempotency-key': randomUUID() },
+    payload: { reason: 'no_stock' },
   });
 }
 
@@ -232,9 +233,8 @@ describe('refunding a sale', () => {
       expect(payment.status).toBe('approved');
       expect(payment.refundedMinor).toBe(BigInt(orderOf(sellerA.id).total.amount));
 
-      // Only its own seller can refund an order.
+      // Another seller of the same purchase cannot cancel it.
       expect((await refund(sellerA, orderOf(sellerB.id).id)).statusCode).toBe(404);
-      expect((await refund(buyer, orderOf(sellerB.id).id)).statusCode).toBe(404);
 
       expect((await refund(sellerB, orderOf(sellerB.id).id)).statusCode).toBe(200);
       const after = await ctx.prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
@@ -252,7 +252,7 @@ describe('refunding a sale', () => {
       const purchase = (await buyNow(ctx, buyer, { listingId })).json<PurchaseDto>();
       const res = await refund(seller, purchase.packs[0]!.orders[0]!.id);
       expect(res.statusCode).toBe(409);
-      expect(res.json()).toMatchObject({ code: 'order_not_refundable' });
+      expect(res.json()).toMatchObject({ code: 'order_not_cancellable' });
     },
   );
 });

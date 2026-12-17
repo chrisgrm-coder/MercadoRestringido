@@ -6,8 +6,10 @@ import { emailTemplates } from '../../../shared/i18n/emails.js';
 import { Mailer } from '../../../shared/mail/mailer.js';
 import { IdentityReader } from '../../identity/index.js';
 import {
+  ORDER_CANCELLED,
   ORDER_PAID,
   ORDER_REFUNDED,
+  type OrderCancelledPayload,
   type OrderPaidPayload,
   type OrderRefundedPayload,
   PURCHASE_PAID,
@@ -16,13 +18,15 @@ import {
 
 /**
  * Emails after a payment: one receipt to the buyer per purchase, and one "¡Vendiste!" to the
- * seller per order. And one to the buyer when a seller cancels and refunds an order. Runs asynchronously through the outbox + event bus, so a slow or failing
- * inbox never blocks or undoes the payment.
+ * seller per order. After a cancellation, "do not ship it" to the seller if the buyer cancelled,
+ * and one to the buyer once the money is back. Runs asynchronously through the outbox + event
+ * bus, so a slow or failing inbox never blocks or undoes the payment.
  */
 @Injectable()
 export class OrderPaidNotifier implements OnModuleInit {
   static readonly SELLER_HANDLER = 'ordering.order_paid_emails';
   static readonly BUYER_HANDLER = 'ordering.purchase_paid_email';
+  static readonly CANCEL_HANDLER = 'ordering.order_cancelled_email';
   static readonly REFUND_HANDLER = 'ordering.order_refunded_email';
 
   constructor(
@@ -59,11 +63,35 @@ export class OrderPaidNotifier implements OnModuleInit {
       },
     );
 
+    this.bus.subscribe<OrderCancelledPayload>(
+      ORDER_CANCELLED,
+      OrderPaidNotifier.CANCEL_HANDLER,
+      async (event) => {
+        const { orderId, buyerId, sellerId, title, quantity, cancelledBy } = event.payload;
+        if (cancelledBy !== 'buyer') return; // the seller knows: they did it
+        const [seller, buyers] = await Promise.all([
+          this.identity.contact(sellerId),
+          this.identity.publicProfiles([buyerId]),
+        ]);
+        if (!seller) return;
+        await this.mailer.send({
+          to: seller.email,
+          ...emails.saleCancelled({
+            name: seller.name,
+            title,
+            quantity,
+            buyerNickname: buyers.get(buyerId)?.nickname,
+            orderId,
+          }),
+        });
+      },
+    );
+
     this.bus.subscribe<OrderRefundedPayload>(
       ORDER_REFUNDED,
       OrderPaidNotifier.REFUND_HANDLER,
       async (event) => {
-        const { orderId, buyerId, sellerId, title, total } = event.payload;
+        const { orderId, buyerId, sellerId, title, total, cancelledBy } = event.payload;
         const [buyer, sellers] = await Promise.all([
           this.identity.contact(buyerId),
           this.identity.publicProfiles([sellerId]),
@@ -76,6 +104,7 @@ export class OrderPaidNotifier implements OnModuleInit {
             title,
             amount: this.format(total),
             sellerNickname: sellers.get(sellerId)?.nickname,
+            cancelledBy,
             orderId,
           }),
         });

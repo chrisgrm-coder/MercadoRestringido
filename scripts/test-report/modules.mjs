@@ -31,6 +31,8 @@ const INTEGRATION = {
   search: 'search',
   'seller-listings': 'catalog',
   shipping: 'shipping',
+  cancellation: 'ordering',
+  'payment-recovery': 'payments',
   wallet: 'wallet',
 };
 

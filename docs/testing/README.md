@@ -167,14 +167,14 @@ pnpm --filter @mr/e2e exec playwright show-report
 | Search (`TC-SRC`)     |    40 |        37 |             3 |   15 |          21 |   1 |
 | Selling (`TC-SEL`)    |    42 |        42 |             0 |   24 |          17 |   1 |
 | Cart (`TC-CRT`)       |    20 |        19 |             1 |    9 |           9 |   1 |
-| Ordering (`TC-ORD`)   |    47 |        43 |             4 |   17 |          24 |   2 |
-| Payments (`TC-PAY`)   |    13 |        12 |             1 |    2 |          10 |   0 |
-| Fake PSP (`TC-PSP`)   |    14 |        13 |             1 |   13 |           0 |   0 |
-| Wallet (`TC-WAL`)     |    12 |        10 |             2 |    4 |           6 |   0 |
+| Ordering (`TC-ORD`)   |    51 |        47 |             4 |   17 |          28 |   2 |
+| Payments (`TC-PAY`)   |    16 |        15 |             1 |    2 |          13 |   0 |
+| Fake PSP (`TC-PSP`)   |    15 |        14 |             1 |   14 |           0 |   0 |
+| Wallet (`TC-WAL`)     |    12 |        11 |             1 |    4 |           7 |   0 |
 | Shipping (`TC-SHP`)   |    16 |        15 |             1 |    9 |           6 |   0 |
 | Questions (`TC-QNA`)  |    11 |         7 |             4 |    2 |           4 |   1 |
 | Storefront (`TC-WEB`) |    14 |        14 |             0 |    8 |           0 |   6 |
-| **Total**             |   302 |       280 |            22 |  140 |         124 |  16 |
+| **Total**             |   310 |       289 |            21 |  141 |         132 |  16 |
 
 A case can be checked by more than one level; the level columns count the main automated test.
 Retired cases (TC-ORD-014, TC-ORD-017, TC-ORD-018) and TC-ORD-020, now covered by TC-PAY-001, are not
@@ -192,7 +192,6 @@ Behaviour that exists in the code but no test checks, most important first. Each
 | TC-ORD-026 | `addressId` and `newAddress` together, or neither, answer 422                | P2       |
 | TC-ORD-028 | Buying with a saved address (`addressId`)                                    | P2       |
 | TC-WAL-011 | Refund from the storefront and the wallet page                               | P2       |
-| TC-WAL-012 | Refund while the PSP is down (502, retry refunds once)                       | P2       |
 | TC-SHP-016 | Printing, dispatching and tracking from the browser (v0.5 E2E block)         | P2       |
 | TC-SRC-037 | Meilisearch down answers 503 `search_unavailable` (the API still starts)     | P2       |
 | TC-QNA-009 | Asking on a listing that is not active answers 409 `listing_unavailable`     | P2       |
