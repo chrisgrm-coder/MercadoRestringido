@@ -375,37 +375,39 @@ model Pack {
 /// One item of a purchase (a listing, or one variation of it). Title, price and address are
 /// copied at purchase time. `shippingMinor` is this order's share of its pack's shipping.
 model Order {
-  id              String    @id @default(uuid(7)) @db.Uuid
-  purchaseId      String    @map("purchase_id") @db.Uuid
-  packId          String    @map("pack_id") @db.Uuid
-  buyerId         String    @map("buyer_id")
-  sellerId        String    @map("seller_id")
-  listingId       String    @map("listing_id") @db.Uuid
+  id                  String    @id @default(uuid(7)) @db.Uuid
+  purchaseId          String    @map("purchase_id") @db.Uuid
+  packId              String    @map("pack_id") @db.Uuid
+  buyerId             String    @map("buyer_id")
+  sellerId            String    @map("seller_id")
+  listingId           String    @map("listing_id") @db.Uuid
   /// The bought variation, if the listing has variations (catalog.listing_variations by id).
-  variationId     String?   @map("variation_id") @db.Uuid
+  variationId         String?   @map("variation_id") @db.Uuid
   /// Snapshot of the variation, e.g. "Color: Negro · Talla: 40".
-  variationLabel  String?   @map("variation_label")
+  variationLabel      String?   @map("variation_label")
   /// pending_payment | payment_rejected | paid | pending_cancel | cancelled | refunded
-  status          String
-  title           String
-  pictureUrl      String?   @map("picture_url")
-  unitPriceMinor  BigInt    @map("unit_price_minor")
-  quantity        Int
-  shippingMinor   BigInt    @map("shipping_minor")
-  totalMinor      BigInt    @map("total_minor")
+  status              String
+  title               String
+  pictureUrl          String?   @map("picture_url")
+  unitPriceMinor      BigInt    @map("unit_price_minor")
+  quantity            Int
+  shippingMinor       BigInt    @map("shipping_minor")
+  totalMinor          BigInt    @map("total_minor")
   /// The marketplace's fee on this sale (all units), fixed when the order was placed.
-  saleFeeMinor    BigInt    @default(0) @map("sale_fee_minor")
-  currency        String
-  shippingAddress Json      @map("shipping_address")
-  paidAt          DateTime? @map("paid_at") @db.Timestamptz(3)
-  refundedAt      DateTime? @map("refunded_at") @db.Timestamptz(3)
-  /// buyer | seller: who called off a paid order. Null if nobody did.
-  cancelledBy     String?   @map("cancelled_by")
-  /// One of the CANCEL_REASONS of who cancelled; null for sales cancelled before v0.5.
-  cancelReason    String?   @map("cancel_reason")
-  cancelledAt     DateTime? @map("cancelled_at") @db.Timestamptz(3)
-  createdAt       DateTime  @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  saleFeeMinor        BigInt    @default(0) @map("sale_fee_minor")
+  /// What the seller pays for shipping when it is free for the buyer (its share of the pack's).
+  sellerShippingMinor BigInt    @default(0) @map("seller_shipping_minor")
+  currency            String
+  shippingAddress     Json      @map("shipping_address")
+  paidAt              DateTime? @map("paid_at") @db.Timestamptz(3)
+  refundedAt          DateTime? @map("refunded_at") @db.Timestamptz(3)
+  /// buyer | seller | system (never dispatched): who called off a paid order, if anybody.
+  cancelledBy         String?   @map("cancelled_by")
+  /// One of the CANCEL_REASONS of who cancelled, or not_dispatched; null before v0.5.
+  cancelReason        String?   @map("cancel_reason")
+  cancelledAt         DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  createdAt           DateTime  @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   purchase Purchase             @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   pack     Pack                 @relation(fields: [packId], references: [id], onDelete: Cascade)
@@ -529,9 +531,9 @@ model Refund {
 /// Append-only: rows are never updated or deleted; a refund is a new, reversing transaction.
 model LedgerTransaction {
   id          String        @id @default(uuid(7)) @db.Uuid
-  /// sale | refund
+  /// sale | refund | release | withdrawal | withdrawal_returned
   type        String
-  /// What caused it (the order id): one transaction per type and reference.
+  /// What caused it (the order or withdrawal id): one transaction per type and reference.
   reference   String
   description String
   currency    String
@@ -548,7 +550,8 @@ model LedgerTransaction {
 model LedgerEntry {
   id            String            @id @default(uuid(7)) @db.Uuid
   transactionId String            @map("transaction_id") @db.Uuid
-  /// psp_clearing, platform:fees, shipping:payable, seller:<id>:pending, seller:<id>:available
+  /// psp_clearing, platform:fees, shipping:payable, shipping:payable:seller,
+  /// seller:<id>:pending, seller:<id>:available
   account       String
   amountMinor   BigInt            @map("amount_minor")
   currency      String
@@ -558,6 +561,62 @@ model LedgerEntry {
   @@index([account, createdAt])
   @@index([transactionId])
   @@map("ledger_entries")
+  @@schema("wallet")
+}
+
+/// When the money of a delivered sale becomes available. The amount is read from the ledger.
+model MoneyRelease {
+  orderId    String    @id @map("order_id") @db.Uuid
+  sellerId   String    @map("seller_id")
+  /// Simulated clock.
+  releaseAt  DateTime  @map("release_at") @db.Timestamptz(3)
+  releasedAt DateTime? @map("released_at") @db.Timestamptz(3)
+
+  @@index([releasedAt, releaseAt])
+  @@index([sellerId, releasedAt])
+  @@map("releases")
+  @@schema("wallet")
+}
+
+/// Where a seller withdraws to: one (simulated) account each.
+model BankAccount {
+  userId         String   @id @map("user_id")
+  bank           String
+  /// savings | checking
+  type           String
+  /// Never leaves the API: it only shows the last four digits.
+  number         String
+  holderName     String   @map("holder_name")
+  documentNumber String   @map("document_number")
+  updatedAt      DateTime @map("updated_at") @db.Timestamptz(3)
+
+  @@map("bank_accounts")
+  @@schema("wallet")
+}
+
+/// Money sent to a seller's bank account. The account is copied, so a retry pays the same one.
+model Withdrawal {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  sellerId       String    @map("seller_id")
+  amountMinor    BigInt    @map("amount_minor")
+  currency       String
+  /// processing | paid | rejected (the money went back to the balance)
+  status         String
+  statusDetail   String?   @map("status_detail")
+  idempotencyKey String    @map("idempotency_key")
+  bank           String
+  accountType    String    @map("account_type")
+  accountNumber  String    @map("account_number")
+  holderName     String    @map("holder_name")
+  documentNumber String    @map("document_number")
+  pspPayoutId    String?   @map("psp_payout_id")
+  createdAt      DateTime  @map("created_at") @db.Timestamptz(3)
+  resolvedAt     DateTime? @map("resolved_at") @db.Timestamptz(3)
+
+  @@unique([sellerId, idempotencyKey])
+  @@index([sellerId, createdAt])
+  @@index([status])
+  @@map("withdrawals")
   @@schema("wallet")
 }
 

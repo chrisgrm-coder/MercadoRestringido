@@ -666,6 +666,20 @@ refund is on its way the order is `pending_cancel`, then `refunded`. The money s
 - **Automated by:** `cancellation.int` › `order lists by status` ›
   `filters purchases and sales by where they are`
 
+### TC-ORD-056 · Sales nobody dispatches are cancelled
+
+- **Module:** ordering `OrderCancellationService.cancelNotDispatched`, shipping `givenUpOrders`
+- **Objective:** The buyer's money is never stuck with a seller who does not ship.
+- **Preconditions:** three paid orders: 20 days past the deadline, 1 day past it, and one
+  dispatched.
+- **Test data:** two sweeps at once.
+- **Steps:** 1) Sweep. 2) Read the orders.
+- **Expected:** only the first is `refunded`, once, with `cancellation`
+  `{ by: 'system', reason: 'not_dispatched' }`; its stock is back; each side gets its e-mail.
+- **Priority / type:** P1 · positive · integration
+- **Automated by:** `cancellation.int` › `sales nobody dispatches` ›
+  `are cancelled long after their deadline, with the money back`
+
 ## Charges whose answer was lost (v0.5)
 
 ### TC-PAY-014 · Found at the PSP: paid, not expired
@@ -707,18 +721,17 @@ refund is on its way the order is `pending_cancel`, then `refunded`. The money s
 - **Automated by:** `recovery.int` › `a charge whose answer was lost` ›
   `is not charged again when the buyer starts the checkout over`
 
-### TC-PAY-013 · Pending payments survive a PSP restart
+### TC-PAY-013 · Payments survive a PSP restart
 
-- **Module:** `apps/fake-psp` (payments live in memory)
-- **Objective:** A `CONT` payment still settles after the fake PSP restarts.
-- **Preconditions:** a pending payment; restart the fake PSP.
-- **Test data:** none.
-- **Steps:** 1) Restart. 2) Wait `FAKE_PSP_PENDING_SECONDS`.
-- **Expected (design gap):** today the PSP forgets the payment, and the purchase stays
-  `payment_pending` with its stock reserved. Known limitation of v0.4 (`docs/plan.md`); this
-  case documents it until the PSP keeps its state.
-- **Priority / type:** P3 · negative · manual
-- **Automated by:** Not automated.
+- **Module:** `apps/fake-psp` (`stateFile`)
+- **Objective:** After a restart, charges can be refunded, replayed and settled.
+- **Preconditions:** an `APRO` and a `CONT` payment; the fake PSP restarts with its state file.
+- **Test data:** the same idempotency key; a full refund.
+- **Steps:** 1) Replay the charge. 2) Refund it. 3) Wait for the pending one.
+- **Expected:** the same payment id; 201; the pending payment ends `approved`.
+- **Priority / type:** P2 · regression · unit
+- **Automated by:** `server.test.ts` › `restarting with a state file` ›
+  `remembers payments, can refund them and settles the pending ones`
 
 ## Fake PSP (`TC-PSP`)
 
@@ -739,6 +752,7 @@ refund is on its way the order is `pending_cancel`, then `refunded`. The money s
 | TC-PSP-013 | A repeated refund key replays                | same key twice → 200, same id, refunded once                                                                    | P1 · regression · unit | `server.test.ts` › `POST /v1/payments/:id/refunds` › `replays a repeated key instead of refunding twice`                      |
 | TC-PSP-014 | Only approved payments can be refunded       | rejected payment → 409                                                                                          | P2 · negative · unit   | `server.test.ts` › `POST /v1/payments/:id/refunds` › `refuses payments that were not approved`                                |
 | TC-PSP-015 | Payments found by reference                  | `search?externalReference=` → its payments; unknown → none; missing → 400                                       | P2 · positive · unit   | `server.test.ts` › `POST /v1/payments` › `finds the payments of a reference`                                                  |
+| TC-PSP-016 | Payouts to a bank account                    | same key twice → one payout; account ending in 0000 → `rejected`; short account → 400                           | P1 · positive · unit   | `server.test.ts` › `POST /v1/payouts` › `pays once per key and refuses accounts ending in 0000`                               |
 
 Preconditions: none (`buildServer` with Fastify `inject`, or the pure `outcomeFor`). The webhook
 cases start a local Fastify receiver on a random port.

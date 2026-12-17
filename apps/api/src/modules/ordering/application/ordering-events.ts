@@ -1,3 +1,5 @@
+import type { CancelledBy } from '@mr/contracts';
+
 export interface MoneyPayload {
   amount: string;
   currency: string;
@@ -21,6 +23,8 @@ export interface OrderPaidPayload {
   shipping: MoneyPayload;
   /** The marketplace's fee, fixed when the order was placed. */
   saleFee: MoneyPayload;
+  /** What the seller pays for shipping that is free for the buyer. */
+  sellerShipping: MoneyPayload;
 }
 
 /** A paid order was called off before shipping; its money is about to go back. */
@@ -30,7 +34,7 @@ export const ORDER_CANCELLED = 'ordering.order_cancelled';
 export const ORDER_REFUNDED = 'ordering.order_refunded';
 
 export interface OrderCancelledPayload extends OrderPaidPayload {
-  cancelledBy: 'buyer' | 'seller';
+  cancelledBy: CancelledBy;
 }
 
 export type OrderRefundedPayload = OrderCancelledPayload;

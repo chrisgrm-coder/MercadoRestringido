@@ -221,7 +221,11 @@ export const ListingTypeQuoteSchema = z.object({
 });
 export type ListingTypeQuoteDto = z.infer<typeof ListingTypeQuoteSchema>;
 
-export const ListingTypeQuotesSchema = z.object({ items: z.array(ListingTypeQuoteSchema) });
+export const ListingTypeQuotesSchema = z.object({
+  items: z.array(ListingTypeQuoteSchema),
+  /** At this price shipping is free for the buyer and the seller pays it, by destination. */
+  sellerShipping: z.object({ min: MoneySchema, max: MoneySchema }).nullable(),
+});
 export type ListingTypeQuotesDto = z.infer<typeof ListingTypeQuotesSchema>;
 
 /** GET /api/v1/categories/:id/attributes: what the listing form asks for in a leaf category. */
@@ -328,6 +332,8 @@ export const SellerListingSchema = z.object({
   /** Fee and net amount per unit at the current price. */
   fee: MoneySchema,
   net: MoneySchema,
+  /** One unit ships for free, so the seller also pays the shipping. */
+  freeShipping: z.boolean(),
   /** With variations, stock is edited per variation. */
   variations: z.array(
     z.object({ id: z.string(), label: z.string(), availableQuantity: z.number().int() }),

@@ -1,12 +1,47 @@
 import { Money } from '@mr/money';
 import {
   deliveryEstimate,
+  dispatchGivenUpAt,
   isFreeShipping,
   missingForFreeShipping,
+  sellerShippingFor,
   shippingFor,
 } from './shipping.js';
 
 describe('simulated shipping', () => {
+  it(
+    'charges the seller for what is free for the buyer',
+    {
+      meta: {
+        validates:
+          'Desde $ 79.900 el envío lo paga el vendedor, con la misma tarifa de la zona; por debajo, no paga nada.',
+      },
+    },
+    () => {
+      const at = (major: string, zone: 'local' | 'remote') =>
+        sellerShippingFor(Money.fromMajor(major, 'COP'), zone).toMajorString();
+      expect(at('79899', 'remote')).toBe('0.00');
+      expect(at('79900', 'local')).toBe('9900.00');
+      expect(at('79900', 'remote')).toBe('29900.00');
+    },
+  );
+
+  it(
+    'gives a sale up three business days after its dispatch deadline',
+    {
+      meta: {
+        validates:
+          'Una venta sin despachar se da por perdida tres días hábiles después de su plazo, sin contar fines de semana.',
+      },
+    },
+    () => {
+      // Deadline: end of Thursday 17 in Colombia; Friday, Monday and Tuesday 22 count.
+      expect(dispatchGivenUpAt(new Date('2026-12-18T04:59:59.999Z')).toISOString()).toBe(
+        '2026-12-23T04:59:59.999Z',
+      );
+    },
+  );
+
   it(
     'charges the local rate below the threshold and nothing from it on',
     {

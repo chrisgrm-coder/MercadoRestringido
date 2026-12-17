@@ -39,7 +39,7 @@ export class CatalogController {
   async listingTypes(
     @Query(new ZodPipe(ListingTypeQuoteQuerySchema)) query: ListingTypeQuoteQuery,
   ): Promise<ListingTypeQuotesDto> {
-    return { items: await this.fees.quote(query.categoryId, query.price) };
+    return this.fees.quote(query.categoryId, query.price);
   }
 
   @Get('listings/:id')

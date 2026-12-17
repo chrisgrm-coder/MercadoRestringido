@@ -31,6 +31,7 @@ export default async function setup(): Promise<() => Promise<void>> {
                catalog.attributes, catalog.categories,
                ordering.order_status_history, ordering.orders, payments.payments,
                payments.refunds, shipping.shipment_events, shipping.shipments, wallet.ledger_entries, wallet.ledger_transactions,
+               wallet.releases, wallet.bank_accounts, wallet.withdrawals,
                search.listing_documents, questions.questions,
                platform.outbox_events, platform.processed_events, platform.sim_clock CASCADE;
       DROP SCHEMA IF EXISTS pgboss CASCADE;

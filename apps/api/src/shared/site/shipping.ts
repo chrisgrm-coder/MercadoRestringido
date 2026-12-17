@@ -18,6 +18,9 @@ export const SHIPPING_RATES: Partial<
 /** Business days a seller has to hand a paid package over to the carrier. */
 export const HANDLING_BUSINESS_DAYS = 2;
 
+/** Business days past that deadline after which a sale nobody dispatched is cancelled. */
+export const DISPATCH_GRACE_BUSINESS_DAYS = 3;
+
 /** Business days a package travels. */
 export const TRANSIT_BUSINESS_DAYS: Record<ShippingZone, number> = {
   local: 1,
@@ -42,6 +45,27 @@ export function shippingFor(subtotal: Money, zone: ShippingZone): Money {
   return missingForFreeShipping(subtotal)
     ? Money.fromMajor(ratesFor(subtotal.currency).byZone[zone], subtotal.currency)
     : Money.zero(subtotal.currency);
+}
+
+/** Free shipping is free for the buyer only: from the threshold, the seller pays the rate. */
+export function sellerShippingFor(subtotal: Money, zone: ShippingZone): Money {
+  return isFreeShipping(subtotal)
+    ? Money.fromMajor(ratesFor(subtotal.currency).byZone[zone], subtotal.currency)
+    : Money.zero(subtotal.currency);
+}
+
+/** The cheapest and the dearest zone: what free shipping may cost a seller. */
+export function shippingRateRange(currency: CurrencyCode): { min: Money; max: Money } {
+  const { byZone } = ratesFor(currency);
+  return {
+    min: Money.fromMajor(byZone.local, currency),
+    max: Money.fromMajor(byZone.remote, currency),
+  };
+}
+
+/** From when a package that was never handed over gets its sales cancelled. */
+export function dispatchGivenUpAt(handlingDeadline: Date): Date {
+  return endOfBusinessDay(handlingDeadline, DISPATCH_GRACE_BUSINESS_DAYS);
 }
 
 /** What is left to add to a subtotal for free shipping; null once it ships for free. */

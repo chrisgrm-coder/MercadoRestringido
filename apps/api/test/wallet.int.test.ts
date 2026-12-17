@@ -77,7 +77,9 @@ describe('the seller wallet', () => {
     async () => {
       const { seller, buyer, orderId, order } = await paidSale({ quantity: 2 });
       expect(order.saleFeeMinor).toBeGreaterThan(0n);
-      const net = 20_000_000n - order.saleFeeMinor;
+      // $ 200.000 ship for free: the seller pays the $ 9.900 of the local zone.
+      expect(order.sellerShippingMinor).toBe(990_000n);
+      const net = 20_000_000n - order.saleFeeMinor - 990_000n;
 
       const wallet = await waitFor(async () => {
         const w = await walletOf(seller);
@@ -88,12 +90,15 @@ describe('the seller wallet', () => {
       expect(wallet.movements[0]).toMatchObject({
         type: 'sale',
         orderId,
-        gross: { amount: '20000000' },
-        fee: { amount: (-order.saleFeeMinor).toString() },
+        breakdown: {
+          gross: { amount: '20000000' },
+          fee: { amount: (-order.saleFeeMinor).toString() },
+          shipping: { amount: '-990000' },
+        },
         net: { amount: net.toString() },
       });
 
-      // The seller sees the fee on the sale; the buyer does not.
+      // The seller sees the fee and the shipping on the sale; the buyer does not.
       const asSeller = await ctx.http.inject({
         url: `/api/v1/orders/${orderId}`,
         headers: { cookie: seller.cookie },
@@ -107,6 +112,8 @@ describe('the seller wallet', () => {
         headers: { cookie: buyer.cookie },
       });
       expect(asBuyer.json<OrderDto>().saleFee).toBeNull();
+      expect(asSeller.json<OrderDto>().sellerShipping?.amount).toBe('990000');
+      expect(asBuyer.json<OrderDto>().sellerShipping).toBeNull();
 
       // Double entry: everything ever booked adds up to zero.
       expect(await ledgerSum()).toBe(0n);
@@ -151,8 +158,11 @@ describe('refunding a sale', () => {
       expect(wallet.pending.amount).toBe('0');
       expect(wallet.movements[0]).toMatchObject({
         type: 'refund',
-        gross: { amount: '-10000000' },
-        fee: { amount: order.saleFeeMinor.toString() },
+        breakdown: {
+          gross: { amount: '-10000000' },
+          fee: { amount: order.saleFeeMinor.toString() },
+          shipping: { amount: '990000' },
+        },
       });
       expect(await ledgerSum()).toBe(0n);
 

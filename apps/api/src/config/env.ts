@@ -40,6 +40,8 @@ export const EnvSchema = z.object({
   STORAGE_DIR: z.string().min(1).optional(),
   /** How long placing a purchase reserves its stock while it waits for payment (simulated time). */
   CHECKOUT_RESERVATION_MINUTES: z.coerce.number().int().min(1).max(1440).default(30),
+  /** Days after a delivery until the seller can withdraw its money (simulated time). */
+  MONEY_RELEASE_DAYS: z.coerce.number().int().min(0).max(60).default(3),
   /** Base URL of the simulated payment provider (apps/fake-psp). */
   FAKE_PSP_URL: z.url().default('http://127.0.0.1:4100'),
   /** Shared with the fake PSP: verifies the `x-signature` of its webhooks. */

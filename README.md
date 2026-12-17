@@ -147,7 +147,12 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
 3. The simulated carrier moves the package by itself. To see it arrive, advance the clock with
    `POST /api/v1/system/clock/advance` `{ "byDays": 3 }` (more for far zones: remote ones take
    8 business days) and reload the purchase: it shows every step and **Entregado**. The clock
-   is shared: deadlines and reservations of everything else move too.
+   is shared: deadlines and reservations of everything else move too, and sales nobody dispatched
+   are cancelled 3 business days after their deadline.
+4. **Mi dinero** of the seller announces when that sale is released: 3 days after the delivery
+   (`MONEY_RELEASE_DAYS`). Advance the clock again and it becomes **Disponible**.
+5. Withdraw it with **Retirar**. `seller1` has a bank account; the others add one first (invent
+   the data). An account number ending in `0000` is rejected and the money comes back.
 
 Demo users (password `Password123!`, all emails verified):
 

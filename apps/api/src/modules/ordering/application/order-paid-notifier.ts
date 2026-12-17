@@ -18,7 +18,7 @@ import {
 
 /**
  * Emails after a payment: one receipt to the buyer per purchase, and one "¡Vendiste!" to the
- * seller per order. After a cancellation, "do not ship it" to the seller if the buyer cancelled,
+ * seller per order. After a cancellation, "do not ship it" to the seller unless they cancelled,
  * and one to the buyer once the money is back. Runs asynchronously through the outbox + event
  * bus, so a slow or failing inbox never blocks or undoes the payment.
  */
@@ -68,7 +68,7 @@ export class OrderPaidNotifier implements OnModuleInit {
       OrderPaidNotifier.CANCEL_HANDLER,
       async (event) => {
         const { orderId, buyerId, sellerId, title, quantity, cancelledBy } = event.payload;
-        if (cancelledBy !== 'buyer') return; // the seller knows: they did it
+        if (cancelledBy === 'seller') return; // they know: they did it
         const [seller, buyers] = await Promise.all([
           this.identity.contact(sellerId),
           this.identity.publicProfiles([buyerId]),
@@ -81,6 +81,7 @@ export class OrderPaidNotifier implements OnModuleInit {
             title,
             quantity,
             buyerNickname: buyers.get(buyerId)?.nickname,
+            cancelledBy,
             orderId,
           }),
         });

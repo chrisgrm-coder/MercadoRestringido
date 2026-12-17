@@ -4,9 +4,12 @@ import {
   Injectable,
   Logger,
   type OnApplicationBootstrap,
+  type OnModuleInit,
 } from '@nestjs/common';
 import {
   BUYER_CANCEL_REASONS,
+  type CancellationReason,
+  type CancelledBy,
   type CancelReason,
   type OrderDto,
   SELLER_CANCEL_REASONS,
@@ -15,6 +18,9 @@ import type { Order } from '@mr/db';
 import { isCurrencyCode, Money } from '@mr/money';
 import { ENV, type Env } from '../../../config/env.js';
 import { Clock } from '../../../shared/clock/clock.js';
+import { CLOCK_ADVANCED } from '../../../shared/clock/sim-clock.service.js';
+import type { Tx } from '../../../shared/events/domain-event.js';
+import { EventBus } from '../../../shared/events/event-bus.service.js';
 import { OutboxService } from '../../../shared/events/outbox.service.js';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PgBossService } from '../../../shared/jobs/pg-boss.service.js';
@@ -35,8 +41,8 @@ const REFUND_QUEUE = 'ordering.finish-cancellations';
 const BATCH = 50;
 
 /**
- * The buyer or the seller calls off a paid order that has not shipped; the buyer gets the whole
- * order back (items and shipping).
+ * The buyer or the seller calls off a paid order that has not shipped, or nobody dispatched it
+ * and the marketplace does; the buyer gets the whole order back (items and shipping).
  *
  * 1. One transaction cancels it: the item leaves its package (refused if it already shipped, and
  *    the lock on the package means it cannot ship afterwards), its units go back on sale and the
@@ -45,10 +51,12 @@ const BATCH = 50;
  * 3. The order becomes `refunded` and `ordering.order_refunded` reverses the seller's ledger.
  *
  * If the PSP does not answer, the order stays in `pending_cancel` and a sweep every minute
- * finishes the refund.
+ * finishes the refund. The same sweep, also run when the simulated clock moves, cancels the
+ * sales that are still not dispatched long after their deadline.
  */
 @Injectable()
-export class OrderCancellationService implements OnApplicationBootstrap {
+export class OrderCancellationService implements OnModuleInit, OnApplicationBootstrap {
+  static readonly CLOCK_HANDLER = 'ordering.cancel_not_dispatched_on_clock';
   private readonly logger = new Logger(OrderCancellationService.name);
 
   constructor(
@@ -59,9 +67,16 @@ export class OrderCancellationService implements OnApplicationBootstrap {
     private readonly payments: PaymentService,
     private readonly orders: OrderQueryService,
     private readonly shipments: ShipmentService,
+    private readonly bus: EventBus,
     private readonly pgBoss: PgBossService,
     @Inject(ENV) private readonly env: Env,
   ) {}
+
+  onModuleInit(): void {
+    this.bus.subscribe(CLOCK_ADVANCED, OrderCancellationService.CLOCK_HANDLER, async () => {
+      await this.cancelNotDispatched();
+    });
+  }
 
   async onApplicationBootstrap(): Promise<void> {
     if (!this.env.RUN_WORKERS) return;
@@ -69,6 +84,7 @@ export class OrderCancellationService implements OnApplicationBootstrap {
     await boss.createQueue(REFUND_QUEUE);
     await boss.schedule(REFUND_QUEUE, '* * * * *');
     await boss.work(REFUND_QUEUE, async () => {
+      await this.cancelNotDispatched();
       await this.finishPending();
     });
   }
@@ -101,35 +117,84 @@ export class OrderCancellationService implements OnApplicationBootstrap {
         );
       }
 
-      const now = this.clock.now();
-      await this.shipments.removeOrder(tx, order.packId, order.id);
-      const note = `Cancelled by the ${by} (${reason})`;
-      const cancelled = await tx.order.update({
-        where: { id: orderId },
-        data: {
-          status: 'pending_cancel',
-          cancelledBy: by,
-          cancelReason: reason,
-          cancelledAt: now,
-          history: { create: { status: 'pending_cancel', note, at: now } },
-        },
-      });
-      await this.catalog.releaseStock(tx, order.listingId, order.quantity, order.variationId);
-      await this.catalog.unrecordSale(tx, order.listingId, order.quantity, order.variationId);
-      await this.outbox.append<OrderCancelledPayload>(tx, {
-        type: ORDER_CANCELLED,
-        aggregate: `order:${orderId}`,
-        payload: cancellationPayload(cancelled),
-      });
+      await this.callOff(tx, order, by, reason);
     });
+    await this.tryFinish(orderId);
+    return this.orders.get(userId, orderId);
+  }
 
+  /**
+   * Cancels the sales nobody dispatched, so the buyer's money is never stuck: the seller had
+   * their deadline and some business days more. Returns how many were cancelled.
+   */
+  async cancelNotDispatched(): Promise<number> {
+    let total = 0;
+    for (;;) {
+      const orderIds = await this.shipments.givenUpOrders(BATCH);
+      let cancelled = 0;
+      for (const orderId of orderIds) {
+        try {
+          if (!(await this.giveUp(orderId))) continue;
+          cancelled++;
+          await this.tryFinish(orderId);
+        } catch (error) {
+          // Dispatched at the last moment: the sale goes on.
+          this.logger.warn(`Order ${orderId} was not given up: ${String(error)}`);
+        }
+      }
+      total += cancelled;
+      if (cancelled === 0) break;
+    }
+    if (total > 0) this.logger.log(`Cancelled ${total} order(s) that were never dispatched`);
+    return total;
+  }
+
+  private giveUp(orderId: string): Promise<boolean> {
+    return this.prisma.client.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM ordering.orders WHERE id = ${orderId}::uuid FOR UPDATE`;
+      const order = await tx.order.findUnique({ where: { id: orderId } });
+      if (order?.status !== 'paid') return false;
+      await this.callOff(tx, order, 'system', 'not_dispatched');
+      return true;
+    });
+  }
+
+  /** The point of no return, on a locked paid order. Fails if its package already shipped. */
+  private async callOff(
+    tx: Tx,
+    order: Order,
+    by: CancelledBy,
+    reason: CancellationReason,
+  ): Promise<void> {
+    const now = this.clock.now();
+    await this.shipments.removeOrder(tx, order.packId, order.id);
+    const note = `Cancelled by the ${by} (${reason})`;
+    const cancelled = await tx.order.update({
+      where: { id: order.id },
+      data: {
+        status: 'pending_cancel',
+        cancelledBy: by,
+        cancelReason: reason,
+        cancelledAt: now,
+        history: { create: { status: 'pending_cancel', note, at: now } },
+      },
+    });
+    await this.catalog.releaseStock(tx, order.listingId, order.quantity, order.variationId);
+    await this.catalog.unrecordSale(tx, order.listingId, order.quantity, order.variationId);
+    await this.outbox.append<OrderCancelledPayload>(tx, {
+      type: ORDER_CANCELLED,
+      aggregate: `order:${order.id}`,
+      payload: cancellationPayload(cancelled),
+    });
+  }
+
+  private async tryFinish(orderId: string): Promise<void> {
     try {
       await this.finish(orderId);
     } catch (error) {
       // The cancellation stands; the sweep gives the money back as soon as the PSP answers.
       this.logger.warn(`Refund of order ${orderId} postponed: ${String(error)}`);
     }
-    return this.orders.get(userId, orderId);
   }
 
   /** Gives back the money of cancelled orders that are still waiting for it. */

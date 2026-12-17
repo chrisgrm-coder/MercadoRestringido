@@ -205,6 +205,7 @@ export class PurchaseService {
               shippingMinor: order.shipping.amount,
               totalMinor: order.total.amount,
               saleFeeMinor: listing.unitSaleFee.multiply(quantity).amount,
+              sellerShippingMinor: order.sellerShipping.amount,
               currency,
               shippingAddress,
               createdAt: now,

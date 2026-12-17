@@ -102,6 +102,8 @@ move the shared clock: they make the dispatched package older instead.
 | TC-SHP-013 | Delivery on the zone's day, in hours, in order    | dispatched on a Friday → Mon 21, Tue 22, Thu 24, between 10:00 and 18:00                              | P1 · positive · unit | `shipment.test.ts` › `planItinerary` › `delivers after the business days of the zone, in working hours, always in order`    |
 | TC-SHP-014 | No trip within the same area; the plan is stable  | local → no `in_transit`; the same plan twice                                                          | P2 · positive · unit | `shipment.test.ts` › `planItinerary` › `has no trip between cities within the same area, and repeats the same plan`         |
 | TC-SHP-015 | Late dispatch                                     | past the deadline without or after dispatch → late; on time or cancelled → not                        | P2 · boundary · unit | `shipment.test.ts` › `isLate` › `is late when the package was not handed over by the deadline`                              |
+| TC-SHP-017 | Free shipping is paid by the seller               | 79,899 → 0; 79,900 → 9,900 local, 29,900 remote                                                       | P1 · boundary · unit | `shipping.test.ts` › `simulated shipping` › `charges the seller for what is free for the buyer`                             |
+| TC-SHP-018 | When a sale is given up                           | deadline Thu 17 → end of Tue 22                                                                       | P1 · boundary · unit | `shipping.test.ts` › `simulated shipping` › `gives a sale up three business days after its dispatch deadline`               |
 
 ### TC-SHP-016 · Shipping from the browser
 

@@ -25,6 +25,7 @@ import {
   nextStatus,
   type StatusAction,
 } from '../domain/listing-rules.js';
+import { isFreeShipping } from '../../../shared/site/shipping.js';
 import { type CombinationPart, variationLabel } from '../domain/variation.js';
 import { CatalogQueryService } from './catalog-query.service.js';
 import { FeeSchedule } from './fee-schedule.js';
@@ -300,6 +301,7 @@ export class SellerListingService {
         pictureUrl: row.pictures[0]?.url ?? null,
         fee: fees[index]!.fee.toJSON(),
         net: fees[index]!.net.toJSON(),
+        freeShipping: isFreeShipping(prices[index]!),
         variations: row.variations.map((variation) => ({
           id: variation.id,
           label: variationLabel(variation.combination as unknown as CombinationPart[], names),

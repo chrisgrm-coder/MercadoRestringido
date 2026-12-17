@@ -28,6 +28,7 @@ export function OrderDetail({
   const address = order.shippingAddress;
   const subtotal = subtotalOf(order);
   const fee = role === 'seller' && !order.cancellation ? order.saleFee : null;
+  const sellerShipping = order.sellerShipping?.amount ?? '0';
   return (
     <div className="space-y-4">
       {order.cancellation && (
@@ -123,16 +124,28 @@ export function OrderDetail({
                     <dt>{d.saleFee}</dt>
                     <dd>-{formatMoney(fee)}</dd>
                   </div>
+                  {sellerShipping !== '0' && (
+                    <div className="flex justify-between text-muted-foreground">
+                      <dt>{d.sellerShipping}</dt>
+                      <dd>-{formatMoney({ amount: sellerShipping, currency: fee.currency })}</dd>
+                    </div>
+                  )}
                   <div className="flex justify-between font-medium" data-testid="you-receive">
                     <dt>{d.youReceive}</dt>
                     <dd>
                       {formatMoney({
-                        amount: (BigInt(subtotal.amount) - BigInt(fee.amount)).toString(),
+                        amount: (
+                          BigInt(subtotal.amount) -
+                          BigInt(fee.amount) -
+                          BigInt(sellerShipping)
+                        ).toString(),
                         currency: fee.currency,
                       })}
                     </dd>
                   </div>
-                  <p className="pt-1 text-xs text-muted-foreground">{d.shippingNote}</p>
+                  <p className="pt-1 text-xs text-muted-foreground">
+                    {sellerShipping === '0' ? d.shippingNote : d.sellerShippingNote}
+                  </p>
                 </>
               )}
             </dl>

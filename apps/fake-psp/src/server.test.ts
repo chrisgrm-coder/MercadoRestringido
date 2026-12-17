@@ -1,4 +1,7 @@
+import { mkdtempSync, rmSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import Fastify from 'fastify';
 import { buildServer } from './server.js';
 import { signWebhook } from './signature.js';
@@ -310,6 +313,102 @@ describe('POST /v1/payments/:id/refunds', () => {
         })
       ).json();
       expect((await refund(rejected.id, '100', 'refund-key-4')).statusCode).toBe(409);
+    },
+  );
+});
+
+describe('POST /v1/payouts', () => {
+  const app = buildServer({ logger: false });
+  afterAll(() => app.close());
+  const payout = (key: string, number: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/payouts',
+      headers: { 'idempotency-key': key },
+      payload: {
+        amount: '5000000',
+        currency: 'COP',
+        externalReference: 'withdrawal-1',
+        account: {
+          bank: 'Banco Cordillera',
+          type: 'savings',
+          number,
+          holderName: 'Bodega Tech Corner',
+          documentNumber: '900555010',
+        },
+      },
+    });
+
+  it(
+    'pays once per key and refuses accounts ending in 0000',
+    {
+      meta: {
+        validates:
+          'El banco simulado envía cada retiro una sola vez y rechaza las cuentas terminadas en 0000.',
+      },
+    },
+    async () => {
+      const first = await payout('payout-key-1', '24011223344');
+      expect(first.statusCode).toBe(201);
+      expect(first.json()).toMatchObject({ status: 'paid', accountLastFour: '3344' });
+      expect(first.body).not.toContain('24011223344');
+      const again = await payout('payout-key-1', '24011223344');
+      expect(again.statusCode).toBe(200);
+      expect(again.json().id).toBe(first.json().id);
+
+      const refused = await payout('payout-key-2', '24011220000');
+      expect(refused.json()).toMatchObject({ status: 'rejected', statusDetail: 'invalid_account' });
+      expect((await payout('payout-key-3', '123')).statusCode).toBe(400);
+    },
+  );
+});
+
+describe('restarting with a state file', () => {
+  it(
+    'remembers payments, can refund them and settles the pending ones',
+    {
+      meta: {
+        validates:
+          'Si el medio de pago simulado se reinicia, recuerda los cobros: se pueden reembolsar, no se repiten y los pendientes terminan aprobándose.',
+      },
+    },
+    async () => {
+      const folder = mkdtempSync(join(tmpdir(), 'fake-psp-'));
+      const options = {
+        logger: false,
+        stateFile: join(folder, 'nested', 'state.json'),
+        pendingResolveMs: 50,
+      };
+      const pay = (app: ReturnType<typeof buildServer>, key: string, holder: string) =>
+        app.inject({
+          method: 'POST',
+          url: '/v1/payments',
+          headers: { 'idempotency-key': key },
+          payload: charge(holder),
+        });
+      try {
+        const before = buildServer({ ...options, pendingResolveMs: null });
+        const paid = (await pay(before, 'restart-key-1', 'APRO')).json();
+        const pending = (await pay(before, 'restart-key-2', 'CONT')).json();
+        await before.close();
+
+        const after = buildServer(options);
+        expect((await pay(after, 'restart-key-1', 'APRO')).json().id).toBe(paid.id);
+        const refund = await after.inject({
+          method: 'POST',
+          url: `/v1/payments/${paid.id}/refunds`,
+          headers: { 'idempotency-key': 'restart-refund-1' },
+          payload: { amount: '1999900' },
+        });
+        expect(refund.statusCode).toBe(201);
+        await vi.waitFor(async () => {
+          const now = await after.inject(`/v1/payments/${pending.id}`);
+          expect(now.json().status).toBe('approved');
+        });
+        await after.close();
+      } finally {
+        rmSync(folder, { recursive: true, force: true });
+      }
     },
   );
 });

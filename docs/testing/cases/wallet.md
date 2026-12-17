@@ -4,8 +4,8 @@ Conventions: [`../README.md`](../README.md#conventions). `wallet.int` is
 `apps/api/test/wallet.int.test.ts`. The seller's money lives in an append-only double-entry
 ledger (`wallet` schema, [ADR 0007](../../adr/0007-seller-money-double-entry-ledger.md)): every
 transaction adds up to zero, and database triggers refuse unbalanced transactions and any
-`UPDATE` or `DELETE` of past entries. Releasing money and withdrawals come with deliveries
-(v0.5), so `available` is always 0 today.
+`UPDATE` or `DELETE` of past entries. Money is released some days after
+the delivery and can then be withdrawn (v0.5).
 
 ## Wallet API
 
@@ -18,9 +18,9 @@ transaction adds up to zero, and database triggers refuse unbalanced transaction
 - **Test data:** the order's `saleFeeMinor` snapshot (> 0).
 - **Steps:** 1) Wait for a wallet movement. 2) Read the order as seller and as buyer. 3) Sum
   every ledger entry. 4) Read the buyer's wallet.
-- **Expected:** `pending` = 200,000 − fee, `available` 0; movement `type: 'sale'`, `gross`
-  200,000, `fee` −fee, `net` 200,000 − fee; `saleFee` on the seller's view, `null` on the
-  buyer's; ledger sum 0; the buyer has no movements.
+- **Expected:** `pending` = `net` = 200,000 − fee − 9,900 (free shipping, paid by the seller),
+  `available` 0; movement `type: 'sale'` with that breakdown; `saleFee` and `sellerShipping` on
+  the seller's view, `null` on the buyer's; ledger sum 0; the buyer has no movements.
 - **Priority / type:** P1 · positive · integration
 - **Automated by:** `wallet.int` › `the seller wallet` ›
   `books a paid sale: the seller earns the items minus the fee, pending release`
@@ -105,6 +105,96 @@ transaction adds up to zero, and database triggers refuse unbalanced transaction
 - **Automated by:** `cancellation.int` › `cancelling a paid order` ›
   `keeps the cancellation when the payment provider is down, and refunds once it is back`
 
+## Releases and withdrawals (v0.5)
+
+`release.int` is `apps/api/test/money-release.int.test.ts`.
+
+### TC-WAL-016 · Available 3 days after the delivery
+
+- **Module:** wallet `MoneyReleaseService` (on `shipping.shipment_updated`)
+- **Objective:** Delivering a package ends up paying its seller.
+- **Preconditions:** a paid sale of COP 50,000, dispatched and backdated 14 days.
+- **Test data:** none.
+- **Steps:** 1) Move the packages. 2) Read the wallet.
+- **Expected:** `available` = 50,000 − fee, `pending` 0, a `release` movement; due exactly 3 days
+  after the delivery.
+- **Priority / type:** P1 · positive · integration
+- **Automated by:** `release.int` › `releasing the money of a sale` ›
+  `makes it available 3 days after the delivery`
+
+### TC-WAL-017 · Announced before, released once
+
+- **Module:** wallet `MoneyReleaseService`, `GET /api/v1/wallet` `upcoming`
+- **Objective:** The seller knows the date, and two sweeps release once.
+- **Preconditions:** a sale due in 2 days.
+- **Test data:** then due yesterday, with two sweeps at once.
+- **Steps:** 1) Sweep and read. 2) Make it due. 3) Sweep twice in parallel.
+- **Expected:** nothing available and one `upcoming`; then the net amount once, none upcoming.
+- **Priority / type:** P1 · boundary · integration (concurrency)
+- **Automated by:** `release.int` › `releasing the money of a sale` ›
+  `announces the date before it is due, and releases once`
+
+### TC-WAL-018 · A withdrawal reaches the bank, once per request
+
+- **Module:** wallet `WithdrawalService`, `PUT /wallet/bank-account`, `POST /wallet/withdrawals`
+- **Objective:** Withdraw without paying twice or showing the account number.
+- **Preconditions:** COP 100,000 available, no bank account.
+- **Test data:** 40,000 with the same key twice in parallel; the key with another amount.
+- **Steps:** 1) Withdraw without an account. 2) Save it. 3) Withdraw.
+- **Expected:** 409 `bank_account_required`; the account with `lastFour` only; one withdrawal
+  `paid`, 60,000 left; 409 `idempotency_key_reused`; "Tu retiro de $…" e-mail.
+- **Priority / type:** P1 · positive · integration (security)
+- **Automated by:** `release.int` › `withdrawing` ›
+  `sends the money to the saved account, once per request`
+
+### TC-WAL-019 · Never more than what is available
+
+- **Module:** wallet `WithdrawalService` (lock per seller)
+- **Objective:** Two withdrawals at once cannot overdraw.
+- **Preconditions:** COP 100,000 available.
+- **Test data:** 100,000.01; two of 70,000 in parallel.
+- **Steps:** 1) Withdraw each.
+- **Expected:** 409 `insufficient_funds`; one 201 and one 409; 30,000 left.
+- **Priority / type:** P1 · negative · integration (concurrency)
+- **Automated by:** `release.int` › `withdrawing` ›
+  `never lets out more than what is available, even at the same time`
+
+### TC-WAL-020 · The bank refuses a withdrawal
+
+- **Module:** wallet `WithdrawalService`, `WithdrawalNotifier`
+- **Objective:** The money comes back.
+- **Preconditions:** COP 100,000 available; an account ending in `0000`.
+- **Test data:** 100,000.
+- **Steps:** 1) Withdraw.
+- **Expected:** `rejected`; 100,000 available again; "No pudimos enviar tu retiro" e-mail.
+- **Priority / type:** P1 · negative · integration
+- **Automated by:** `release.int` › `withdrawing` ›
+  `gives the money back when the bank refuses it`
+
+### TC-WAL-021 · Withdrawing while the PSP is down
+
+- **Module:** wallet `WithdrawalService.finishPending`
+- **Objective:** The withdrawal waits and is paid once.
+- **Preconditions:** COP 100,000 available; payouts fail.
+- **Test data:** two sweeps at once when the PSP is back.
+- **Steps:** 1) Withdraw. 2) Sweep.
+- **Expected:** `processing` with 0 available; then `paid`, one payout.
+- **Priority / type:** P1 · negative · integration
+- **Automated by:** `release.int` › `withdrawing` ›
+  `waits for a provider that is down and then pays once`
+
+### TC-WAL-022 · Who may withdraw, and with what
+
+- **Module:** wallet controller
+- **Objective:** Session, confirmed e-mail, key and valid data.
+- **Preconditions:** an unverified user, a seller and a guest.
+- **Test data:** account `123`; amounts `0`, `-5`, `1.5`; no Idempotency-Key.
+- **Steps:** 1) Try each.
+- **Expected:** 403 `email_not_verified`; 422; 400 `idempotency_key_required`; 401.
+- **Priority / type:** P1 · negative · integration (security)
+- **Automated by:** `release.int` › `withdrawing` ›
+  `asks for a confirmed e-mail, a key and valid data`
+
 ## Ledger domain (unit)
 
 | ID         | Objective                                      | Test data → expected                                                                                                                       | Priority / type        | Automated by (`apps/api/src/modules/wallet/domain/ledger.test.ts` ›)                        |
@@ -113,6 +203,9 @@ transaction adds up to zero, and database triggers refuse unbalanced transaction
 | TC-WAL-008 | No zero entries                                | free shipping → no shipping entry; sum 0                                                                                                   | P3 · boundary · unit   | `saleLines` › `leaves out zero entries (free shipping)`                                     |
 | TC-WAL-009 | A refund mirrors the sale                      | sale + refund → 0 on every account                                                                                                         | P1 · regression · unit | `refundLines` › `reverses the sale exactly, so sale + refund nets to zero on every account` |
 | TC-WAL-010 | Unbalanced or mixed-currency transactions fail | one +1 entry; COP +1 / ARS −1; no entries → `RangeError`                                                                                   | P1 · negative · unit   | `assertBalanced` › `refuses unbalanced or mixed-currency transactions`                      |
+| TC-WAL-013 | Free shipping is paid by the seller            | 100,000, fee 13,000, shipping 16,900 → earns 70,100                                                                                        | P1 · positive · unit   | `free shipping` › `is paid by the seller, out of what they earn`                            |
+| TC-WAL-014 | A sale never leaves a debt                     | shipping 999,999 → earns 0, balanced                                                                                                       | P1 · boundary · unit   | `free shipping` › `never leaves the seller owing money`                                     |
+| TC-WAL-015 | Releases and withdrawals                       | pending → available → out; returned → 0 on both accounts                                                                                   | P1 · positive · unit   | `releases and withdrawals` › `move the money from pending to available, and out`            |
 
 Preconditions: none (pure functions). Steps: call the function with the test data.
 
@@ -130,3 +223,14 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
   pending amount goes back to 0.
 - **Priority / type:** P2 · positive · e2e
 - **Automated by:** Not automated (API covered by TC-WAL-002).
+
+### TC-WAL-023 · Withdrawing in the storefront
+
+- **Module:** web `components/account/wallet-actions.tsx`
+- **Objective:** Add an account and withdraw from **Mi dinero**.
+- **Preconditions:** a seller with money available and no account.
+- **Test data:** a valid account, then one ending in `0000`.
+- **Steps:** 1) Add the account. 2) **Retirar todo**, **Retirar**. 3) Change it and try again.
+- **Expected:** "Enviamos $…"; then "rechazó el retiro" and the balance back.
+- **Priority / type:** P2 · positive · e2e
+- **Automated by:** Not automated (v0.5 E2E block; API covered by TC-WAL-018 and TC-WAL-020).

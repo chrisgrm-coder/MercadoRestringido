@@ -21,6 +21,8 @@ import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { endOfBusinessDay, type ShippingZone } from '../../../shared/site/colombia.js';
 import {
   deliveryEstimate,
+  DISPATCH_GRACE_BUSINESS_DAYS,
+  dispatchGivenUpAt,
   HANDLING_BUSINESS_DAYS,
   TRANSIT_BUSINESS_DAYS,
 } from '../../../shared/site/shipping.js';
@@ -31,6 +33,7 @@ import { SHIPMENT_UPDATED, type ShipmentUpdatedPayload } from './shipping-events
 
 const CARRIER_QUEUE = 'shipping.move-packages';
 const BATCH = 50;
+const DAY_MS = 86_400_000;
 
 export type ShipmentItem = ShipmentDto['items'][number];
 /** An address as purchases keep it: a copy, whatever happens to the original. */
@@ -135,6 +138,24 @@ export class ShipmentService implements OnModuleInit, OnApplicationBootstrap {
       take: limit,
     });
     return rows.map((row) => row.packId);
+  }
+
+  /** Orders whose package nobody dispatched, long past its deadline; the oldest first. */
+  async givenUpOrders(limit: number): Promise<string[]> {
+    const now = this.clock.now();
+    const rows = await this.prisma.client.shipment.findMany({
+      where: {
+        status: { in: ['handling', 'ready_to_ship'] },
+        // Business days last at least this long; the exact day is checked below.
+        handlingDeadline: { lte: new Date(now.getTime() - DISPATCH_GRACE_BUSINESS_DAYS * DAY_MS) },
+      },
+      select: { handlingDeadline: true, items: true },
+      orderBy: { handlingDeadline: 'asc' },
+      take: limit,
+    });
+    return rows
+      .filter((row) => dispatchGivenUpAt(row.handlingDeadline) <= now)
+      .flatMap((row) => (row.items as ShipmentItem[]).map((item) => item.orderId));
   }
 
   /**

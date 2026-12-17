@@ -31,5 +31,8 @@ retries and concurrent events, and it cannot explain itself.
 - Balances are eventually consistent: a sale shows in "Mi dinero" a moment after the payment.
 - Every peso can be traced to the order that moved it, and the whole ledger always sums to zero
   (an integration test checks it).
-- Releasing money (`pending` → `available`) and withdrawals are new transaction types, added with
-  deliveries in v0.5.
+- Releasing money (`pending` → `available`) and withdrawals (`available` → `psp_clearing`, and
+  back if the bank refuses) are further transaction types, added in v0.5. Their state that is not
+  money (when a release is due, where a withdrawal goes) lives in ordinary tables of the module.
+- Free shipping paid by the seller has its own account, `shipping:payable:seller`, so a sale can
+  always explain what the seller was charged.

@@ -354,6 +354,21 @@ async function main(): Promise<void> {
       });
     }
 
+    // One seller can withdraw right away; the others show how to add an account.
+    await prisma.bankAccount.upsert({
+      where: { userId: userIds.get('seller1@demo.local')! },
+      create: {
+        userId: userIds.get('seller1@demo.local')!,
+        bank: 'Banco Cordillera',
+        type: 'savings',
+        number: '24011223344',
+        holderName: 'Bodega Tech Corner',
+        documentNumber: '900555010',
+        updatedAt: new Date(),
+      },
+      update: {},
+    });
+
     await seedCatalogStructure(prisma);
     await seedFeeRules(prisma, env.SITE_CURRENCY);
 

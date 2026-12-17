@@ -264,13 +264,15 @@ export function orderAmounts(order: {
   shippingMinor: bigint;
   totalMinor: bigint;
   saleFeeMinor: bigint;
+  sellerShippingMinor: bigint;
   currency: string;
-}): Pick<OrderPaidPayload, 'total' | 'subtotal' | 'shipping' | 'saleFee'> {
+}): Pick<OrderPaidPayload, 'total' | 'subtotal' | 'shipping' | 'saleFee' | 'sellerShipping'> {
   const money = (amount: bigint) => ({ amount: amount.toString(), currency: order.currency });
   return {
     total: money(order.totalMinor),
     subtotal: money(order.unitPriceMinor * BigInt(order.quantity)),
     shipping: money(order.shippingMinor),
     saleFee: money(order.saleFeeMinor),
+    sellerShipping: money(order.sellerShippingMinor),
   };
 }

@@ -57,7 +57,7 @@ async function paidOrder(from: TestUser = buyer) {
   const listingId = await createListing(ctx, seller.id, { stock: 3 });
   const purchase = (await buyNow(ctx, from, { listingId })).json<PurchaseDto>();
   const paid = await payPurchase(ctx, from, purchase.id, 'APRO');
-  expect(paid.json()).toMatchObject({ purchaseStatus: 'paid' });
+  expect(paid.json(), paid.body).toMatchObject({ purchaseStatus: 'paid' });
   const orderId = purchase.packs[0]!.orders[0]!.id;
   const shipmentId = (await orderOf(seller, orderId)).shipment!.id;
   return { listingId, purchaseId: purchase.id, orderId, shipmentId };
@@ -214,6 +214,59 @@ describe('cancelling a paid order', () => {
           expect(order).toMatchObject({ status: 'refunded', shipment: null });
         }
       }
+    },
+  );
+});
+
+describe('sales nobody dispatches', () => {
+  it(
+    'are cancelled long after their deadline, with the money back',
+    {
+      meta: {
+        validates:
+          'Si el vendedor no despacha, la venta se cancela sola días después del plazo y el comprador recupera su dinero; las apenas atrasadas y las ya despachadas siguen.',
+      },
+    },
+    async () => {
+      const DAY = 86_400_000;
+      // Their own buyer: each purchase saves an address, and an account holds ten.
+      const customer = await signUp(ctx, { verified: true, name: 'Patient Buyer' });
+      const forgotten = await paidOrder(customer);
+      const late = await paidOrder(customer);
+      const shipped = await paidOrder(customer);
+      await onShipment('label', shipped.shipmentId);
+      await onShipment('dispatch', shipped.shipmentId);
+      const overdueBy = (shipmentId: string, days: number) =>
+        ctx.prisma.shipment.update({
+          where: { id: shipmentId },
+          data: { handlingDeadline: new Date(Date.now() - days * DAY) },
+        });
+      await overdueBy(forgotten.shipmentId, 20);
+      await overdueBy(shipped.shipmentId, 20);
+      await overdueBy(late.shipmentId, 1);
+
+      const cancellations = ctx.app.get(OrderCancellationService);
+      await Promise.all([cancellations.cancelNotDispatched(), cancellations.cancelNotDispatched()]);
+
+      const order = await waitFor(async () => {
+        const o = await orderOf(customer, forgotten.orderId);
+        return o.status === 'refunded' ? o : undefined;
+      });
+      expect(order.cancellation).toMatchObject({ by: 'system', reason: 'not_dispatched' });
+      expect(await stockOf(forgotten.listingId)).toBe(3);
+      expect(await ctx.prisma.refund.count({ where: { orderId: forgotten.orderId } })).toBe(1);
+      expect((await orderOf(customer, late.orderId)).status).toBe('paid');
+      expect((await orderOf(customer, shipped.orderId)).status).toBe('paid');
+
+      const about = (user: TestUser, text: string) =>
+        waitFor(() =>
+          ctx.mailer.sent.find(
+            (m) =>
+              m.to === user.email && m.text?.includes(forgotten.orderId) && m.text.includes(text),
+          ),
+        );
+      await about(seller, 'No envíes el paquete');
+      await about(customer, 'a tiempo, así que cancelamos la compra');
     },
   );
 });

@@ -159,7 +159,6 @@ Known limitations added in v0.3:
   reserved units back on top of it.
 - A listing that sells its last unit stays active with no stock (no automatic "paused: out of
   stock" yet).
-- The sale fee is shown to the seller but not yet charged: the wallet and ledger come in v0.4.
 - Uploaded pictures that never end up on a listing stay on disk (no clean-up job yet).
 - The web edits price and stock only; title, description, characteristics and pictures can be
   changed through the API (`PATCH /listings/:id`) but not yet from "Publicaciones".
@@ -289,8 +288,7 @@ Known limitations added in v0.3:
     the PSP. Installments with interest are not simulated.
   - Web: a **Cuotas** selector, and after `CONT` a "Estamos procesando tu pago" panel that
     polls the purchase and moves on by itself (paid → confirmation; rejected → retry).
-  - Not yet: the fake PSP keeps its payments in memory, so restarting it while a payment is
-    pending leaves that purchase in `payment_pending` (and its stock reserved).
+  - The fake PSP lost its payments on restart until v0.5 C.
 - ✅ D. Seller wallet and full refund (ADR 0007):
   - New `wallet` module and schema: an append-only double-entry ledger. A paid order books
     `psp_clearing` +total = `seller:<id>:pending` (items − fee) + `platform:fees` +
@@ -309,8 +307,7 @@ Known limitations added in v0.3:
     idempotency key derived from it, so double clicks and retries refund once.
   - Web: fee and "Recibes" on the sale, **Cancelar venta y devolver el dinero** with a
     confirmation, "Dinero devuelto" status for both sides.
-  - Not yet: releasing money and withdrawals (v0.5), refunds asked by the buyer, partial
-    refunds. Demo sellers start with an empty wallet: buy something to see it move.
+  - Releases, withdrawals and cancellations by the buyer came in v0.5. Demo sellers start with an empty wallet: buy something to see it move.
 - ✅ E. E2E (`e2e/tests/cart.spec.ts`): a guest adds products from two sellers, signs up at
   checkout and keeps the cart, confirms the e-mail, sees one block per seller with the cart's
   total and interest-free installments (both items are Premium), pays with `OTHE` (rejected,
@@ -353,9 +350,7 @@ Known limitations added in v0.3:
     clock advances) with their planned time, so jumping ahead leaves the same tracking.
     Each step emits `shipping.shipment_updated`; the buyer is emailed on pick-up and delivery.
   - Addresses choose the department from a list. Packs paid before v0.5 got a package too.
-  - Not yet: failed deliveries and returns, weight and size, who pays for free shipping (nobody is
-    charged), delivery estimate on the product page. The checkout summary is quoted to the default
-    address and is corrected after choosing another one, before paying.
+  - What it left out is in [Pending items](#pending-items).
 - ✅ B. Post-sale statuses and cancellations:
   - `POST /orders/:id/cancel` `{ reason }` replaces `/refund`: the buyer or the seller, with a
     reason of their own list, until the package ships. New order status `pending_cancel` while the
@@ -367,9 +362,45 @@ Known limitations added in v0.3:
   - `GET /orders?status=` (preparing, shipped, delivered, cancelled) and its filters in **Mis
     compras** and **Mis ventas**. One badge combines payment, package and cancellation.
   - E-mails: "No despaches: cancelaron la compra…" to the seller.
-  - Not yet: cancelling by itself a sale that is never dispatched, cancelling after it shipped
-    (returns), and the effect of cancellations on the seller's reputation (backlog).
-- C. Releasing the seller's money after the delivery, and withdrawals.
+  - What it left out is in [Pending items](#pending-items).
+- ✅ C. The seller's money:
+  - Release: a delivery notes when each of its sales is due (`wallet.releases`, 3 days later,
+    `MONEY_RELEASE_DAYS`); a sweep books `pending` → `available` with what the ledger still owes.
+    **Mi dinero** shows the dates to come.
+  - Withdrawals: `PUT /wallet/bank-account` (invented banks; the API only shows the last four
+    digits) and `POST /wallet/withdrawals` `{ amount }` with an Idempotency-Key. The money leaves
+    the balance first and the fake PSP pays it (`POST /v1/payouts`); a rejection (accounts ending
+    in `0000`) puts it back, and no answer is retried every minute. E-mails for both results.
+  - Free shipping is paid by the seller (from block A): the rate of the zone, split across the
+    pack's orders, fixed on the order and taken out of what they earn. Told when publishing, in
+    **Publicaciones**, on the sale and in **Mi dinero**. Orders placed before keep no charge.
+  - Sales nobody dispatches (from block B) are cancelled 3 business days after their deadline,
+    with the money back and an e-mail to each side (`cancellation.by`: `system`).
+  - The fake PSP keeps its payments in `.tools/fake-psp.json` (from v0.4), so a restart no longer
+    loses pending payments nor makes old ones impossible to refund.
 - D. In-app notifications.
 - E. Messages after the sale.
-- F. E2E of the whole journey (TC-SHP-016 included).
+- F. E2E of the whole journey.
+
+## Pending items
+
+The single list of what finished blocks left out, with where each thing goes. A block that
+leaves something out adds it here; the one that closes it takes it off.
+
+| Pending                                                                                                               | From            | Goes to            |
+| --------------------------------------------------------------------------------------------------------------------- | --------------- | ------------------ |
+| Tell the seller in the site about released money, withdrawals and cancellations (released money has no e-mail either) | v0.5 B, C       | v0.5 D             |
+| Browser tests: label, dispatch and tracking (TC-SHP-016); cancelling (TC-WAL-011); withdrawing (TC-WAL-023)           | v0.5 A, B, C    | v0.5 F             |
+| Delivery estimate on the product page                                                                                 | v0.5 A          | v0.6               |
+| The checkout summary is quoted to the default address and corrected after choosing another one, before paying         | v0.5 A          | v0.6               |
+| Failed deliveries: the package comes back to the seller and the buyer is refunded                                     | v0.5 A          | v0.6               |
+| A listing that sells its last unit stays active instead of pausing                                                    | v0.3            | v0.6               |
+| Edit title, description, characteristics and pictures from **Publicaciones** (the API already can)                    | v0.3            | v0.6               |
+| A stock edit racing with a rejected payment can end with extra units                                                  | v0.3            | v0.6 (hardening)   |
+| The limit of 5 open questions can be exceeded by one with simultaneous questions                                      | v0.2            | v0.6 (hardening)   |
+| Clean-up of guest carts and of uploaded pictures that no listing uses                                                 | v0.3, v0.4      | v0.6 (hardening)   |
+| Buttons to move the simulated clock from the site (today: the API docs)                                               | v0.5 A, C       | v0.6 (back office) |
+| Sessions and links expire in real time, not simulated                                                                 | v0.1            | No plan to change  |
+| Returns after shipping, claims, partial refunds; money held while a claim is open                                     | v0.4, v0.5 A, B | After the MVP      |
+| Cancellations and late dispatches affect the seller's reputation                                                      | v0.5 A, B       | After the MVP      |
+| Shipping by weight and size; the marketplace sharing the cost of free shipping                                        | v0.5 A, C       | After the MVP      |

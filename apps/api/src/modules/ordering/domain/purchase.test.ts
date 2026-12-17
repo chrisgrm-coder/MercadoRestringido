@@ -96,6 +96,9 @@ describe('planPurchase', () => {
       );
       expect(plan.packs[0]!.shipping.isZero()).toBe(true);
       expect(plan.packs[0]!.orders.every((o) => o.shipping.isZero())).toBe(true);
+      // The seller pays it instead, split across the orders to the peso.
+      const paid = plan.packs[0]!.orders.map((o) => o.sellerShipping);
+      expect(paid.reduce((a, b) => a.add(b)).toMajorString()).toBe('9900.00');
     },
   );
 

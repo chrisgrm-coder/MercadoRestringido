@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type {
-  CancelReason,
+  CancellationReason,
+  CancelledBy,
   OrderDto,
   OrderFilter,
   OrderListDto,
@@ -190,8 +191,9 @@ function toDto(
     unitPrice: money(row.unitPriceMinor, row.currency),
     shipping: money(row.shippingMinor, row.currency),
     total: money(row.totalMinor, row.currency),
-    // The fee is between the seller and the marketplace.
+    // The fee and free shipping are between the seller and the marketplace.
     saleFee: viewerId === row.sellerId ? money(row.saleFeeMinor, row.currency) : null,
+    sellerShipping: viewerId === row.sellerId ? money(row.sellerShippingMinor, row.currency) : null,
     shippingAddress: row.shippingAddress as OrderDto['shippingAddress'],
     // A cancelled order is out of its package, which may go on with the others.
     shipment: row.status === 'paid' ? (shipment ?? null) : null,
@@ -203,8 +205,8 @@ function toDto(
     cancellation:
       row.cancelledBy && row.cancelledAt
         ? {
-            by: row.cancelledBy as 'buyer' | 'seller',
-            reason: row.cancelReason as CancelReason | null,
+            by: row.cancelledBy as CancelledBy,
+            reason: row.cancelReason as CancellationReason | null,
             at: row.cancelledAt.toISOString(),
           }
         : null,

@@ -1,6 +1,6 @@
 import { cashUnitOf, Money } from '@mr/money';
 import type { ShippingZone } from '../../../shared/site/colombia.js';
-import { shippingFor } from '../../../shared/site/shipping.js';
+import { sellerShippingFor, shippingFor } from '../../../shared/site/shipping.js';
 import type { OrderStatus } from './order.js';
 
 export type PurchaseStatus =
@@ -25,6 +25,8 @@ export interface PlannedOrder<L extends PurchaseLine> {
   subtotal: Money;
   /** This order's share of its pack's shipping. */
   shipping: Money;
+  /** The same share of what the seller pays when shipping is free for the buyer. */
+  sellerShipping: Money;
   total: Money;
 }
 
@@ -70,6 +72,7 @@ export function planPurchase<L extends PurchaseLine>(
     const zone = zoneOf(sellerId);
     const shipping = shippingFor(subtotal, zone);
     const shares = splitByWeight(shipping, subtotals);
+    const sellerShares = splitByWeight(sellerShippingFor(subtotal, zone), subtotals);
     return {
       sellerId,
       zone,
@@ -77,6 +80,7 @@ export function planPurchase<L extends PurchaseLine>(
         line,
         subtotal: subtotals[i]!,
         shipping: shares[i]!,
+        sellerShipping: sellerShares[i]!,
         total: subtotals[i]!.add(shares[i]!),
       })),
       subtotal,

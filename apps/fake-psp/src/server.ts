@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { signWebhook } from './signature.js';
@@ -28,6 +30,22 @@ const RefundSchema = z.object({
   amount: z.string().regex(/^[1-9]\d*$/),
 });
 
+const PayoutSchema = z.object({
+  amount: z.string().regex(/^[1-9]\d*$/),
+  currency: z.string().length(3),
+  externalReference: z.string().min(1).max(100),
+  account: z.object({
+    bank: z.string().min(1).max(80),
+    type: z.enum(['savings', 'checking']),
+    number: z.string().regex(/^\d{8,16}$/),
+    holderName: z.string().min(1).max(80),
+    documentNumber: z.string().min(1).max(20),
+  }),
+});
+
+/** Account numbers with this ending are refused by "the bank". */
+const REJECTED_ACCOUNT_ENDING = '0000';
+
 /** `refunded`: all of it was given back (a partial refund keeps `approved`). */
 export type PaymentStatus = 'approved' | 'pending' | 'rejected' | 'refunded';
 
@@ -54,6 +72,24 @@ export interface RefundResponse {
   dateCreated: string;
 }
 
+export interface PayoutResponse {
+  id: string;
+  status: 'paid' | 'rejected';
+  statusDetail: string;
+  amount: string;
+  currency: string;
+  externalReference: string;
+  accountLastFour: string;
+  dateCreated: string;
+}
+
+/** Everything the simulator remembers, by idempotency key. */
+interface State {
+  payments: [string, ChargeResponse][];
+  refunds: [string, RefundResponse][];
+  payouts: [string, PayoutResponse][];
+}
+
 export interface WebhookOptions {
   /** Where payment notifications are POSTed (the API's webhook endpoint). */
   url: string;
@@ -72,6 +108,8 @@ export interface ServerOptions {
    * `null` keeps it pending until someone resolves it (tests, or the buttons on `/`).
    */
   pendingResolveMs?: number | null;
+  /** JSON file where payments survive a restart. Without it, they live in memory (tests). */
+  stateFile?: string | undefined;
 }
 
 const DEFAULT_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000];
@@ -88,12 +126,32 @@ const DEFAULT_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000];
  *   retried with backoff until the receiver answers 2xx.
  * - `GET /v1/payments/search?externalReference=` lists the payments of a reference.
  * - `GET /v1/payments/:id` is the source of truth a receiver reads after a webhook.
+ * - `POST /v1/payouts` sends money to a bank account, idempotent too; account numbers ending in
+ *   `0000` are rejected.
  */
 export function buildServer(options: ServerOptions = {}): FastifyInstance {
   const app = Fastify({ logger: options.logger ?? true });
-  // In-memory on purpose: the simulator forgets everything on restart, like a sandbox.
-  const byIdempotencyKey = new Map<string, ChargeResponse>();
-  const byId = new Map<string, ChargeResponse>();
+  const { stateFile } = options;
+  const saved: State =
+    stateFile && existsSync(stateFile)
+      ? (JSON.parse(readFileSync(stateFile, 'utf8')) as State)
+      : { payments: [], refunds: [], payouts: [] };
+  const byIdempotencyKey = new Map(saved.payments);
+  const byId = new Map([...byIdempotencyKey.values()].map((payment) => [payment.id, payment]));
+  const refundsByKey = new Map(saved.refunds);
+  const payoutsByKey = new Map(saved.payouts);
+  /** After every change, and before answering: a crash never forgets a charge. */
+  const save = (): void => {
+    if (!stateFile) return;
+    const state: State = {
+      payments: [...byIdempotencyKey],
+      refunds: [...refundsByKey],
+      payouts: [...payoutsByKey],
+    };
+    mkdirSync(dirname(stateFile), { recursive: true });
+    writeFileSync(`${stateFile}.tmp`, JSON.stringify(state));
+    renameSync(`${stateFile}.tmp`, stateFile);
+  };
   const timers = new Set<NodeJS.Timeout>();
   const retryDelays = options.webhook?.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
   const pendingResolveMs =
@@ -148,8 +206,17 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     payment.status = status;
     payment.statusDetail = status === 'approved' ? 'accredited' : 'cc_rejected_other_reason';
     payment.dateLastUpdated = new Date().toISOString();
+    save();
     notify(payment);
   };
+  const resolveLater = (payment: ChargeResponse): void => {
+    if (payment.status !== 'pending' || pendingResolveMs === null) return;
+    later(pendingResolveMs, () => {
+      if (payment.status === 'pending') resolve(payment, 'approved');
+    });
+  };
+  // Payments that were pending when the simulator stopped go on.
+  for (const payment of byId.values()) resolveLater(payment);
 
   app.get('/health', async () => ({ status: 'ok', service: 'fake-psp' }));
 
@@ -183,11 +250,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     };
     byIdempotencyKey.set(key, payment);
     byId.set(payment.id, payment);
-    if (payment.status === 'pending' && pendingResolveMs !== null) {
-      later(pendingResolveMs, () => {
-        if (payment.status === 'pending') resolve(payment, 'approved');
-      });
-    }
+    save();
+    resolveLater(payment);
     return reply.status(201).send(payment);
   });
 
@@ -211,7 +275,6 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
 
   // Refunds (Mercado Pago's POST /v1/payments/:id/refunds): idempotent by key, never more
   // than what was paid.
-  const refundsByKey = new Map<string, RefundResponse>();
   app.post<{ Params: { id: string } }>('/v1/payments/:id/refunds', async (request, reply) => {
     const key = request.headers['idempotency-key'];
     if (typeof key !== 'string' || key.length < 8 || key.length > 128) {
@@ -242,7 +305,35 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       dateCreated: payment.dateLastUpdated,
     };
     refundsByKey.set(key, refund);
+    save();
     return reply.status(201).send(refund);
+  });
+
+  // Payouts: money out, to a bank account. One per key, like charges and refunds.
+  app.post('/v1/payouts', async (request, reply) => {
+    const key = request.headers['idempotency-key'];
+    if (typeof key !== 'string' || key.length < 8 || key.length > 128) {
+      return reply.status(400).send({ error: 'idempotency_key_required' });
+    }
+    const previous = payoutsByKey.get(key);
+    if (previous) return reply.status(200).send(previous);
+    const parsed = PayoutSchema.safeParse(request.body);
+    if (!parsed.success) return reply.status(400).send({ error: 'invalid_request' });
+    const { amount, currency, externalReference, account } = parsed.data;
+    const rejected = account.number.endsWith(REJECTED_ACCOUNT_ENDING);
+    const payout: PayoutResponse = {
+      id: `fpso_${randomUUID()}`,
+      status: rejected ? 'rejected' : 'paid',
+      statusDetail: rejected ? 'invalid_account' : 'accredited',
+      amount,
+      currency,
+      externalReference,
+      accountLastFour: account.number.slice(-4),
+      dateCreated: new Date().toISOString(),
+    };
+    payoutsByKey.set(key, payout);
+    save();
+    return reply.status(201).send(payout);
   });
 
   // Sandbox only: settle a pending payment now (tests and the buttons on `/`).
@@ -307,6 +398,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   <p>Use any 13–19 digit card number, any future expiry and any security code. The
   cardholder name decides the outcome:</p>
   <table border="1" cellpadding="6"><tr><th>Holder</th><th>Status</th><th>Detail</th></tr>${rows}</table>
+  <h2>Test bank accounts</h2>
+  <p>Withdrawals to an account number ending in <code>0000</code> are rejected; any other is paid.</p>
   <h2>Pending payments</h2>
   <p>${auto} Each change is sent to the shop as a signed webhook.</p>
   ${

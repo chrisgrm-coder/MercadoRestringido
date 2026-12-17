@@ -114,12 +114,20 @@ export function DetailsStep({ draft, update, onNext, onBack }: StepProps) {
               <TypeOption
                 key={type}
                 type={type}
-                quote={quotes?.find((quote) => quote.id === type) ?? null}
+                quote={quotes?.items.find((quote) => quote.id === type) ?? null}
                 checked={draft.listingType === type}
                 onChoose={() => update({ listingType: type })}
               />
             ))}
           </div>
+          {quotes?.sellerShipping && (
+            <p className="text-sm" data-testid="sell-seller-shipping">
+              {fill(t.sellerShipping, {
+                min: formatMoney(quotes.sellerShipping.min),
+                max: formatMoney(quotes.sellerShipping.max),
+              })}
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">{t.simulated}</p>
         </fieldset>
 
@@ -203,7 +211,7 @@ function TypeOption({
 
 /** Fee quotes for the typed price, fetched a moment after the seller stops typing. */
 function useQuotes(categoryId: string | null, priceMinor: string | null) {
-  const [quotes, setQuotes] = useState<{ key: string; items: ListingTypeQuoteDto[] } | null>(null);
+  const [quotes, setQuotes] = useState<({ key: string } & ListingTypeQuotesDto) | null>(null);
   const key = categoryId && priceMinor ? `${categoryId}:${priceMinor}` : null;
   useEffect(() => {
     if (!key || !categoryId || !priceMinor) return;
@@ -213,7 +221,7 @@ function useQuotes(categoryId: string | null, priceMinor: string | null) {
         `/api/v1/listing-types?${new URLSearchParams({ categoryId, price: priceMinor })}`,
       )
         .then((result) => {
-          if (!cancelled) setQuotes({ key, items: result.items });
+          if (!cancelled) setQuotes({ key, ...result });
         })
         .catch(() => undefined); // the step still works without quotes
     }, 350);
@@ -222,5 +230,5 @@ function useQuotes(categoryId: string | null, priceMinor: string | null) {
       clearTimeout(timer);
     };
   }, [key, categoryId, priceMinor]);
-  return quotes && quotes.key === key ? quotes.items : null;
+  return quotes && quotes.key === key ? quotes : null;
 }

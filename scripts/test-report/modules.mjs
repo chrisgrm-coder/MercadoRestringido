@@ -34,6 +34,7 @@ const INTEGRATION = {
   cancellation: 'ordering',
   'payment-recovery': 'payments',
   wallet: 'wallet',
+  'money-release': 'wallet',
 };
 
 const ROOTS = [

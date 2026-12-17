@@ -42,17 +42,21 @@ export interface EmailTemplates {
     title: string;
     amount: string;
     sellerNickname: string | undefined;
-    cancelledBy: 'buyer' | 'seller';
+    cancelledBy: 'buyer' | 'seller' | 'system';
     orderId: string;
   }): RenderedEmail;
-  /** To the seller, when the buyer cancels before the package ships. */
+  /** To the seller, when the buyer cancels or the dispatch never happened. */
   saleCancelled(input: {
     name: string;
     title: string;
     quantity: number;
     buyerNickname: string | undefined;
+    cancelledBy: 'buyer' | 'system';
     orderId: string;
   }): RenderedEmail;
+  /** To the seller, when their bank takes the money or sends it back. */
+  withdrawalPaid(input: WithdrawalEmail): RenderedEmail;
+  withdrawalRejected(input: WithdrawalEmail): RenderedEmail;
   packageShipped(input: PackageEmail & { estimatedDelivery: Date }): RenderedEmail;
   packageDelivered(input: PackageEmail): RenderedEmail;
   questionReceived(input: {
@@ -68,6 +72,14 @@ export interface EmailTemplates {
     answer: string;
     url: string;
   }): RenderedEmail;
+}
+
+export interface WithdrawalEmail {
+  name: string;
+  amount: string;
+  bank: string;
+  lastFour: string;
+  url: string;
 }
 
 const esCO: EmailTemplates = {
@@ -106,14 +118,23 @@ const esCO: EmailTemplates = {
     const what =
       cancelledBy === 'buyer'
         ? `Cancelamos tu compra de ${title}`
-        : `${seller} canceló la venta de ${title}`;
+        : cancelledBy === 'system'
+          ? `${seller} no despachó ${title} a tiempo, así que cancelamos la compra`
+          : `${seller} canceló la venta de ${title}`;
     return {
       subject: `Te devolvimos el dinero de ${title}`,
       html: `<p>Hola, ${escapeHtml(name)}:</p><p>${escapeHtml(what)} y te devolvimos <strong>${amount}</strong> a la tarjeta con la que pagaste. Según tu banco, puede tardar unos días en verse.</p><p>Pedido <code>${orderId}</code>.</p>`,
       text: `${what} y te devolvimos ${amount} a tu tarjeta. Pedido ${orderId}.`,
     };
   },
-  saleCancelled: ({ name, title, quantity, buyerNickname, orderId }) => {
+  saleCancelled: ({ name, title, quantity, buyerNickname, cancelledBy, orderId }) => {
+    if (cancelledBy === 'system') {
+      return {
+        subject: `Cancelamos tu venta de ${title}: no la despachaste`,
+        html: `<p>Hola, ${escapeHtml(name)}:</p><p>Se venció el plazo para despachar <strong>${quantity} × ${escapeHtml(title)}</strong>, así que cancelamos la venta y le devolvimos el dinero al comprador. <strong>No envíes el paquete.</strong></p><p>Las unidades volvieron a tu publicación. Si ya no tienes el producto, actualiza tu stock.</p><p>Pedido <code>${orderId}</code>.</p>`,
+        text: `Se venció el plazo para despachar ${quantity} × ${title}, así que cancelamos la venta. No envíes el paquete. Pedido ${orderId}.`,
+      };
+    }
     const what = `${buyerNickname ?? 'El comprador'} canceló la compra de ${quantity} × ${title}`;
     return {
       subject: `No despaches: cancelaron la compra de ${title}`,
@@ -121,6 +142,16 @@ const esCO: EmailTemplates = {
       text: `${what}. No la despaches: las unidades volvieron a tu publicación. Pedido ${orderId}.`,
     };
   },
+  withdrawalPaid: ({ name, amount, bank, lastFour, url }) => ({
+    subject: `Tu retiro de ${amount} ya está en tu cuenta`,
+    html: `<p>Hola, ${escapeHtml(name)}:</p><p>Enviamos <strong>${amount}</strong> a tu cuenta de ${escapeHtml(bank)} terminada en ${lastFour}.</p><p>Mira tus movimientos: <a href="${url}">${url}</a></p>`,
+    text: `Enviamos ${amount} a tu cuenta de ${bank} terminada en ${lastFour}. Movimientos: ${url}`,
+  }),
+  withdrawalRejected: ({ name, amount, bank, lastFour, url }) => ({
+    subject: `No pudimos enviar tu retiro de ${amount}`,
+    html: `<p>Hola, ${escapeHtml(name)}:</p><p>${escapeHtml(bank)} rechazó el retiro de <strong>${amount}</strong> a la cuenta terminada en ${lastFour}. El dinero ya volvió a tu saldo disponible.</p><p>Revisa los datos de tu cuenta e intenta de nuevo: <a href="${url}">${url}</a></p>`,
+    text: `${bank} rechazó el retiro de ${amount} a la cuenta terminada en ${lastFour}. El dinero volvió a tu saldo disponible. Revisa tu cuenta: ${url}`,
+  }),
   packageShipped: ({ name, items, trackingNumber, estimatedDelivery, url }) => {
     const day = new Intl.DateTimeFormat('es-CO', {
       weekday: 'long',

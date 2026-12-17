@@ -41,6 +41,15 @@ export const CancelOrderSchema = z.object({
 export type CancelOrderInput = z.infer<typeof CancelOrderSchema>;
 export type CancelReason = CancelOrderInput['reason'];
 
+/** Who called off a paid order: `system` when the seller never dispatched it. */
+export const CancelledBySchema = z.enum(['buyer', 'seller', 'system']);
+export type CancelledBy = z.infer<typeof CancelledBySchema>;
+export const CancellationReasonSchema = z.union([
+  CancelOrderSchema.shape.reason,
+  z.literal('not_dispatched'),
+]);
+export type CancellationReason = z.infer<typeof CancellationReasonSchema>;
+
 /**
  * - `pending_payment`: placed, stock reserved until `expiresAt`, not paid yet.
  * - `payment_pending`: the PSP has not decided yet (`CONT`); the stock stays reserved, even
@@ -167,6 +176,8 @@ export const OrderSchema = z.object({
   total: MoneySchema,
   /** The marketplace's fee on this sale: only its seller sees it (null for the buyer). */
   saleFee: MoneySchema.nullable(),
+  /** Free shipping is paid by the seller: their share, seen only by them (null for the buyer). */
+  sellerShipping: MoneySchema.nullable(),
   shippingAddress: ShippingAddressSnapshotSchema,
   /** The package this order travels in, once paid; shared by the pack's orders. */
   shipment: ShipmentSchema.nullable(),
@@ -178,8 +189,8 @@ export const OrderSchema = z.object({
   /** Who called off the paid order, and why (null reason: cancelled before v0.5). */
   cancellation: z
     .object({
-      by: z.enum(['buyer', 'seller']),
-      reason: CancelOrderSchema.shape.reason.nullable(),
+      by: CancelledBySchema,
+      reason: CancellationReasonSchema.nullable(),
       at: z.string(),
     })
     .nullable(),

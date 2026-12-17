@@ -3,9 +3,12 @@ export { Prisma, PrismaClient } from './generated/prisma/client.js';
 export type {
   Account,
   Attribute,
+  BankAccount,
   Address,
   Category,
   CategoryAttribute,
+  LedgerEntry,
+  LedgerTransaction,
   Listing,
   ListingAttribute,
   ListingPicture,
@@ -21,4 +24,5 @@ export type {
   SimClock,
   User,
   Verification,
+  Withdrawal,
 } from './generated/prisma/client.js';
