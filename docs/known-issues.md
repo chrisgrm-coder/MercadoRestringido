@@ -72,6 +72,17 @@ moving it to "Closed" with the commit that fixed it or the reason it was not a b
   3. Run `pnpm exec playwright test --workers=1`. If it passes, the cause is parallel load or
      specs sharing data.
 
+### KI-003 — A charge whose answer is lost can outlive its purchase
+
+- **Status:** open, found on 2026-12-16 by reading the code; not reproduced.
+- **What can happen:** the PSP charges the card but its answer never reaches the API
+  (`psp_unavailable`). If the buyer does not try again, the purchase expires and gives its stock
+  back, while the PSP keeps an approved payment that no order matches.
+- **What is already covered:** trying again resumes the same charge, with any key, so the buyer
+  is never charged twice (TC-ORD-023).
+- **Fix to try:** before expiring a purchase with a `processing` payment, look the payment up in
+  the PSP by its external reference, then settle or refund it.
+
 ## Closed
 
 ### KI-002 — Product page: a tall info column pushes the picture wide and overflows the page

@@ -518,7 +518,8 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
 - **Steps:** 1) Pay purchase A with K. 2) Pay purchase B with K.
 - **Expected:** 409, `code: 'idempotency_key_reused'`; purchase B stays unpaid.
 - **Priority / type:** P1 · negative · integration
-- **Automated by:** Not automated.
+- **Automated by:** `purchase.int` › `checkout` ›
+  `refuses an Idempotency-Key already used for another purchase`
 
 ### TC-ORD-022 · Idempotency-Key length 8–128
 
@@ -538,10 +539,12 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
   charge twice.
 - **Preconditions:** fake PSP stopped (or `FAKE_PSP_URL` pointing nowhere).
 - **Test data:** holder `APRO`, key K.
-- **Steps:** 1) Pay. 2) Start the PSP. 3) Pay again with K.
-- **Expected:** 502 `psp_unavailable`; then one approved payment.
+- **Steps:** 1) Pay. 2) Pay again: the PSP charges but its answer is lost. 3) Start the PSP and
+  pay again, once with K and once with a new key (what the web sends on each click).
+- **Expected:** 502 `psp_unavailable` twice; then one approved payment, the one already charged.
 - **Priority / type:** P1 · negative · integration
-- **Automated by:** Not automated.
+- **Automated by:** `purchase.int` › `checkout` ›
+  `survives an unreachable payment provider and charges once on retry`
 
 ### TC-ORD-024 · Quantity limits 1–50
 
@@ -564,7 +567,8 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
 - **Steps:** 1) Quote. 2) Buy now.
 - **Expected:** 409, `code: 'listing_unavailable'`.
 - **Priority / type:** P1 · negative · integration
-- **Automated by:** Not automated for Buy now (the cart side is TC-CRT-005 and TC-ORD-029).
+- **Automated by:** `purchase.int` › `checkout` ›
+  `does not sell a paused listing through "Buy now"`
 
 ### TC-ORD-026 · Exactly one of `addressId` or `newAddress`
 
@@ -587,7 +591,8 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
 - **Steps:** 1) Place.
 - **Expected:** 404, `code: 'address_not_found'`; no purchase and no reservation.
 - **Priority / type:** P1 · negative · integration (security)
-- **Automated by:** Not automated (the address book's own check is TC-IDN-024).
+- **Automated by:** `purchase.int` › `checkout` ›
+  `does not ship to someone else's saved address`
 
 ### TC-ORD-028 · Buying with a saved address
 

@@ -23,6 +23,8 @@ export interface ChargeResult {
   status: PspPaymentStatus;
   statusDetail: string;
   cardLastFour: string;
+  /** What was really charged: a resumed attempt keeps its original installments. */
+  installments: number;
 }
 
 export interface RefundRequest {

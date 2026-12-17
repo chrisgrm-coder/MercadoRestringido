@@ -37,6 +37,11 @@ export interface PaymentOutcome {
  * Idempotency: the payment row is keyed by the client's Idempotency-Key and the same key is
  * forwarded to the PSP. A retry after a crash or timeout re-asks the PSP with that key and
  * gets the original outcome, so a buyer is never charged twice.
+ *
+ * An attempt whose answer never came stays `processing`: the PSP may have charged it. The next
+ * attempt of that purchase, even with a new key (the web sends one per click), resumes it with
+ * its original key instead of starting a second charge. The purchase's `charging_since`
+ * guarantees that only one attempt runs at a time.
  */
 @Injectable()
 export class PaymentService {
@@ -160,6 +165,14 @@ export class PaymentService {
     const now = this.clock.now();
     const payment =
       existing ??
+      (await this.prisma.client.payment.findFirst({
+        where: {
+          purchaseId: command.purchaseId,
+          payerId: command.payerId,
+          status: 'processing',
+        },
+        orderBy: { createdAt: 'asc' },
+      })) ??
       (await this.prisma.client.payment.create({
         data: {
           purchaseId: command.purchaseId,
@@ -179,7 +192,7 @@ export class PaymentService {
       description: command.description,
       card: command.card,
       installments: command.installments,
-      idempotencyKey: command.idempotencyKey,
+      idempotencyKey: payment.idempotencyKey,
     });
 
     // Only from `processing`: a webhook may already have settled a pending payment.
@@ -190,6 +203,7 @@ export class PaymentService {
         statusDetail: result.statusDetail,
         pspPaymentId: result.pspPaymentId,
         cardLastFour: result.cardLastFour,
+        installments: result.installments,
       },
     });
     return {

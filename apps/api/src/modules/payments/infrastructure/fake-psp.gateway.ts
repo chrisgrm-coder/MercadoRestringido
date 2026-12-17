@@ -52,12 +52,14 @@ export class FakePspGateway extends PaymentGateway {
       status: ChargeResult['status'];
       statusDetail: string;
       cardLastFour: string;
+      installments: number;
     };
     return {
       pspPaymentId: body.id,
       status: body.status,
       statusDetail: body.statusDetail,
       cardLastFour: body.cardLastFour,
+      installments: body.installments,
     };
   }
 

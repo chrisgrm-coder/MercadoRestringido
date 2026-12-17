@@ -165,13 +165,13 @@ pnpm --filter @mr/e2e exec playwright show-report
 | Search (`TC-SRC`)     |    40 |        37 |             3 |   15 |          21 |   1 |
 | Selling (`TC-SEL`)    |    42 |        42 |             0 |   24 |          17 |   1 |
 | Cart (`TC-CRT`)       |    20 |        19 |             1 |    9 |           9 |   1 |
-| Ordering (`TC-ORD`)   |    47 |        39 |             8 |   17 |          20 |   2 |
+| Ordering (`TC-ORD`)   |    47 |        43 |             4 |   17 |          24 |   2 |
 | Payments (`TC-PAY`)   |    13 |        12 |             1 |    2 |          10 |   0 |
 | Fake PSP (`TC-PSP`)   |    14 |        13 |             1 |   13 |           0 |   0 |
 | Wallet (`TC-WAL`)     |    12 |        10 |             2 |    4 |           6 |   0 |
 | Questions (`TC-QNA`)  |    11 |         7 |             4 |    2 |           4 |   1 |
 | Storefront (`TC-WEB`) |    14 |        14 |             0 |    8 |           0 |   6 |
-| **Total**             |   286 |       261 |            25 |  131 |         114 |  16 |
+| **Total**             |   286 |       265 |            21 |  131 |         118 |  16 |
 
 A case can be checked by more than one level; the level columns count the main automated test.
 Retired cases (TC-ORD-014, TC-ORD-017, TC-ORD-018) and TC-ORD-020, now covered by TC-PAY-001, are not
@@ -182,27 +182,23 @@ counted.
 Behaviour that exists in the code but no test checks, most important first. Each one is a
 **Not automated** case in its file.
 
-| Case       | Gap                                                                                | Priority |
-| ---------- | ---------------------------------------------------------------------------------- | -------- |
-| TC-ORD-021 | A key reused for another purchase answers 409 `idempotency_key_reused`             | P1       |
-| TC-ORD-023 | PSP down answers 502 `psp_unavailable` and a retry does not charge twice           | P1       |
-| TC-ORD-025 | A paused listing cannot be bought with "Comprar ahora" (409 `listing_unavailable`) | P1       |
-| TC-ORD-027 | Buying with someone else's saved address answers 404 `address_not_found` (IDOR)    | P1       |
-| TC-ORD-022 | Idempotency-Key length limits (8–128)                                              | P2       |
-| TC-ORD-024 | Quantity limits 1–50 on quote and Buy now                                          | P2       |
-| TC-ORD-026 | `addressId` and `newAddress` together, or neither, answer 422                      | P2       |
-| TC-ORD-028 | Buying with a saved address (`addressId`)                                          | P2       |
-| TC-WAL-011 | Refund from the storefront and the wallet page                                     | P2       |
-| TC-WAL-012 | Refund while the PSP is down (502, retry refunds once)                             | P2       |
-| TC-SRC-037 | Meilisearch down answers 503 `search_unavailable` (the API still starts)           | P2       |
-| TC-QNA-009 | Asking on a listing that is not active answers 409 `listing_unavailable`           | P2       |
-| TC-PLT-011 | Dev tools answer 404 when `ENABLE_DEV_TOOLS` is off                                | P2       |
-| TC-CRT-020 | A cart holds at most 50 lines (422 `cart_full`)                                    | P3       |
-| TC-PAY-013 | Pending payments are lost when the fake PSP restarts (known v0.4 limitation)       | P3       |
-| TC-IDN-014 | Address limit (10) answers 422 `address_limit`                                     | P3       |
-| TC-QNA-008 | Question and answer length limits (5–500)                                          | P3       |
-| TC-QNA-010 | Seller inbox filter `status=answered` and public list order (newest first)         | P3       |
-| TC-PSP-007 | `FUND`, `SECU`, `EXPI` cardholders and their `statusDetail`                        | P3       |
+| Case       | Gap                                                                          | Priority |
+| ---------- | ---------------------------------------------------------------------------- | -------- |
+| TC-ORD-022 | Idempotency-Key length limits (8–128)                                        | P2       |
+| TC-ORD-024 | Quantity limits 1–50 on quote and Buy now                                    | P2       |
+| TC-ORD-026 | `addressId` and `newAddress` together, or neither, answer 422                | P2       |
+| TC-ORD-028 | Buying with a saved address (`addressId`)                                    | P2       |
+| TC-WAL-011 | Refund from the storefront and the wallet page                               | P2       |
+| TC-WAL-012 | Refund while the PSP is down (502, retry refunds once)                       | P2       |
+| TC-SRC-037 | Meilisearch down answers 503 `search_unavailable` (the API still starts)     | P2       |
+| TC-QNA-009 | Asking on a listing that is not active answers 409 `listing_unavailable`     | P2       |
+| TC-PLT-011 | Dev tools answer 404 when `ENABLE_DEV_TOOLS` is off                          | P2       |
+| TC-CRT-020 | A cart holds at most 50 lines (422 `cart_full`)                              | P3       |
+| TC-PAY-013 | Pending payments are lost when the fake PSP restarts (known v0.4 limitation) | P3       |
+| TC-IDN-014 | Address limit (10) answers 422 `address_limit`                               | P3       |
+| TC-QNA-008 | Question and answer length limits (5–500)                                    | P3       |
+| TC-QNA-010 | Seller inbox filter `status=answered` and public list order (newest first)   | P3       |
+| TC-PSP-007 | `FUND`, `SECU`, `EXPI` cardholders and their `statusDetail`                  | P3       |
 
 Other weak spots found while auditing the tests:
 

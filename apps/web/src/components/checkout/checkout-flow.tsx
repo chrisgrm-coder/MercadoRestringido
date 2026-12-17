@@ -247,6 +247,7 @@ function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver
     try {
       // A new key per attempt: a double click or a network retry of *this* attempt is
       // deduplicated by the API, while a deliberate retry after a rejection is a new charge.
+      // If the provider never answered, the API resumes that attempt whatever the key.
       const result = await postJson<PaymentResultDto>(
         `/api/v1/purchases/${purchase.id}/payments`,
         parsed.data,
