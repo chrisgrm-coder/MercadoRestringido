@@ -132,6 +132,21 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
    (`CHECKOUT_RESERVATION_MINUTES`). To see it, reserve and then move the clock with
    `POST /api/v1/system/clock/advance` `{ "byHours": 1 }` on http://localhost:4000/docs.
 
+**Shipping (v0.5):**
+
+1. The cart and the checkout say where shipping is quoted to: your default address, or an
+   estimate to Bogotá without one. The cost depends on the departments of the seller and the
+   buyer ($ 9.900 in the same area, $ 12.900 nearby, $ 16.900 to the rest of the country and
+   $ 29.900 to remote departments) and is free from $ 79.900 per seller. Demo sellers ship from
+   Bogotá, Medellín and Cali: try an address in another department and watch the total.
+2. Buy something from `seller1@demo.local` and open the sale as that seller (**Mis ventas**). It
+   says until when to dispatch. Press **Imprimir etiqueta** (a PDF), then **Ya lo despaché**:
+   the buyer gets an e-mail and the sale can no longer be cancelled.
+3. The simulated carrier moves the package by itself. To see it arrive, advance the clock with
+   `POST /api/v1/system/clock/advance` `{ "byDays": 3 }` (more for far zones: remote ones take
+   8 business days) and reload the purchase: it shows every step and **Entregado**. The clock
+   is shared: deadlines and reservations of everything else move too.
+
 Demo users (password `Password123!`, all emails verified):
 
 | Email                                                            | Role                                          |

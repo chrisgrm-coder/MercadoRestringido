@@ -64,22 +64,26 @@ test(
     await expect(page.getByTestId('checkout-pack')).toHaveCount(2);
     await expect(page.getByTestId('checkout-total')).toHaveText(cartTotal);
     await expect(page.getByTestId('checkout-total')).toHaveText('$ 184.700');
+    await expect(page.getByTestId('shipping-label')).toHaveText('Envío estimado a Bogotá D.C.');
 
     await page.getByLabel('Nombre y apellido de quien recibe').fill('Andrés Rincón');
     await page.getByLabel('Teléfono').fill('+57 310 555 0101');
     await page.getByLabel('Calle, carrera o avenida').fill('Carrera 43A');
     await page.getByLabel('Número').fill('# 1-50');
     await page.getByLabel('Ciudad o municipio').fill('Medellín');
-    await page.getByLabel('Departamento').fill('Antioquia');
+    await page.getByLabel('Departamento').selectOption('Antioquia');
     await page.getByRole('button', { name: 'Continuar con el pago' }).click();
+    // From Bogotá to Antioquia shipping costs more than the estimate to Bogotá.
+    await expect(page.getByTestId('shipping-label')).toHaveText('Envío a Antioquia');
+    await expect(page.getByTestId('checkout-total')).toHaveText('$ 191.700');
     await expect(page.getByTestId('reserved-until')).toContainText('Guardamos tus productos');
 
     // Both items are Premium listings, so the whole purchase can go in interest-free
     // installments (3 at this total).
     const installments = page.getByLabel('Cuotas');
     await expect(installments.locator('option')).toHaveText([
-      '1 pago de $ 184.700',
-      '3 cuotas sin interés de $ 61.567',
+      '1 pago de $ 191.700',
+      '3 cuotas sin interés de $ 63.900',
     ]);
 
     // OTHE is rejected and the products stay reserved for a retry.

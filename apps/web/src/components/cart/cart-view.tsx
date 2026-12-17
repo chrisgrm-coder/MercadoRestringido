@@ -12,7 +12,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { errorMessage, fill, getDictionary } from '@/i18n';
 import { CART_CHECKOUT_HREF } from '@/lib/checkout';
 import { ApiError, sendJson } from '@/lib/client-api';
-import { formatMoney } from '@/lib/format';
+import { formatMoney, formatWeekday } from '@/lib/format';
+import { shippingLabel } from '@/lib/shipment';
 import { cn } from '@/lib/utils';
 
 const t = getDictionary().cart;
@@ -73,7 +74,15 @@ export function CartView({ cart: initial }: { cart: CartDto }) {
               </ul>
               {pkg.items.some((item) => item.status !== 'unavailable') && (
                 <p className="flex justify-between text-sm" data-testid="package-shipping">
-                  <span>{t.shipping}</span>
+                  <span>
+                    {t.shipping}
+                    {pkg.estimatedDelivery && (
+                      <span className="text-muted-foreground">
+                        {' · '}
+                        {fill(t.arrives, { day: formatWeekday(pkg.estimatedDelivery) })}
+                      </span>
+                    )}
+                  </span>
                   <span className={cn(pkg.shipping.amount === '0' && 'text-success font-medium')}>
                     {pkg.shipping.amount === '0' ? t.freeShipping : formatMoney(pkg.shipping)}
                   </span>
@@ -96,7 +105,7 @@ export function CartView({ cart: initial }: { cart: CartDto }) {
                   <dd>{formatMoney(cart.subtotal)}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt>{t.shippings}</dt>
+                  <dt>{shippingLabel(cart.shippingTo)}</dt>
                   <dd className={cn(cart.shipping.amount === '0' && 'text-success font-medium')}>
                     {cart.shipping.amount === '0' ? t.freeShipping : formatMoney(cart.shipping)}
                   </dd>
@@ -123,6 +132,9 @@ export function CartView({ cart: initial }: { cart: CartDto }) {
                   {t.checkout}
                 </Link>
               ))}
+            {cart.total && cart.shippingTo.estimated && (
+              <p className="text-xs text-muted-foreground">{t.estimatedNote}</p>
+            )}
             <p className="text-xs text-muted-foreground">{t.simulatedNote}</p>
           </CardContent>
         </Card>

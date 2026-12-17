@@ -11,9 +11,11 @@ import { Clock } from '../../../shared/clock/clock.js';
 import type { Tx } from '../../../shared/events/domain-event.js';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
-import { freeShippingFrom } from '../../../shared/site/shipping.js';
+import { DEFAULT_DEPARTMENT } from '../../../shared/site/colombia.js';
+import { deliveryEstimate, freeShippingFrom } from '../../../shared/site/shipping.js';
 import { type CartLineFacts, cartLineKey, CatalogReader } from '../../catalog/index.js';
 import { IdentityReader } from '../../identity/index.js';
+import { ShippingQuoter } from '../../shipping/index.js';
 import { type CartLine, lineStatus, priceCart } from '../domain/cart.js';
 
 /** Who is shopping: a signed-in user, a guest with a cart cookie, or both (just signed in). */
@@ -51,6 +53,7 @@ const EMPTY_CART: CartDto = {
   subtotal: null,
   shipping: null,
   total: null,
+  shippingTo: { state: DEFAULT_DEPARTMENT, estimated: true },
 };
 
 /**
@@ -69,11 +72,12 @@ export class CartService {
     private readonly clock: Clock,
     private readonly catalog: CatalogReader,
     private readonly identity: IdentityReader,
+    private readonly shipping: ShippingQuoter,
   ) {}
 
   async view(owner: CartOwner): Promise<CartDto> {
     const cartId = await this.findCartId(owner);
-    return cartId ? this.render(cartId) : EMPTY_CART;
+    return cartId ? this.render(cartId, owner) : EMPTY_CART;
   }
 
   /** Every unit in the cart, available or not (header badge). */
@@ -136,7 +140,7 @@ export class CartService {
       }
       await tx.cart.update({ where: { id: cartId }, data: { updatedAt: now } });
     });
-    const cart = await this.render(cartId);
+    const cart = await this.render(cartId, owner);
     return newGuestToken ? { cart, newGuestToken } : { cart };
   }
 
@@ -155,14 +159,14 @@ export class CartService {
       if (updated.count === 0) throw cartItemNotFound();
       await tx.cart.update({ where: { id: cartId }, data: { updatedAt: this.clock.now() } });
     });
-    return this.render(cartId);
+    return this.render(cartId, owner);
   }
 
   async remove(owner: CartOwner, itemId: string): Promise<CartDto> {
     const cartId = await this.requireCartId(owner);
     const deleted = await this.prisma.client.cartItem.deleteMany({ where: { id: itemId, cartId } });
     if (deleted.count === 0) throw cartItemNotFound();
-    return this.render(cartId);
+    return this.render(cartId, owner);
   }
 
   /**
@@ -330,7 +334,7 @@ export class CartService {
     });
   }
 
-  private async render(cartId: string): Promise<CartDto> {
+  private async render(cartId: string, owner: CartOwner): Promise<CartDto> {
     const items = await this.prisma.client.cartItem.findMany({ where: { cartId } });
     if (items.length === 0) return EMPTY_CART;
     const facts = await this.catalog.cartLines(items);
@@ -355,7 +359,13 @@ export class CartService {
     }
     if (lines.length === 0) return EMPTY_CART;
 
-    const priced = priceCart(lines);
+    const shippingTo = await this.shipping.destinationFor(owner.userId);
+    const zones = await this.shipping.zones(
+      [...new Set(lines.map((line) => line.sellerId))],
+      shippingTo.state,
+    );
+    const priced = priceCart(lines, (sellerId) => zones.get(sellerId)!);
+    const now = this.clock.now();
     const sellers = await this.identity.publicProfiles(priced.packages.map((p) => p.sellerId));
     return {
       packages: priced.packages.map((pkg) => ({
@@ -379,11 +389,15 @@ export class CartService {
         total: pkg.total.toJSON(),
         freeShippingFrom: freeShippingFrom(pkg.subtotal.currency).toJSON(),
         missingForFreeShipping: pkg.missingForFreeShipping?.toJSON() ?? null,
+        estimatedDelivery: pkg.lines.some((line) => line.billableQuantity > 0)
+          ? deliveryEstimate(now, pkg.zone).toISOString()
+          : null,
       })),
       itemCount: priced.itemCount,
       subtotal: priced.totals?.subtotal.toJSON() ?? null,
       shipping: priced.totals?.shipping.toJSON() ?? null,
       total: priced.totals?.total.toJSON() ?? null,
+      shippingTo,
     };
   }
 }

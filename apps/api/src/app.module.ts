@@ -8,6 +8,7 @@ import { OrderingModule } from './modules/ordering/index.js';
 import { PaymentsModule } from './modules/payments/index.js';
 import { QuestionsModule } from './modules/questions/index.js';
 import { SearchModule } from './modules/search/index.js';
+import { ShippingModule } from './modules/shipping/index.js';
 import { SystemModule } from './modules/system/index.js';
 import { WalletModule } from './modules/wallet/index.js';
 import { SharedModule } from './shared/shared.module.js';
@@ -41,6 +42,7 @@ import { SharedModule } from './shared/shared.module.js';
     SearchModule,
     QuestionsModule,
     PaymentsModule,
+    ShippingModule,
     OrderingModule,
     WalletModule,
   ],

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MoneySchema } from './common.js';
 import { AddressInputSchema, AddressSchema } from './identity.js';
+import { ShipmentSchema, ShippingDestinationSchema } from './shipping.js';
 
 /** `refunded`: the seller cancelled the sale and the buyer got the whole order back. */
 export const OrderStatusSchema = z.enum([
@@ -51,6 +52,8 @@ export const CheckoutQuoteSchema = z.object({
   subtotal: MoneySchema,
   shipping: MoneySchema,
   total: MoneySchema,
+  shippingTo: ShippingDestinationSchema,
+  estimatedDelivery: z.string(),
 });
 export type CheckoutQuoteDto = z.infer<typeof CheckoutQuoteSchema>;
 
@@ -137,6 +140,8 @@ export const OrderSchema = z.object({
   /** The marketplace's fee on this sale: only its seller sees it (null for the buyer). */
   saleFee: MoneySchema.nullable(),
   shippingAddress: ShippingAddressSnapshotSchema,
+  /** The package this order travels in, once paid; shared by the pack's orders. */
+  shipment: ShipmentSchema.nullable(),
   buyer: z.object({ id: z.string(), nickname: z.string() }),
   seller: z.object({ id: z.string(), nickname: z.string() }),
   createdAt: z.string(),
@@ -183,6 +188,8 @@ export const PurchaseSchema = z.object({
       subtotal: MoneySchema,
       shipping: MoneySchema,
       total: MoneySchema,
+      /** If it were paid right after it was placed. */
+      estimatedDelivery: z.string(),
       orders: z.array(
         OrderSchema.pick({
           id: true,

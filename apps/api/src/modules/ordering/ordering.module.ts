@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/index.js';
 import { IdentityModule } from '../identity/index.js';
 import { PaymentsModule } from '../payments/index.js';
+import { ShippingModule } from '../shipping/index.js';
 import { CartService } from './application/cart.service.js';
 import { OrderPaidNotifier } from './application/order-paid-notifier.js';
 import { OrderQueryService } from './application/order-query.service.js';
@@ -13,7 +14,7 @@ import { OrdersController } from './http/orders.controller.js';
 import { PurchasesController } from './http/purchases.controller.js';
 
 @Module({
-  imports: [IdentityModule, CatalogModule, PaymentsModule],
+  imports: [IdentityModule, CatalogModule, PaymentsModule, ShippingModule],
   controllers: [CartController, OrdersController, PurchasesController],
   providers: [
     OrderRefundService,

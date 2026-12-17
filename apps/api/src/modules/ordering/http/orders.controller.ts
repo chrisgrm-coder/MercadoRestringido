@@ -47,9 +47,10 @@ export class OrdersController {
   @ApiOperation({ summary: 'Price breakdown for buying a listing (subtotal, shipping, total)' })
   @ApiZodQuery(CheckoutQuoteQuerySchema)
   quote(
+    @CurrentUser() user: AuthUser,
     @Query(new ZodPipe(CheckoutQuoteQuerySchema)) query: CheckoutQuoteQuery,
   ): Promise<CheckoutQuoteDto> {
-    return this.checkout.quote(query.listingId, query.quantity, query.variationId);
+    return this.checkout.quote(user.id, query.listingId, query.quantity, query.variationId);
   }
 
   @Get('orders')

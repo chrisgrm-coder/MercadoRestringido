@@ -12,6 +12,14 @@ export interface RenderedEmail {
   text: string;
 }
 
+interface PackageEmail {
+  name: string;
+  items: { title: string; quantity: number }[];
+  trackingNumber: string;
+  /** The order's page, with the tracking. */
+  url: string;
+}
+
 export interface EmailTemplates {
   verifyEmail(input: { name: string; url: string }): RenderedEmail;
   resetPassword(input: { name: string; url: string }): RenderedEmail;
@@ -36,6 +44,8 @@ export interface EmailTemplates {
     sellerNickname: string | undefined;
     orderId: string;
   }): RenderedEmail;
+  packageShipped(input: PackageEmail & { estimatedDelivery: Date }): RenderedEmail;
+  packageDelivered(input: PackageEmail): RenderedEmail;
   questionReceived(input: {
     name: string;
     listingTitle: string;
@@ -87,6 +97,24 @@ const esCO: EmailTemplates = {
     html: `<p>Hola, ${escapeHtml(name)}:</p><p>${escapeHtml(sellerNickname ?? 'El vendedor')} canceló la venta de <strong>${escapeHtml(title)}</strong> y te devolvimos <strong>${amount}</strong> a la tarjeta con la que pagaste. Según tu banco, puede tardar unos días en verse.</p><p>Pedido <code>${orderId}</code>.</p>`,
     text: `${sellerNickname ?? 'El vendedor'} canceló la venta de ${title} y te devolvimos ${amount} a tu tarjeta. Pedido ${orderId}.`,
   }),
+  packageShipped: ({ name, items, trackingNumber, estimatedDelivery, url }) => {
+    const day = new Intl.DateTimeFormat('es-CO', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'America/Bogota',
+    }).format(estimatedDelivery);
+    return {
+      subject: `Tu compra está en camino: ${packageTitle(items)}`,
+      html: `<p>Hola, ${escapeHtml(name)}:</p><p>El vendedor despachó tu paquete:</p>${itemList(items)}<p>Llega el <strong>${day}</strong>. Número de seguimiento: <code>${trackingNumber}</code>.</p><p>Síguelo aquí: <a href="${url}">${url}</a></p>`,
+      text: `Tu paquete está en camino y llega el ${day}. Seguimiento ${trackingNumber}: ${url}`,
+    };
+  },
+  packageDelivered: ({ name, items, trackingNumber, url }) => ({
+    subject: `Entregamos tu compra: ${packageTitle(items)}`,
+    html: `<p>Hola, ${escapeHtml(name)}:</p><p>Entregamos tu paquete <code>${trackingNumber}</code>:</p>${itemList(items)}<p>Mira el detalle: <a href="${url}">${url}</a></p>`,
+    text: `Entregamos tu paquete ${trackingNumber}. Detalle: ${url}`,
+  }),
   questionReceived: ({ name, listingTitle, question, url }) => ({
     subject: `Te preguntaron en ${listingTitle}`,
     html: `<p>Hola, ${escapeHtml(name)}:</p><p>Tienes una pregunta nueva en <strong>${escapeHtml(listingTitle)}</strong>:</p><blockquote>${escapeHtml(question)}</blockquote><p>Respóndela pronto: <a href="${url}">${url}</a></p>`,
@@ -98,6 +126,14 @@ const esCO: EmailTemplates = {
     text: `Preguntaste: "${question}". Respuesta: "${answer}". ${url}`,
   }),
 };
+
+function packageTitle(items: { title: string }[]): string {
+  return items.length === 1 ? items[0]!.title : `${items.length} productos`;
+}
+
+function itemList(items: { title: string; quantity: number }[]): string {
+  return `<ul>${items.map((item) => `<li>${item.quantity} × ${escapeHtml(item.title)}</li>`).join('')}</ul>`;
+}
 
 const TEMPLATES: Record<Locale, EmailTemplates> = { 'es-CO': esCO };
 

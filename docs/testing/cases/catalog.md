@@ -141,17 +141,17 @@ test-leaf]`.
 - **Gap:** the exact tier limits (59,999 / 60,000, 199,999 / 200,000, 999,999 / 1,000,000) are
   not tested.
 
-### TC-CAT-011 · Flat shipping below the threshold, free from it
+### TC-CAT-011 · Local shipping below the threshold, free from it
 
 - **Module:** shared/site · `shippingFor`
-- **Objective:** COP: flat 9,900 below 79,900; free at exactly 79,900.
+- **Objective:** COP, same zone: 9,900 below 79,900; free at exactly 79,900 (other zones: TC-SHP-011).
 - **Preconditions:** none.
 - **Test data:** COP 79,899 and 79,900.
 - **Steps:** 1) Compute shipping for each.
 - **Expected:** `9900.00`; zero.
 - **Priority / type:** P1 · boundary · unit
 - **Automated by:** `apps/api/src/shared/site/shipping.test.ts` › `simulated shipping` ›
-  `charges the flat fee below the threshold and nothing from it on`
+  `charges the local rate below the threshold and nothing from it on`
 
 ### TC-CAT-012 · "Envío gratis" per unit
 

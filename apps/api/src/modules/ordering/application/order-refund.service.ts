@@ -7,12 +7,13 @@ import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { CatalogReader } from '../../catalog/index.js';
 import { PaymentService } from '../../payments/index.js';
+import { ShipmentService } from '../../shipping/index.js';
 import { orderNotFound, OrderQueryService } from './order-query.service.js';
 import { ORDER_REFUNDED, type OrderRefundedPayload } from './ordering-events.js';
 import { orderAmounts } from './purchase.service.js';
 
 /**
- * A seller cancels a paid sale and the buyer gets the whole order back (shipping included).
+ * A seller cancels a paid sale, while they still have the package, and the buyer gets the whole order back (shipping included).
  *
  * 1. The PSP refunds the order's total on the purchase's payment: once per order, whatever
  *    retries or concurrent clicks happen (see PaymentService.refundOrder).
@@ -32,6 +33,7 @@ export class OrderRefundService {
     private readonly catalog: CatalogReader,
     private readonly payments: PaymentService,
     private readonly orders: OrderQueryService,
+    private readonly shipments: ShipmentService,
   ) {}
 
   async refund(sellerId: string, orderId: string): Promise<OrderDto> {
@@ -45,6 +47,7 @@ export class OrderRefundService {
         'Only paid orders can be cancelled and refunded.',
       );
     }
+    await this.shipments.assertNotDispatched(order.packId);
     if (!isCurrencyCode(order.currency)) throw new Error(`Unsupported currency ${order.currency}`);
 
     await this.payments.refundOrder({
@@ -68,6 +71,7 @@ export class OrderRefundService {
           },
         },
       });
+      await this.shipments.removeOrder(tx, order.packId, order.id);
       await this.catalog.releaseStock(tx, order.listingId, order.quantity, order.variationId);
       await this.catalog.unrecordSale(tx, order.listingId, order.quantity, order.variationId);
       await this.outbox.append<OrderRefundedPayload>(tx, {

@@ -2,6 +2,7 @@ import type { OrderDto } from '@mr/contracts';
 import Link from 'next/link';
 import { OrderStatusBadge } from '@/components/account/order-list';
 import { RefundSale } from '@/components/account/refund-sale';
+import { ShipmentCard } from '@/components/account/shipment-card';
 import { Alert } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { fill, getDictionary } from '@/i18n';
@@ -49,6 +50,8 @@ export function OrderDetail({
           <OrderStatusBadge status={order.status} />
         </span>
       </div>
+
+      {order.shipment && <ShipmentCard order={order} shipment={order.shipment} role={role} />}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <Card>
@@ -141,7 +144,7 @@ export function OrderDetail({
           </CardContent>
         </Card>
 
-        {role === 'seller' && order.status === 'paid' && (
+        {role === 'seller' && order.status === 'paid' && !order.shipment?.dispatchedAt && (
           <RefundSale orderId={order.id} total={order.total} />
         )}
 

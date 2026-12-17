@@ -1,4 +1,10 @@
-import type { CartDto, CheckoutQuoteDto, MoneyDto, PurchaseDto } from '@mr/contracts';
+import type {
+  CartDto,
+  CheckoutQuoteDto,
+  MoneyDto,
+  PurchaseDto,
+  ShippingDestinationDto,
+} from '@mr/contracts';
 
 /** The checkout URL for buying a listing (and the chosen variation, if it has them). */
 export function checkoutHref(listingId: string, quantity: number, variationId?: string): string {
@@ -20,6 +26,8 @@ export interface CheckoutSummary {
     key: string;
     /** Seller nickname; null for "Buy now", where the product page already said it. */
     seller: string | null;
+    /** End of the day it should arrive. */
+    estimatedDelivery: string | null;
     items: {
       key: string;
       title: string;
@@ -32,6 +40,7 @@ export interface CheckoutSummary {
   subtotal: MoneyDto;
   shipping: MoneyDto;
   total: MoneyDto;
+  shippingTo: ShippingDestinationDto;
 }
 
 export function summaryFromQuote(quote: CheckoutQuoteDto): CheckoutSummary {
@@ -40,6 +49,7 @@ export function summaryFromQuote(quote: CheckoutQuoteDto): CheckoutSummary {
       {
         key: 'listing',
         seller: null,
+        estimatedDelivery: quote.estimatedDelivery,
         items: [
           {
             key: quote.listingId,
@@ -55,6 +65,7 @@ export function summaryFromQuote(quote: CheckoutQuoteDto): CheckoutSummary {
     subtotal: quote.subtotal,
     shipping: quote.shipping,
     total: quote.total,
+    shippingTo: quote.shippingTo,
   };
 }
 
@@ -65,6 +76,7 @@ export function summaryFromCart(cart: CartDto): CheckoutSummary | null {
     .map((pkg) => ({
       key: pkg.seller.id,
       seller: pkg.seller.nickname,
+      estimatedDelivery: pkg.estimatedDelivery,
       items: pkg.items
         .filter((item) => item.status !== 'unavailable')
         .map((item) => ({
@@ -82,6 +94,7 @@ export function summaryFromCart(cart: CartDto): CheckoutSummary | null {
     subtotal: cart.subtotal,
     shipping: cart.shipping,
     total: cart.total,
+    shippingTo: cart.shippingTo,
   };
 }
 
@@ -91,6 +104,7 @@ export function summaryFromPurchase(purchase: PurchaseDto, withSellers: boolean)
     packs: purchase.packs.map((pack) => ({
       key: pack.id,
       seller: withSellers ? pack.seller.nickname : null,
+      estimatedDelivery: pack.estimatedDelivery,
       items: pack.orders.map((order) => ({
         key: order.id,
         title: order.title,
@@ -103,6 +117,7 @@ export function summaryFromPurchase(purchase: PurchaseDto, withSellers: boolean)
     subtotal: purchase.subtotal,
     shipping: purchase.shipping,
     total: purchase.total,
+    shippingTo: { state: purchase.shippingAddress.state, estimated: false },
   };
 }
 

@@ -1,15 +1,32 @@
 import { type CurrencyCode, Money } from '@mr/money';
+import { endOfBusinessDay, type ShippingZone } from './colombia.js';
 
 /**
- * Simulated flat shipping, free from a threshold (major units, per currency). Shared by the
- * catalog ("Envío gratis" badges, search facet) and ordering (checkout quote) until the
- * shipping module brings real carrier quotes.
+ * Simulated shipping rates (major units, per currency and zone), free from a threshold.
+ * Shared by the catalog ("Envío gratis" badges, search facet), ordering (cart and checkout
+ * prices) and shipping.
  */
-export const SHIPPING_RATES: Partial<Record<CurrencyCode, { flat: string; freeFrom: string }>> = {
-  COP: { flat: '9900', freeFrom: '79900' },
+export const SHIPPING_RATES: Partial<
+  Record<CurrencyCode, { byZone: Record<ShippingZone, string>; freeFrom: string }>
+> = {
+  COP: {
+    byZone: { local: '9900', regional: '12900', national: '16900', remote: '29900' },
+    freeFrom: '79900',
+  },
 };
 
-function ratesFor(currency: CurrencyCode): { flat: string; freeFrom: string } {
+/** Business days a seller has to hand a paid package over to the carrier. */
+export const HANDLING_BUSINESS_DAYS = 2;
+
+/** Business days a package travels. */
+export const TRANSIT_BUSINESS_DAYS: Record<ShippingZone, number> = {
+  local: 1,
+  regional: 2,
+  national: 4,
+  remote: 8,
+};
+
+function ratesFor(currency: CurrencyCode) {
   const rates = SHIPPING_RATES[currency];
   if (!rates) throw new RangeError(`No shipping rates for ${currency}`);
   return rates;
@@ -20,10 +37,10 @@ export function freeShippingFrom(currency: CurrencyCode): Money {
   return Money.fromMajor(ratesFor(currency).freeFrom, currency);
 }
 
-/** Shipping for an order subtotal: the flat fee, or zero from the free-shipping threshold. */
-export function shippingFor(subtotal: Money): Money {
-  return subtotal.lessThan(freeShippingFrom(subtotal.currency))
-    ? Money.fromMajor(ratesFor(subtotal.currency).flat, subtotal.currency)
+/** Shipping for a package: the zone's rate, or zero from the free-shipping threshold. */
+export function shippingFor(subtotal: Money, zone: ShippingZone): Money {
+  return missingForFreeShipping(subtotal)
+    ? Money.fromMajor(ratesFor(subtotal.currency).byZone[zone], subtotal.currency)
     : Money.zero(subtotal.currency);
 }
 
@@ -35,5 +52,10 @@ export function missingForFreeShipping(subtotal: Money): Money | null {
 
 /** Whether a single unit at this price already ships for free. */
 export function isFreeShipping(unitPrice: Money): boolean {
-  return shippingFor(unitPrice).isZero();
+  return missingForFreeShipping(unitPrice) === null;
+}
+
+/** The end of the day a package paid at `paidAt` should arrive. */
+export function deliveryEstimate(paidAt: Date, zone: ShippingZone): Date {
+  return endOfBusinessDay(paidAt, HANDLING_BUSINESS_DAYS + TRANSIT_BUSINESS_DAYS[zone]);
 }

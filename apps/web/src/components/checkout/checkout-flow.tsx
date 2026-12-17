@@ -26,7 +26,8 @@ import {
   type Placement,
   summaryFromPurchase,
 } from '@/lib/checkout';
-import { formatMoney, formatTime } from '@/lib/format';
+import { formatMoney, formatTime, formatWeekday } from '@/lib/format';
+import { shippingLabel } from '@/lib/shipment';
 import { useKeptValues } from '@/lib/use-kept-values';
 
 type Step = 'address' | 'payment';
@@ -437,11 +438,18 @@ function OrderSummary({ summary }: { summary: CheckoutSummary }) {
                 </div>
               </div>
             ))}
+            {pack.estimatedDelivery && (
+              <p className="text-success" data-testid="checkout-arrival">
+                {fill(t.summary.arrives, { day: formatWeekday(pack.estimatedDelivery) })}
+              </p>
+            )}
           </div>
         ))}
         <dl className="space-y-2 border-t pt-4">
           <Row label={t.summary.products}>{formatMoney(summary.subtotal)}</Row>
-          <Row label={t.summary.shipping}>
+          <Row
+            label={<span data-testid="shipping-label">{shippingLabel(summary.shippingTo)}</span>}
+          >
             {summary.shipping.amount === '0' ? (
               <span className="text-success">{t.summary.free}</span>
             ) : (
@@ -452,6 +460,9 @@ function OrderSummary({ summary }: { summary: CheckoutSummary }) {
             <strong data-testid="checkout-total">{formatMoney(summary.total)}</strong>
           </Row>
         </dl>
+        {summary.shippingTo.estimated && (
+          <p className="text-xs text-muted-foreground">{t.summary.estimatedNote}</p>
+        )}
       </CardContent>
     </Card>
   );

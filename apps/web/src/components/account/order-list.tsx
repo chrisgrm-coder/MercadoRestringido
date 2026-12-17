@@ -1,5 +1,6 @@
 import type { OrderListDto, OrderStatus } from '@mr/contracts';
 import Link from 'next/link';
+import { ShipmentBadge } from '@/components/account/shipment-card';
 import { Badge } from '@/components/ui/badge';
 import { fill, getDictionary } from '@/i18n';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -66,7 +67,11 @@ export function OrderList({
             </div>
             <div className="space-y-1 text-right">
               <p className="font-medium">{formatMoney(order.total)}</p>
-              <OrderStatusBadge status={order.status} />
+              {order.shipment ? (
+                <ShipmentBadge shipment={order.shipment} role={role} />
+              ) : (
+                <OrderStatusBadge status={order.status} />
+              )}
             </div>
           </Link>
         </li>

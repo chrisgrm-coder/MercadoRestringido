@@ -20,7 +20,7 @@ export class AddressService {
       where: { userId },
       orderBy: [{ isDefaultShipping: 'desc' }, { createdAt: 'desc' }],
     });
-    return rows.map(toDto);
+    return rows.map(toAddressDto);
   }
 
   /** Someone else's address answers 404: we never confirm it exists. */
@@ -29,7 +29,7 @@ export class AddressService {
     if (!row) {
       throw new DomainProblem(HttpStatus.NOT_FOUND, 'address_not_found', 'Address not found.');
     }
-    return toDto(row);
+    return toAddressDto(row);
   }
 
   /** The first address becomes the default shipping address. */
@@ -61,7 +61,7 @@ export class AddressService {
         },
       });
     });
-    return toDto(row);
+    return toAddressDto(row);
   }
 
   /** Replaces every field; past orders keep their own snapshot. */
@@ -82,7 +82,7 @@ export class AddressService {
         references: input.references ?? null,
       },
     });
-    return toDto(row);
+    return toAddressDto(row);
   }
 
   /** At most one default per user (partial unique index): clear the old one first. */
@@ -95,7 +95,7 @@ export class AddressService {
       });
       return tx.address.update({ where: { id: addressId }, data: { isDefaultShipping: true } });
     });
-    return toDto(row);
+    return toAddressDto(row);
   }
 
   /** Deleting the default promotes the most recent remaining address. */
@@ -119,7 +119,7 @@ export class AddressService {
   }
 }
 
-function toDto(row: Address): AddressDto {
+export function toAddressDto(row: Address): AddressDto {
   return {
     id: row.id,
     contactName: row.contactName,

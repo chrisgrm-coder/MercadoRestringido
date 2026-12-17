@@ -83,6 +83,17 @@ moving it to "Closed" with the commit that fixed it or the reason it was not a b
 - **Fix to try:** before expiring a purchase with a `processing` payment, look the payment up in
   the PSP by its external reference, then settle or refund it.
 
+### KI-004 — Cancelling and dispatching at the same time can refund a package that ships
+
+- **Status:** open, found on 2026-12-16 by reading the code; not reproduced.
+- **What can happen:** `OrderRefundService` checks that the package was not dispatched, then asks
+  the PSP for the refund. If the seller dispatches in between (another tab), or the refund's answer
+  is lost and they dispatch before trying again, the buyer gets the money back and the package too.
+  In the second case the order also stays `paid`, because the retry answers
+  `order_already_shipped`.
+- **Fix to try (v0.5 block B, cancellations):** hold the package in its own transaction before
+  calling the PSP, so that dispatching is refused while a cancellation is under way.
+
 ## Closed
 
 ### KI-002 — Product page: a tall info column pushes the picture wide and overflows the page

@@ -6,6 +6,7 @@ const NAMES = {
   payments: 'Pagos',
   questions: 'Preguntas y respuestas',
   search: 'Búsqueda',
+  shipping: 'Envíos',
   wallet: 'Billetera y reembolsos',
   platform: 'Plataforma',
   web: 'Sitio web',
@@ -29,6 +30,7 @@ const INTEGRATION = {
   'search-index': 'search',
   search: 'search',
   'seller-listings': 'catalog',
+  shipping: 'shipping',
   wallet: 'wallet',
 };
 

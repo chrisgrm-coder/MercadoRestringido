@@ -45,6 +45,51 @@ export function Field({
   );
 }
 
+/** A labelled <select>, starting on an empty option that asks to choose. */
+export function SelectField({
+  name,
+  label,
+  errors,
+  options,
+  placeholder,
+  defaultValue,
+}: {
+  name: string;
+  label: string;
+  errors: FieldErrors;
+  options: readonly string[];
+  placeholder: string;
+  defaultValue?: string | undefined;
+}) {
+  const error = errors[name];
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={name}>{label}</Label>
+      <select
+        id={name}
+        name={name}
+        // A value that is not an option (saved before the list existed) must be chosen again.
+        defaultValue={defaultValue && options.includes(defaultValue) ? defaultValue : ''}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${name}-error` : undefined}
+        className="flex h-10 w-full rounded-md border border-input bg-card px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive"
+      >
+        <option value="">{placeholder}</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+      {error && (
+        <p id={`${name}-error`} className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
  * Zod issues -> one message per field. Messages come from the dictionary (`messages`), not
  * from the English Zod schemas; `fallback` covers fields the dictionary does not name.

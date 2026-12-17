@@ -13,10 +13,13 @@ import { Clock } from '../../../shared/clock/clock.js';
 import type { Tx } from '../../../shared/events/domain-event.js';
 import { EventBus } from '../../../shared/events/event-bus.service.js';
 import { OutboxService } from '../../../shared/events/outbox.service.js';
+import type { ShippingZone } from '../../../shared/site/colombia.js';
+import { deliveryEstimate } from '../../../shared/site/shipping.js';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { CatalogReader, installmentPlan, type PurchasableListing } from '../../catalog/index.js';
 import { AddressService } from '../../identity/index.js';
+import { type AddressSnapshot, ShipmentService, ShippingQuoter } from '../../shipping/index.js';
 import {
   PAYMENT_UPDATED,
   type PaymentOutcome,
@@ -83,6 +86,8 @@ export class PurchaseService implements OnModuleInit {
     private readonly expiry: PurchaseExpiryService,
     private readonly orders: OrderQueryService,
     private readonly bus: EventBus,
+    private readonly shipping: ShippingQuoter,
+    private readonly shipments: ShipmentService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -94,14 +99,21 @@ export class PurchaseService implements OnModuleInit {
     );
   }
 
-  /** Price breakdown for buying one listing ("Buy now"), before choosing the address. */
+  /**
+   * Price breakdown for buying one listing ("Buy now"), before choosing the address: shipping
+   * is quoted to the buyer's default one, or to the capital.
+   */
   async quote(
+    buyerId: string,
     listingId: string,
     quantity: number,
     variationId?: string,
   ): Promise<CheckoutQuoteDto> {
     const listing = await this.catalog.purchasable(listingId, undefined, variationId);
-    const pricing = priceOrder(listing.price, quantity);
+    const shippingTo = await this.shipping.destinationFor(buyerId);
+    const zones = await this.shipping.zones([listing.sellerId], shippingTo.state);
+    const zone = zones.get(listing.sellerId)!;
+    const pricing = priceOrder(listing.price, quantity, zone);
     return {
       listingId: listing.id,
       variationId: listing.variation?.id ?? null,
@@ -114,6 +126,8 @@ export class PurchaseService implements OnModuleInit {
       subtotal: pricing.subtotal.toJSON(),
       shipping: pricing.shipping.toJSON(),
       total: pricing.total.toJSON(),
+      shippingTo,
+      estimatedDelivery: deliveryEstimate(this.clock.now(), zone).toISOString(),
     };
   }
 
@@ -152,6 +166,10 @@ export class PurchaseService implements OnModuleInit {
         listings.set(lineKey(line), listing);
       }
 
+      const zones = await this.shipping.zones(
+        [...new Set([...listings.values()].map((listing) => listing.sellerId))],
+        address.state,
+      );
       const plan = planPurchase(
         requested.map((line) => {
           const listing = listings.get(lineKey(line))!;
@@ -162,6 +180,7 @@ export class PurchaseService implements OnModuleInit {
             quantity: line.quantity,
           };
         }),
+        (sellerId) => zones.get(sellerId)!,
       );
       const currency = plan.total.currency;
       // Interest-free installments only when every item offers them (Premium listings).
@@ -193,6 +212,7 @@ export class PurchaseService implements OnModuleInit {
             shippingMinor: pack.shipping.amount,
             totalMinor: pack.total.amount,
             currency,
+            shippingZone: pack.zone,
             createdAt: now,
           },
           select: { id: true },
@@ -439,6 +459,7 @@ export class PurchaseService implements OnModuleInit {
         },
       });
     }
+    await this.openShipments(tx, purchaseId, titled);
     await this.outbox.append<PurchasePaidPayload>(tx, {
       type: PURCHASE_PAID,
       aggregate: `purchase:${purchaseId}`,
@@ -458,6 +479,31 @@ export class PurchaseService implements OnModuleInit {
       await this.carts.removePurchased(tx, buyerId, orders);
     }
     return 'paid';
+  }
+
+  /** One package per pack, in the same transaction as the payment. */
+  private async openShipments(
+    tx: Tx,
+    purchaseId: string,
+    orders: { order: { id: string; packId: string; quantity: number }; title: string }[],
+  ): Promise<void> {
+    const purchase = await tx.purchase.findUniqueOrThrow({
+      where: { id: purchaseId },
+      include: { packs: { orderBy: { id: 'asc' } } },
+    });
+    for (const pack of purchase.packs) {
+      await this.shipments.create(tx, {
+        packId: pack.id,
+        purchaseId,
+        buyerId: pack.buyerId,
+        sellerId: pack.sellerId,
+        zone: pack.shippingZone as ShippingZone,
+        destination: purchase.shippingAddress as unknown as AddressSnapshot,
+        items: orders
+          .filter(({ order }) => order.packId === pack.id)
+          .map(({ order, title }) => ({ orderId: order.id, title, quantity: order.quantity })),
+      });
+    }
   }
 
   /** Expires the buyer's unpaid cart purchases (not one being charged right now). */

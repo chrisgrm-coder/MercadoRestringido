@@ -14,6 +14,7 @@ short "Testing strategy" table in [`../architecture.md`](../architecture.md#test
 | [`cases/cart.md`](cases/cart.md)             | `TC-CRT` guest and signed-in cart, merge, added-to-cart panel                                                       |
 | [`cases/checkout.md`](cases/checkout.md)     | `TC-ORD` purchases, reservations, concurrency; `TC-PAY` pending payments, webhooks, installments; `TC-PSP` fake PSP |
 | [`cases/wallet.md`](cases/wallet.md)         | `TC-WAL` seller wallet, double-entry ledger, refunds                                                                |
+| [`cases/shipping.md`](cases/shipping.md)     | `TC-SHP` zones, business days, packages, label, simulated carrier                                                   |
 | [`cases/questions.md`](cases/questions.md)   | `TC-QNA` questions and answers, contact moderation                                                                  |
 | [`cases/storefront.md`](cases/storefront.md) | `TC-WEB` home, navigation, i18n, layout                                                                             |
 | [`ci.md`](ci.md)                             | CI pipeline: jobs, reports, artifacts, and proposals                                                                |
@@ -43,6 +44,7 @@ number of their area.
 | `TC-PAY` | Payments: pending (`CONT`), signed webhooks, installments     | `cases/checkout.md`   |
 | `TC-PSP` | `apps/fake-psp`                                               | `cases/checkout.md`   |
 | `TC-WAL` | Wallet: ledger, sale fee, refunds                             | `cases/wallet.md`     |
+| `TC-SHP` | Shipping: zones, dates, packages, label, carrier              | `cases/shipping.md`   |
 | `TC-QNA` | Questions and answers                                         | `cases/questions.md`  |
 | `TC-WEB` | Storefront (Next.js) pages and helpers                        | `cases/storefront.md` |
 
@@ -118,7 +120,7 @@ pnpm --filter @mr/e2e exec playwright show-report
 - **Do not advance the shared simulated clock in integration tests.** It emits
   `platform.clock_advanced`, whose handlers (purchase expiry, …) also reach the next test files.
   To test a deadline, move the record instead (for example `purchase.expiresAt`, see
-  `checkout.int.test.ts`).
+  `checkout.int.test.ts`, or the dispatch date in `shipping.int.test.ts`).
 - **Meilisearch contract**: `apps/api/test/search-index.int.test.ts` runs the same contract
   against the Meilisearch adapter **only when** `MEILI_URL/health` answers within 1 s; otherwise
   that block is skipped silently. Check the Vitest output for `skipped`.
@@ -139,7 +141,7 @@ pnpm --filter @mr/e2e exec playwright show-report
   ("Tenis de lona blancos clásicos"), "Funda antigolpes" sold by `TECH_CORNER` at `$ 24.900`,
   categories "Tecnología › Celulares y smartphones", "Smart TV" listings. Since v0.3 and v0.4 also
   "Funda antigolpes" `…0006` and "Juego de sartenes" `…0015` (both Premium, TECH_CORNER and
-  CASA_VIVA: the cart total is `$ 184.700`), "Camiseta básica Ruana" `…0175` (layout check),
+  CASA_VIVA: the cart total is `$ 184.700`, and `$ 191.700` once shipped to Antioquia), "Camiseta básica Ruana" `…0175` (layout check),
   category "Ropa y Calzado › Calzado" with a required brand (wizard) and the fixture picture
   `e2e/tests/fixtures/sneaker.jpg`. Changing that seed can break E2E.
 - **Test cards** (fake PSP): any card number; the holder name decides: `APRO` approved, `CONT`
@@ -169,9 +171,10 @@ pnpm --filter @mr/e2e exec playwright show-report
 | Payments (`TC-PAY`)   |    13 |        12 |             1 |    2 |          10 |   0 |
 | Fake PSP (`TC-PSP`)   |    14 |        13 |             1 |   13 |           0 |   0 |
 | Wallet (`TC-WAL`)     |    12 |        10 |             2 |    4 |           6 |   0 |
+| Shipping (`TC-SHP`)   |    16 |        15 |             1 |    9 |           6 |   0 |
 | Questions (`TC-QNA`)  |    11 |         7 |             4 |    2 |           4 |   1 |
 | Storefront (`TC-WEB`) |    14 |        14 |             0 |    8 |           0 |   6 |
-| **Total**             |   286 |       265 |            21 |  131 |         118 |  16 |
+| **Total**             |   302 |       280 |            22 |  140 |         124 |  16 |
 
 A case can be checked by more than one level; the level columns count the main automated test.
 Retired cases (TC-ORD-014, TC-ORD-017, TC-ORD-018) and TC-ORD-020, now covered by TC-PAY-001, are not
@@ -190,6 +193,7 @@ Behaviour that exists in the code but no test checks, most important first. Each
 | TC-ORD-028 | Buying with a saved address (`addressId`)                                    | P2       |
 | TC-WAL-011 | Refund from the storefront and the wallet page                               | P2       |
 | TC-WAL-012 | Refund while the PSP is down (502, retry refunds once)                       | P2       |
+| TC-SHP-016 | Printing, dispatching and tracking from the browser (v0.5 E2E block)         | P2       |
 | TC-SRC-037 | Meilisearch down answers 503 `search_unavailable` (the API still starts)     | P2       |
 | TC-QNA-009 | Asking on a listing that is not active answers 409 `listing_unavailable`     | P2       |
 | TC-PLT-011 | Dev tools answer 404 when `ENABLE_DEV_TOOLS` is off                          | P2       |

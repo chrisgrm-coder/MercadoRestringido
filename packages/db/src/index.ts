@@ -16,6 +16,8 @@ export type {
   Payment,
   ProcessedEvent,
   Session,
+  Shipment,
+  ShipmentEvent,
   SimClock,
   User,
   Verification,

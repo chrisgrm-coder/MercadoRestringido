@@ -1,13 +1,63 @@
 import { Money } from '@mr/money';
-import { isFreeShipping, missingForFreeShipping, shippingFor } from './shipping.js';
+import {
+  deliveryEstimate,
+  isFreeShipping,
+  missingForFreeShipping,
+  shippingFor,
+} from './shipping.js';
 
 describe('simulated shipping', () => {
   it(
-    'charges the flat fee below the threshold and nothing from it on',
-    { meta: { validates: 'El envío cuesta $ 9.900 hasta $ 79.899 y es gratis desde $ 79.900.' } },
+    'charges the local rate below the threshold and nothing from it on',
+    {
+      meta: {
+        validates:
+          'El envío dentro de la misma zona cuesta $ 9.900 hasta $ 79.899 y es gratis desde $ 79.900.',
+      },
+    },
     () => {
-      expect(shippingFor(Money.fromMajor('79899', 'COP')).toMajorString()).toBe('9900.00');
-      expect(shippingFor(Money.fromMajor('79900', 'COP')).isZero()).toBe(true);
+      expect(shippingFor(Money.fromMajor('79899', 'COP'), 'local').toMajorString()).toBe('9900.00');
+      expect(shippingFor(Money.fromMajor('79900', 'COP'), 'local').isZero()).toBe(true);
+    },
+  );
+
+  it(
+    'charges more the farther the zone, and nothing anywhere from the threshold on',
+    {
+      meta: {
+        validates:
+          'El envío cuesta más cuanto más lejos va: $ 9.900, $ 12.900, $ 16.900 y $ 29.900; desde $ 79.900 es gratis a todo el país.',
+      },
+    },
+    () => {
+      const zones = ['local', 'regional', 'national', 'remote'] as const;
+      const below = zones.map((zone) => shippingFor(Money.fromMajor('50000', 'COP'), zone));
+      expect(below.map((rate) => rate.toMajorString())).toEqual([
+        '9900.00',
+        '12900.00',
+        '16900.00',
+        '29900.00',
+      ]);
+      for (const zone of zones) {
+        expect(shippingFor(Money.fromMajor('79900', 'COP'), zone).isZero()).toBe(true);
+      }
+    },
+  );
+
+  it(
+    'estimates the delivery day from the handling and transit business days',
+    {
+      meta: {
+        validates:
+          'La fecha estimada suma los días hábiles del vendedor para despachar y los del viaje según la zona.',
+      },
+    },
+    () => {
+      const monday = new Date('2026-12-14T15:00:00Z');
+      // 2 business days to hand it over + 1 in the same area: Thursday 17.
+      expect(deliveryEstimate(monday, 'local').toISOString()).toBe('2026-12-18T04:59:59.999Z');
+      // 2 + 4, over a weekend: Tuesday 22.
+      expect(deliveryEstimate(monday, 'national').toISOString()).toBe('2026-12-23T04:59:59.999Z');
     },
   );
 
@@ -46,7 +96,7 @@ describe('simulated shipping', () => {
     'refuses currencies without rates',
     { meta: { validates: 'No se calcula envío en monedas sin tarifa definida.' } },
     () => {
-      expect(() => shippingFor(Money.fromMajor('10', 'USD'))).toThrow(RangeError);
+      expect(() => shippingFor(Money.fromMajor('10', 'USD'), 'local')).toThrow(RangeError);
     },
   );
 });

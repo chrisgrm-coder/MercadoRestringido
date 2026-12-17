@@ -4,6 +4,7 @@
 //   identity  - users, sessions, accounts (Better Auth tables + marketplace profile)
 //   catalog   - categories, listings and their pictures
 //   ordering  - orders and their status history
+//   shipping  - one shipment per paid pack and its tracking events
 //   payments  - payments charged through the fake PSP
 //   questions - questions buyers ask on a listing and the seller's answers
 //   search    - search projection used by the PostgreSQL search backend (Meilisearch keeps
@@ -22,7 +23,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["identity", "catalog", "ordering", "payments", "platform", "search", "questions", "wallet"]
+  schemas  = ["identity", "catalog", "ordering", "payments", "platform", "search", "questions", "wallet", "shipping"]
 }
 
 // ---------------------------------------------------------------------------
@@ -358,6 +359,8 @@ model Pack {
   shippingMinor BigInt   @map("shipping_minor")
   totalMinor    BigInt   @map("total_minor")
   currency      String
+  /// local | regional | national | remote: what its shipping was priced with.
+  shippingZone  String   @default("local") @map("shipping_zone")
   createdAt     DateTime @map("created_at") @db.Timestamptz(3)
 
   purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
@@ -601,24 +604,24 @@ model SimClock {
 
 /// One searchable listing, projected from catalog events (SEARCH_BACKEND=postgres).
 model SearchListingDocument {
-  id              String   @id @db.Uuid
+  id           String   @id @db.Uuid
   /// Lowercase, accent-free title, brand and category names: matched word by word.
-  searchText      String   @map("search_text")
+  searchText   String   @map("search_text")
   /// [leaf, root]: filtering by either level matches.
-  categoryIds     String[] @map("category_ids")
+  categoryIds  String[] @map("category_ids")
   /// Price in major units, for range filters and sorting.
-  price           Float
-  condition       String
-  freeShipping    Boolean  @map("free_shipping")
-  hasDiscount     Boolean  @map("has_discount")
-  soldQuantity    Int      @map("sold_quantity")
+  price        Float
+  condition    String
+  freeShipping Boolean  @map("free_shipping")
+  hasDiscount  Boolean  @map("has_discount")
+  soldQuantity Int      @map("sold_quantity")
   /// 2 for Premium, 1 for Classic: ranks first in relevance order.
-  exposure        Int      @default(1)
-  listedAt        DateTime @map("listed_at") @db.Timestamptz(3)
+  exposure     Int      @default(1)
+  listedAt     DateTime @map("listed_at") @db.Timestamptz(3)
   /// { attributeId: [values] }, variation values included.
-  attrs           Json
+  attrs        Json
   /// The full search document returned as a hit.
-  document        Json
+  document     Json
 
   @@index([categoryIds], type: Gin)
   @@map("listing_documents")
@@ -647,4 +650,58 @@ model Question {
   @@index([askerId, listingId])
   @@map("questions")
   @@schema("questions")
+}
+
+// ---------------------------------------------------------------------------
+// shipping
+// ---------------------------------------------------------------------------
+
+/// One package: a paid pack on its way from a seller to a buyer. `packId`, `purchaseId`,
+/// `buyerId` and `sellerId` reference other modules by id. Addresses and contents are copies.
+model Shipment {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  packId            String    @unique @map("pack_id") @db.Uuid
+  purchaseId        String    @map("purchase_id") @db.Uuid
+  buyerId           String    @map("buyer_id")
+  sellerId          String    @map("seller_id")
+  /// handling | ready_to_ship | shipped | delivered | cancelled
+  status            String
+  /// The finer step (ready_to_print, label_printed, picked_up, in_hub, …).
+  step              String
+  zone              String
+  trackingNumber    String    @unique @map("tracking_number")
+  /// The seller's default address when it was paid; null if they had none.
+  origin            Json?
+  destination       Json
+  /// [{ orderId, title, quantity }]; a cancelled sale leaves the package.
+  items             Json
+  handlingDeadline  DateTime  @map("handling_deadline") @db.Timestamptz(3)
+  estimatedDelivery DateTime  @map("estimated_delivery") @db.Timestamptz(3)
+  dispatchedAt      DateTime? @map("dispatched_at") @db.Timestamptz(3)
+  deliveredAt       DateTime? @map("delivered_at") @db.Timestamptz(3)
+  /// When the simulated carrier moves it next (simulated time); null when it does not.
+  nextEventAt       DateTime? @map("next_event_at") @db.Timestamptz(3)
+  createdAt         DateTime  @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  events ShipmentEvent[]
+
+  @@index([status, nextEventAt])
+  @@index([sellerId, createdAt])
+  @@map("shipments")
+  @@schema("shipping")
+}
+
+/// One line of a shipment's tracking. Each step happens once.
+model ShipmentEvent {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  shipmentId String   @map("shipment_id") @db.Uuid
+  step       String
+  at         DateTime @db.Timestamptz(3)
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@unique([shipmentId, step])
+  @@map("shipment_events")
+  @@schema("shipping")
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MoneySchema } from './common.js';
+import { ShippingDestinationSchema } from './shipping.js';
 
 /** Most units of one item a cart (and an order) may hold. */
 export const MAX_CART_ITEM_QUANTITY = 50;
@@ -56,6 +57,8 @@ export const CartPackageSchema = z.object({
   freeShippingFrom: MoneySchema,
   /** What the package lacks for free shipping; null once it ships free or has nothing to ship. */
   missingForFreeShipping: MoneySchema.nullable(),
+  /** Null when the package has nothing to ship. */
+  estimatedDelivery: z.string().nullable(),
 });
 export type CartPackageDto = z.infer<typeof CartPackageSchema>;
 
@@ -67,6 +70,8 @@ export const CartSchema = z.object({
   subtotal: MoneySchema.nullable(),
   shipping: MoneySchema.nullable(),
   total: MoneySchema.nullable(),
+  /** What the shipping costs were calculated to. */
+  shippingTo: ShippingDestinationSchema,
 });
 export type CartDto = z.infer<typeof CartSchema>;
 

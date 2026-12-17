@@ -324,6 +324,36 @@ async function main(): Promise<void> {
       });
     }
 
+    // Sellers ship from three cities, so the cart shows different zones.
+    for (const [email, contactName, streetName, streetNumber, city, state] of [
+      ['seller1@demo.local', 'Bodega Tech Corner', 'Calle 13', '# 37-35', 'Bogotá', 'Bogotá D.C.'],
+      ['seller2@demo.local', 'Bodega Casa Viva', 'Carrera 48', '# 20-114', 'Medellín', 'Antioquia'],
+      [
+        'seller3@demo.local',
+        'Bodega Sport Lab',
+        'Avenida 6N',
+        '# 23-61',
+        'Cali',
+        'Valle del Cauca',
+      ],
+    ] as const) {
+      const userId = userIds.get(email)!;
+      if ((await prisma.address.count({ where: { userId } })) > 0) continue;
+      await prisma.address.create({
+        data: {
+          userId,
+          contactName,
+          contactPhone: '+57 300 555 0202',
+          streetName,
+          streetNumber,
+          city,
+          state,
+          country: env.SITE_COUNTRY,
+          isDefaultShipping: true,
+        },
+      });
+    }
+
     await seedCatalogStructure(prisma);
     await seedFeeRules(prisma, env.SITE_CURRENCY);
 

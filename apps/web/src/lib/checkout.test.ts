@@ -52,6 +52,7 @@ describe('summaryFromCart', () => {
             total: cop('1990000'),
             freeShippingFrom: cop('7990000'),
             missingForFreeShipping: cop('6990000'),
+            estimatedDelivery: '2026-01-08T04:59:59.999Z',
           },
           {
             seller: { id: 's2', nickname: 'TIENDA_DOS' },
@@ -61,12 +62,14 @@ describe('summaryFromCart', () => {
             total: cop('0'),
             freeShippingFrom: cop('7990000'),
             missingForFreeShipping: null,
+            estimatedDelivery: null,
           },
         ],
         itemCount: 1,
         subtotal: cop('1000000'),
         shipping: cop('990000'),
         total: cop('1990000'),
+        shippingTo: { state: 'Bogotá D.C.', estimated: true },
       };
       const summary = summaryFromCart(cart)!;
       expect(summary.packs).toHaveLength(1);
@@ -87,6 +90,7 @@ describe('summaryFromCart', () => {
           subtotal: null,
           shipping: null,
           total: null,
+          shippingTo: { state: 'Bogotá D.C.', estimated: true },
         }),
       ).toBeNull();
     },
@@ -113,7 +117,7 @@ describe('paid purchases', () => {
     subtotal: cop('100'),
     shipping: cop('0'),
     total: cop('100'),
-    shippingAddress: {} as PurchaseDto['shippingAddress'],
+    shippingAddress: { state: 'Antioquia' } as PurchaseDto['shippingAddress'],
     expiresAt: '2026-01-01T00:30:00Z',
     installmentOptions: [{ count: 1, amount: cop('0') }],
     createdAt: '2026-01-01T00:00:00Z',
@@ -125,6 +129,7 @@ describe('paid purchases', () => {
         subtotal: cop('100'),
         shipping: cop('0'),
         total: cop('100'),
+        estimatedDelivery: '2026-01-08T04:59:59.999Z',
         orders,
       },
     ],

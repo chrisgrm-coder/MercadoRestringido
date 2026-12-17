@@ -33,7 +33,7 @@ Browser ──▶ apps/web (Next.js :3000) ──/api/* rewrite──▶ apps/ap
 | `cart` / `ordering` | cart, checkout, packs, orders, messaging               | 6, 9                 |
 | `payments`          | charges, pending payments, webhooks, refunds (PSP)     | 7                    |
 | `wallet`            | seller money: double-entry ledger, balances (ADR 0007) | 7                    |
-| `shipping`          | quotes, fake carrier, tracking                         | 8                    |
+| `shipping`          | zones, packages, PDF label, simulated carrier          | 8                    |
 | `qa`                | questions and answers                                  | 10                   |
 | `notifications`     | in-app (SSE) and email                                 | 11                   |
 | `backoffice`        | moderation, settings, simulation controls              | 12                   |
@@ -92,7 +92,7 @@ Better Auth with email + password and database sessions (httpOnly cookie), mount
 | Service      | Implementation                                                                                                                                                                                                                     |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Payments     | `apps/fake-psp` (separate process): preferences with Idempotency-Key, hosted checkout, test cardholders (APRO/CONT/OTHE/FUND/SECU/EXPI), installments, refunds, HMAC-SHA256 signed webhooks with retries and deliberate duplicates |
-| Shipping     | `FakeCarrier` adapter: zone/weight quotes, PDF labels, job-driven tracking                                                                                                                                                         |
+| Shipping     | `shipping` module: rates by zone between departments, PDF label drawn locally (`pdfkit`, `bwip-js`), carrier steps planned at dispatch and recorded by a pg-boss sweep as the simulated clock passes them                          |
 | Email        | `Mailer` port → SMTP to Mailpit (`MAIL_TRANSPORT=memory` in tests)                                                                                                                                                                 |
 | Search       | Meilisearch behind a `SearchIndex` port; PostgreSQL FTS fallback adapter                                                                                                                                                           |
 | File storage | `ObjectStorage` port → local `storage/` folder; images processed with sharp                                                                                                                                                        |

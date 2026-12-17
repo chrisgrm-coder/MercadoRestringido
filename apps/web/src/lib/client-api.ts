@@ -52,6 +52,23 @@ export async function getJson<T>(path: string): Promise<T> {
   return data as T;
 }
 
+/** Asks the API for a file (POST) and saves it with the name the API gives it. */
+export async function downloadFile(path: string): Promise<void> {
+  const response = await fetch(path, { method: 'POST' });
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => ({}))) as Partial<ProblemDetails>;
+    throw new ApiError(response.status, problem);
+  }
+  const name = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1];
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name ?? 'documento.pdf';
+  link.click();
+  // The browser reads the blob after the click returns.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 /** Uploads one file as multipart/form-data in the "file" field. Throws ApiError on failure. */
 export async function uploadFile<T>(path: string, file: File): Promise<T> {
   const body = new FormData();

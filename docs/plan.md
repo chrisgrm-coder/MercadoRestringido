@@ -336,3 +336,28 @@ Known limitations added in v0.3:
   - Tests: unit (missing for free shipping), integration (recommendations, seller filter),
     E2E in `cart.spec.ts` (panel, units, incentive, Esc and focus, recommendation link, "Ir al
     carrito").
+
+## v0.5 — progress
+
+- ✅ A. Shipping and tracking:
+  - New `shipping` module and schema. Ordering opens one package per pack in the transaction that
+    marks the purchase paid. `ShipmentDto` travels inside each order (`shipment`).
+  - Zones (`shared/site/colombia.ts`): local, regional, national or remote, from the departments
+    of the seller's default address (Bogotá without one) and of the buyer. Rates 9,900 / 12,900 /
+    16,900 / 29,900, free from 79,900 per seller. The zone is stored on the pack when it is placed.
+  - Dates count Colombian business days (weekends and the 18 public holidays): 2 to dispatch, then
+    1 / 2 / 4 / 8 of transit.
+  - Seller: `POST /shipments/:id/label` (PDF, 100 × 150 mm) and `POST /shipments/:id/dispatch`.
+    A late dispatch is only shown, without penalty. Once dispatched, the sale cannot be refunded.
+  - Carrier: the steps are planned at dispatch and recorded by a sweep (every minute, and when the
+    clock advances) with their planned time, so jumping ahead leaves the same tracking.
+    Each step emits `shipping.shipment_updated`; the buyer is emailed on pick-up and delivery.
+  - Addresses choose the department from a list. Packs paid before v0.5 got a package too.
+  - Not yet: failed deliveries and returns, weight and size, who pays for free shipping (nobody is
+    charged), delivery estimate on the product page. The checkout summary is quoted to the default
+    address and is corrected after choosing another one, before paying.
+- B. Post-sale statuses and cancellations (with KI-003 and KI-004).
+- C. Releasing the seller's money after the delivery, and withdrawals.
+- D. In-app notifications.
+- E. Messages after the sale.
+- F. E2E of the whole journey (TC-SHP-016 included).

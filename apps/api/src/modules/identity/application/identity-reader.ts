@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import type { AddressDto } from '@mr/contracts';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
+import { toAddressDto } from './address.service.js';
 
 export interface PublicProfile {
   id: string;
@@ -30,6 +32,14 @@ export class IdentityReader {
       select: { id: true, nickname: true },
     });
     return new Map(users.map((u) => [u.id, { id: u.id, nickname: u.nickname ?? 'USER' }]));
+  }
+
+  /** Each user's default address, if they have one. Server-side use: never send it to others. */
+  async defaultAddresses(userIds: readonly string[]): Promise<Map<string, AddressDto>> {
+    const rows = await this.prisma.client.address.findMany({
+      where: { userId: { in: [...new Set(userIds)] }, isDefaultShipping: true },
+    });
+    return new Map(rows.map((row) => [row.userId, toAddressDto(row)]));
   }
 
   async contact(id: string): Promise<UserContact | null> {

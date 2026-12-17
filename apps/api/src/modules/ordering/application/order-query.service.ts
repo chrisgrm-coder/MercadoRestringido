@@ -5,12 +5,16 @@ import type {
   OrderStatus,
   PurchaseDto,
   PurchaseStatus,
+  ShipmentDto,
 } from '@mr/contracts';
 import type { Order, OrderStatusHistory } from '@mr/db';
 import { Money, isCurrencyCode } from '@mr/money';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
+import type { ShippingZone } from '../../../shared/site/colombia.js';
+import { deliveryEstimate } from '../../../shared/site/shipping.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { IdentityReader } from '../../identity/index.js';
+import { ShipmentService } from '../../shipping/index.js';
 import { installmentOptions } from '../domain/purchase.js';
 
 type OrderRow = Order & { history?: OrderStatusHistory[] };
@@ -21,6 +25,7 @@ export class OrderQueryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly identity: IdentityReader,
+    private readonly shipments: ShipmentService,
   ) {}
 
   async list(userId: string, role: 'buyer' | 'seller'): Promise<OrderListDto> {
@@ -32,13 +37,14 @@ export class OrderQueryService {
     const profiles = await this.identity.publicProfiles(
       rows.flatMap((r) => [r.buyerId, r.sellerId]),
     );
+    const shipments = await this.shipments.byPack(rows.map((r) => r.packId));
     return {
       items: rows.map((row) => {
         const {
           history: _history,
           shippingAddress: _address,
           ...summary
-        } = toDto(row, profiles, userId);
+        } = toDto(row, profiles, shipments.get(row.packId), userId);
         return summary;
       }),
     };
@@ -51,7 +57,8 @@ export class OrderQueryService {
     });
     if (!row) throw orderNotFound();
     const profiles = await this.identity.publicProfiles([row.buyerId, row.sellerId]);
-    return toDto(row, profiles, userId);
+    const shipments = await this.shipments.byPack([row.packId]);
+    return toDto(row, profiles, shipments.get(row.packId), userId);
   }
 
   getPurchase(buyerId: string, purchaseId: string): Promise<PurchaseDto> {
@@ -92,6 +99,10 @@ export async function loadPurchase(
       subtotal: money(pack.subtotalMinor, pack.currency),
       shipping: money(pack.shippingMinor, pack.currency),
       total: money(pack.totalMinor, pack.currency),
+      estimatedDelivery: deliveryEstimate(
+        row.createdAt,
+        pack.shippingZone as ShippingZone,
+      ).toISOString(),
       orders: pack.orders.map((order) => ({
         id: order.id,
         status: order.status as OrderStatus,
@@ -132,6 +143,7 @@ function money(minor: bigint, currency: string) {
 function toDto(
   row: OrderRow,
   profiles: Map<string, { id: string; nickname: string }>,
+  shipment: ShipmentDto | undefined,
   viewerId: string,
 ): OrderDto {
   const profile = (id: string) => profiles.get(id) ?? { id, nickname: 'USER' };
@@ -151,6 +163,8 @@ function toDto(
     // The fee is between the seller and the marketplace.
     saleFee: viewerId === row.sellerId ? money(row.saleFeeMinor, row.currency) : null,
     shippingAddress: row.shippingAddress as OrderDto['shippingAddress'],
+    // A cancelled sale is no longer in its package, which may go on with the others.
+    shipment: shipment?.items.some((item) => item.orderId === row.id) ? shipment : null,
     buyer: profile(row.buyerId),
     seller: profile(row.sellerId),
     createdAt: row.createdAt.toISOString(),
