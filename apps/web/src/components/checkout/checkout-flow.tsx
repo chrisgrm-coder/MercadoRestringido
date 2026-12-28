@@ -10,7 +10,6 @@ import {
 } from '@mr/contracts';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { AddressFields } from '@/components/account/address-fields';
 import { VerifyEmailCard } from '@/components/auth/verify-email-card';
@@ -190,7 +189,6 @@ function AddressStep({
 }
 
 function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver: string }) {
-  const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
   const [expired, setExpired] = useState(false);
@@ -208,8 +206,7 @@ function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver
         if (stopped) return;
         if (current.status === 'paid') {
           stopped = true;
-          router.push(paidHref(purchase));
-          router.refresh();
+          window.location.assign(paidHref(purchase)); // the header cart count changes too
         } else if (current.status === 'payment_rejected') {
           stopped = true;
           setWaiting(false);
@@ -229,7 +226,7 @@ function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver
       stopped = true;
       clearInterval(timer);
     };
-  }, [waiting, purchase, router]);
+  }, [waiting, purchase]);
 
   async function submit(formData: FormData) {
     setMessage(null);
@@ -255,8 +252,7 @@ function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver
         { 'idempotency-key': crypto.randomUUID() },
       );
       if (result.status === 'approved') {
-        router.push(paidHref(purchase));
-        router.refresh();
+        window.location.assign(paidHref(purchase));
         return;
       }
       keepCard();

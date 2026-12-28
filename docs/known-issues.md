@@ -63,6 +63,17 @@ moving it to "Closed" with the commit that fixed it or the reason it was not a b
     "Rendering..." indicator that `next dev` adds, too. Fixed by filtering on the text.
   - Until it is fixed: run E2E against `next build && next start` (stop `pnpm dev` first, then
     `pnpm build && pnpm test:e2e`), or with `--workers=1` against `pnpm dev`.
+- **Fourth occurrence, 2026-12-28** (v0.5 block D, artifacts kept outside the repository):
+  - With `--workers=1` against `pnpm dev`, `purchase.spec.ts` failed 2 runs of 7: after signing
+    up at checkout the page ended on `/login?next=/checkout…` while the header showed the new
+    user.
+  - The trace showed a **real bug**, not load: the sign-in and sign-up form called
+    `router.push(next)` and then `router.refresh()`, and the refresh cancelled the push (its
+    request was aborted) and re-rendered the previous URL. The same pair was in signing out and
+    in the checkout's "paid" step.
+  - Fixed: those three places do a full load (`window.location.assign`), since the session or
+    the cart changed and every server component must render again. 4 runs in a row passed
+    14 of 14 afterwards.
 - **Next time it happens:**
   1. Copy `e2e/test-results/` and `e2e/playwright-report/` somewhere else **before** running
      again. Each run deletes them, and they hold the traces:
