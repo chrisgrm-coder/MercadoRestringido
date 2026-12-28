@@ -7,3 +7,4 @@ export {
   WITHDRAWAL_RESOLVED,
   type WithdrawalResolvedPayload,
 } from './application/wallet-events.js';
+export { MONEY_RELEASED, type MoneyReleasedPayload } from './application/wallet-events.js';

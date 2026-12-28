@@ -63,6 +63,9 @@ pg-boss queue per handler ──▶ EventBus.deliver: insert processed_events(ha
 - Each handler has its own queue with retries and backoff, so a failing handler retries alone.
 - `RUN_WORKERS=false` lets an API process skip consuming (to split web and worker processes later).
 - pg-boss also schedules cron jobs (stock reservation expiry, fund release, carrier simulation).
+- Live updates to open pages: a handler calls `pg_notify` in its transaction; one `LISTEN`
+  connection per API process forwards it to server-sent event streams (the notification bell).
+  PostgreSQL delivers it only on commit, to every process.
 
 ## Simulated clock
 

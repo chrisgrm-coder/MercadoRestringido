@@ -7,6 +7,7 @@
  *   attributes) but keeps stock and sales made while testing. `pnpm db:reset` starts clean.
  * - Shopper-facing content is Spanish (es-CO) priced in COP. Brands are made up.
  * - Pictures are generated SVG placeholders written to storage/seed.
+ * - Sellers and the demo buyer find a few notifications (questions) in the bell.
  *
  * Usage: pnpm --filter @mr/api seed:demo   (also run by `pnpm bootstrap`)
  */
@@ -391,6 +392,7 @@ async function main(): Promise<void> {
     }
     const questionCount = await seedQuestions(prisma, listings, userIds);
     const cartItems = await seedCart(prisma, listings, userIds);
+    const notificationCount = await seedNotifications(prisma);
 
     const leafCount = CATALOG.reduce((sum, root) => sum + root.leaves.length, 0);
     const withVariations = listings.filter((l) => l.variations.length > 0).length;
@@ -400,6 +402,7 @@ async function main(): Promise<void> {
         `${CATALOG.length} root and ${leafCount} leaf categories, ${listings.length} listings ` +
         `(${counts.created} new, ${counts.updated} updated, ${withVariations} with variations, ` +
         `${questionCount} questions, ${cartItems} new items in the demo buyer's cart, ` +
+        `${notificationCount} new notifications, ` +
         `${env.SITE_CURRENCY}).`,
     );
     await reindexSearch(env.API_PORT);
@@ -484,6 +487,60 @@ async function seedQuestions(
       await prisma.question.upsert({ where: { id }, create: { id, ...data }, update: data });
     }
   }
+  return count;
+}
+
+/** How many demo notifications each demo user gets per kind. */
+const DEMO_NOTIFICATIONS = 3;
+
+/**
+ * The bell starts with something to show: each seller hears of their newest open questions and
+ * the demo buyer of their newest answers. The question's id stands in for the event, so
+ * re-runs add nothing (one notification per event and user).
+ */
+async function seedNotifications(prisma: PrismaClient): Promise<number> {
+  const seeded = {
+    id: {
+      gte: '00000000-0000-7000-9000-000000000000',
+      lte: '00000000-0000-7000-9000-ffffffffffff',
+    },
+  };
+  const open = await prisma.question.findMany({
+    where: { ...seeded, answer: null },
+    orderBy: { createdAt: 'desc' },
+  });
+  const answered = await prisma.question.findMany({
+    where: { ...seeded, answeredAt: { not: null } },
+    orderBy: { answeredAt: 'desc' },
+    take: DEMO_NOTIFICATIONS,
+  });
+  const perSeller = new Map<string, number>();
+  const asked = open.filter((q) => {
+    const seen = perSeller.get(q.sellerId) ?? 0;
+    perSeller.set(q.sellerId, seen + 1);
+    return seen < DEMO_NOTIFICATIONS;
+  });
+  const { count } = await prisma.notification.createMany({
+    data: [
+      ...asked.map((q) => ({
+        userId: q.sellerId,
+        type: 'question_asked',
+        params: { listingTitle: q.listingTitle },
+        link: '/account/questions',
+        eventId: q.id,
+        createdAt: q.createdAt,
+      })),
+      ...answered.map((q) => ({
+        userId: q.askerId,
+        type: 'question_answered',
+        params: { listingTitle: q.listingTitle },
+        link: `/listing/${q.listingId}#questions`,
+        eventId: q.id,
+        createdAt: q.answeredAt!,
+      })),
+    ],
+    skipDuplicates: true,
+  });
   return count;
 }
 

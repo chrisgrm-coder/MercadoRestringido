@@ -284,6 +284,9 @@ importers:
       pdfkit:
         specifier: ^0.21.0
         version: 0.21.0
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
       pg-boss:
         specifier: 12.40.1
         version: 12.40.1(@opentelemetry/api@1.10.0)
@@ -331,9 +334,6 @@ importers:
         specifier: ^0.17.7
         version: 0.17.7
       '@types/pg':
-        specifier: 8.23.1
-        version: 8.23.1
-      pg:
         specifier: 8.23.1
         version: 8.23.1
       pino-pretty:

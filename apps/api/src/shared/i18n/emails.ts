@@ -54,6 +54,13 @@ export interface EmailTemplates {
     cancelledBy: 'buyer' | 'system';
     orderId: string;
   }): RenderedEmail;
+  /** To the seller, when a sale's money becomes available. */
+  moneyReleased(input: {
+    name: string;
+    amount: string;
+    description: string;
+    url: string;
+  }): RenderedEmail;
   /** To the seller, when their bank takes the money or sends it back. */
   withdrawalPaid(input: WithdrawalEmail): RenderedEmail;
   withdrawalRejected(input: WithdrawalEmail): RenderedEmail;
@@ -142,6 +149,11 @@ const esCO: EmailTemplates = {
       text: `${what}. No la despaches: las unidades volvieron a tu publicación. Pedido ${orderId}.`,
     };
   },
+  moneyReleased: ({ name, amount, description, url }) => ({
+    subject: `Ya puedes usar ${amount} de tu venta`,
+    html: `<p>Hola, ${escapeHtml(name)}:</p><p>Liberamos <strong>${amount}</strong> de la venta de ${escapeHtml(description)}. Ya está en tu saldo disponible y puedes retirarlo.</p><p>Mira tu dinero: <a href="${url}">${url}</a></p>`,
+    text: `Liberamos ${amount} de la venta de ${description}. Ya puedes retirarlo: ${url}`,
+  }),
   withdrawalPaid: ({ name, amount, bank, lastFour, url }) => ({
     subject: `Tu retiro de ${amount} ya está en tu cuenta`,
     html: `<p>Hola, ${escapeHtml(name)}:</p><p>Enviamos <strong>${amount}</strong> a tu cuenta de ${escapeHtml(bank)} terminada en ${lastFour}.</p><p>Mira tus movimientos: <a href="${url}">${url}</a></p>`,

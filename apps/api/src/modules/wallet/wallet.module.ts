@@ -5,7 +5,7 @@ import { LedgerService } from './application/ledger.service.js';
 import { MoneyReleaseService } from './application/money-release.service.js';
 import { SalesLedgerSubscriber } from './application/sales-ledger.subscriber.js';
 import { WalletService } from './application/wallet.service.js';
-import { WithdrawalNotifier } from './application/withdrawal-notifier.js';
+import { WalletNotifier } from './application/wallet-notifier.js';
 import { WithdrawalService } from './application/withdrawal.service.js';
 import { WalletController } from './http/wallet.controller.js';
 
@@ -17,7 +17,7 @@ import { WalletController } from './http/wallet.controller.js';
     SalesLedgerSubscriber,
     MoneyReleaseService,
     WithdrawalService,
-    WithdrawalNotifier,
+    WalletNotifier,
     WalletService,
   ],
 })

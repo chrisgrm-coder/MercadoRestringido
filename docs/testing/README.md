@@ -3,22 +3,23 @@
 This folder documents **what is tested, how, and what is not tested yet**. It complements the
 short "Testing strategy" table in [`../architecture.md`](../architecture.md#testing-strategy).
 
-| File                                         | Contents                                                                                                            |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| [`README.md`](README.md)                     | Conventions, suites, how to run them, coverage and gap summary                                                      |
-| [`cases/platform.md`](cases/platform.md)     | `TC-PLT` system, problem details, clock, outbox, mail; `TC-MNY` money                                               |
-| [`cases/identity.md`](cases/identity.md)     | `TC-IDN` sign-up, sessions, nickname, roles, addresses, auth on demand                                              |
-| [`cases/catalog.md`](cases/catalog.md)       | `TC-CAT` categories, listing detail, pricing, variations, shipping, recommendations                                 |
-| [`cases/search.md`](cases/search.md)         | `TC-SRC` faceted search, suggestions, index adapters, search URL state                                              |
-| [`cases/selling.md`](cases/selling.md)       | `TC-SEL` fees, publishing, managing listings, pictures, listing wizard                                              |
-| [`cases/cart.md`](cases/cart.md)             | `TC-CRT` guest and signed-in cart, merge, added-to-cart panel                                                       |
-| [`cases/checkout.md`](cases/checkout.md)     | `TC-ORD` purchases, reservations, concurrency; `TC-PAY` pending payments, webhooks, installments; `TC-PSP` fake PSP |
-| [`cases/wallet.md`](cases/wallet.md)         | `TC-WAL` seller wallet, double-entry ledger, refunds                                                                |
-| [`cases/shipping.md`](cases/shipping.md)     | `TC-SHP` zones, business days, packages, label, simulated carrier                                                   |
-| [`cases/questions.md`](cases/questions.md)   | `TC-QNA` questions and answers, contact moderation                                                                  |
-| [`cases/storefront.md`](cases/storefront.md) | `TC-WEB` home, navigation, i18n, layout                                                                             |
-| [`ci.md`](ci.md)                             | CI pipeline: jobs, reports, artifacts, and proposals                                                                |
-| [`results.md`](results.md)                   | How to read test results locally and with `gh`, and how to describe a test                                          |
+| File                                               | Contents                                                                                                            |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| [`README.md`](README.md)                           | Conventions, suites, how to run them, coverage and gap summary                                                      |
+| [`cases/platform.md`](cases/platform.md)           | `TC-PLT` system, problem details, clock, outbox, mail; `TC-MNY` money                                               |
+| [`cases/identity.md`](cases/identity.md)           | `TC-IDN` sign-up, sessions, nickname, roles, addresses, auth on demand                                              |
+| [`cases/catalog.md`](cases/catalog.md)             | `TC-CAT` categories, listing detail, pricing, variations, shipping, recommendations                                 |
+| [`cases/search.md`](cases/search.md)               | `TC-SRC` faceted search, suggestions, index adapters, search URL state                                              |
+| [`cases/selling.md`](cases/selling.md)             | `TC-SEL` fees, publishing, managing listings, pictures, listing wizard                                              |
+| [`cases/cart.md`](cases/cart.md)                   | `TC-CRT` guest and signed-in cart, merge, added-to-cart panel                                                       |
+| [`cases/checkout.md`](cases/checkout.md)           | `TC-ORD` purchases, reservations, concurrency; `TC-PAY` pending payments, webhooks, installments; `TC-PSP` fake PSP |
+| [`cases/wallet.md`](cases/wallet.md)               | `TC-WAL` seller wallet, double-entry ledger, refunds                                                                |
+| [`cases/shipping.md`](cases/shipping.md)           | `TC-SHP` zones, business days, packages, label, simulated carrier                                                   |
+| [`cases/questions.md`](cases/questions.md)         | `TC-QNA` questions and answers, contact moderation                                                                  |
+| [`cases/notifications.md`](cases/notifications.md) | `TC-NOT` who hears what, the notifications API, the bell                                                            |
+| [`cases/storefront.md`](cases/storefront.md)       | `TC-WEB` home, navigation, i18n, layout                                                                             |
+| [`ci.md`](ci.md)                                   | CI pipeline: jobs, reports, artifacts, and proposals                                                                |
+| [`results.md`](results.md)                         | How to read test results locally and with `gh`, and how to describe a test                                          |
 
 The catalog describes the `main` branch after v0.4 "Cart and simulated payments" (December
 2026).
@@ -31,22 +32,23 @@ The catalog describes the `main` branch after v0.4 "Cart and simulated payments"
 removed case stays in its file marked **Retired** with the reason. New cases take the next free
 number of their area.
 
-| Prefix   | Area                                                          | File                  |
-| -------- | ------------------------------------------------------------- | --------------------- |
-| `TC-PLT` | Platform: health, RFC 9457 problems, clock, outbox, dev tools | `cases/platform.md`   |
-| `TC-MNY` | `@mr/money`                                                   | `cases/platform.md`   |
-| `TC-IDN` | Identity: Better Auth, sessions, roles, nickname, addresses   | `cases/identity.md`   |
-| `TC-CAT` | Catalog: categories, listing detail, pricing, variations      | `cases/catalog.md`    |
-| `TC-SRC` | Search: listings search, facets, suggestions, index           | `cases/search.md`     |
-| `TC-SEL` | Selling: fees, seller listing API, pictures, wizard           | `cases/selling.md`    |
-| `TC-CRT` | Cart: guest cookie, merge, cart pricing, added-to-cart panel  | `cases/cart.md`       |
-| `TC-ORD` | Ordering: quote, purchases, packs, reservations, stock        | `cases/checkout.md`   |
-| `TC-PAY` | Payments: pending (`CONT`), signed webhooks, installments     | `cases/checkout.md`   |
-| `TC-PSP` | `apps/fake-psp`                                               | `cases/checkout.md`   |
-| `TC-WAL` | Wallet: ledger, sale fee, refunds                             | `cases/wallet.md`     |
-| `TC-SHP` | Shipping: zones, dates, packages, label, carrier              | `cases/shipping.md`   |
-| `TC-QNA` | Questions and answers                                         | `cases/questions.md`  |
-| `TC-WEB` | Storefront (Next.js) pages and helpers                        | `cases/storefront.md` |
+| Prefix   | Area                                                          | File                     |
+| -------- | ------------------------------------------------------------- | ------------------------ |
+| `TC-PLT` | Platform: health, RFC 9457 problems, clock, outbox, dev tools | `cases/platform.md`      |
+| `TC-MNY` | `@mr/money`                                                   | `cases/platform.md`      |
+| `TC-IDN` | Identity: Better Auth, sessions, roles, nickname, addresses   | `cases/identity.md`      |
+| `TC-CAT` | Catalog: categories, listing detail, pricing, variations      | `cases/catalog.md`       |
+| `TC-SRC` | Search: listings search, facets, suggestions, index           | `cases/search.md`        |
+| `TC-SEL` | Selling: fees, seller listing API, pictures, wizard           | `cases/selling.md`       |
+| `TC-CRT` | Cart: guest cookie, merge, cart pricing, added-to-cart panel  | `cases/cart.md`          |
+| `TC-ORD` | Ordering: quote, purchases, packs, reservations, stock        | `cases/checkout.md`      |
+| `TC-PAY` | Payments: pending (`CONT`), signed webhooks, installments     | `cases/checkout.md`      |
+| `TC-PSP` | `apps/fake-psp`                                               | `cases/checkout.md`      |
+| `TC-WAL` | Wallet: ledger, sale fee, refunds                             | `cases/wallet.md`        |
+| `TC-SHP` | Shipping: zones, dates, packages, label, carrier              | `cases/shipping.md`      |
+| `TC-QNA` | Questions and answers                                         | `cases/questions.md`     |
+| `TC-NOT` | Notifications: rules, API, live count, bell                   | `cases/notifications.md` |
+| `TC-WEB` | Storefront (Next.js) pages and helpers                        | `cases/storefront.md`    |
 
 ### Fields of a case
 
@@ -158,23 +160,24 @@ pnpm --filter @mr/e2e exec playwright show-report
 
 ## Coverage summary (main)
 
-| Area                  | Cases | Automated | Not automated | Unit | Integration | E2E |
-| --------------------- | ----: | --------: | ------------: | ---: | ----------: | --: |
-| Platform (`TC-PLT`)   |    13 |        10 |             3 |    4 |           6 |   0 |
-| Money (`TC-MNY`)      |    13 |        13 |             0 |   13 |           0 |   0 |
-| Identity (`TC-IDN`)   |    24 |        22 |             2 |    6 |          13 |   3 |
-| Catalog (`TC-CAT`)    |    23 |        23 |             0 |   14 |           8 |   1 |
-| Search (`TC-SRC`)     |    40 |        37 |             3 |   15 |          21 |   1 |
-| Selling (`TC-SEL`)    |    42 |        42 |             0 |   24 |          17 |   1 |
-| Cart (`TC-CRT`)       |    20 |        19 |             1 |    9 |           9 |   1 |
-| Ordering (`TC-ORD`)   |    52 |        48 |             4 |   17 |          29 |   2 |
-| Payments (`TC-PAY`)   |    16 |        16 |             0 |    3 |          13 |   0 |
-| Fake PSP (`TC-PSP`)   |    16 |        15 |             1 |   15 |           0 |   0 |
-| Wallet (`TC-WAL`)     |    23 |        21 |             2 |    7 |          14 |   0 |
-| Shipping (`TC-SHP`)   |    18 |        17 |             1 |   11 |           6 |   0 |
-| Questions (`TC-QNA`)  |    11 |         7 |             4 |    2 |           4 |   1 |
-| Storefront (`TC-WEB`) |    14 |        14 |             0 |    8 |           0 |   6 |
-| **Total**             |   325 |       304 |            21 |  148 |         140 |  16 |
+| Area                     | Cases | Automated | Not automated | Unit | Integration | E2E |
+| ------------------------ | ----: | --------: | ------------: | ---: | ----------: | --: |
+| Platform (`TC-PLT`)      |    13 |        10 |             3 |    4 |           6 |   0 |
+| Money (`TC-MNY`)         |    13 |        13 |             0 |   13 |           0 |   0 |
+| Identity (`TC-IDN`)      |    24 |        22 |             2 |    6 |          13 |   3 |
+| Catalog (`TC-CAT`)       |    23 |        23 |             0 |   14 |           8 |   1 |
+| Search (`TC-SRC`)        |    40 |        37 |             3 |   15 |          21 |   1 |
+| Selling (`TC-SEL`)       |    42 |        42 |             0 |   24 |          17 |   1 |
+| Cart (`TC-CRT`)          |    20 |        19 |             1 |    9 |           9 |   1 |
+| Ordering (`TC-ORD`)      |    52 |        48 |             4 |   17 |          29 |   2 |
+| Payments (`TC-PAY`)      |    16 |        16 |             0 |    3 |          13 |   0 |
+| Fake PSP (`TC-PSP`)      |    16 |        15 |             1 |   15 |           0 |   0 |
+| Wallet (`TC-WAL`)        |    23 |        21 |             2 |    7 |          14 |   0 |
+| Shipping (`TC-SHP`)      |    18 |        17 |             1 |   11 |           6 |   0 |
+| Questions (`TC-QNA`)     |    11 |         7 |             4 |    2 |           4 |   1 |
+| Notifications (`TC-NOT`) |    15 |        14 |             1 |    9 |           5 |   0 |
+| Storefront (`TC-WEB`)    |    14 |        14 |             0 |    8 |           0 |   6 |
+| **Total**                |   340 |       318 |            22 |  157 |         145 |  16 |
 
 A case can be checked by more than one level; the level columns count the main automated test.
 Retired cases (TC-ORD-014, TC-ORD-017, TC-ORD-018) and TC-ORD-020, now covered by TC-PAY-001, are not
@@ -194,6 +197,7 @@ Behaviour that exists in the code but no test checks, most important first. Each
 | TC-WAL-011 | Refund from the storefront and the wallet page                             | P2       |
 | TC-WAL-023 | Adding a bank account and withdrawing from the browser (v0.5 E2E block)    | P2       |
 | TC-SHP-016 | Printing, dispatching and tracking from the browser (v0.5 E2E block)       | P2       |
+| TC-NOT-015 | The bell: live count, opening and marking read in the browser (v0.5 E2E)   | P2       |
 | TC-SRC-037 | Meilisearch down answers 503 `search_unavailable` (the API still starts)   | P2       |
 | TC-QNA-009 | Asking on a listing that is not active answers 409 `listing_unavailable`   | P2       |
 | TC-PLT-011 | Dev tools answer 404 when `ENABLE_DEV_TOOLS` is off                        | P2       |

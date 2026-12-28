@@ -1,8 +1,9 @@
-import type { CartCountDto, CategoryTreeDto } from '@mr/contracts';
+import type { CartCountDto, CategoryTreeDto, UnreadNotificationsDto } from '@mr/contracts';
 import { ShoppingCart } from 'lucide-react';
 import Link from 'next/link';
 import { UserMenu } from '@/components/auth/user-menu';
 import { CategoryMenu } from '@/components/category-menu';
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import { SearchBox } from '@/components/search/search-box';
 import { fill, getDictionary } from '@/i18n';
 import { apiGet, getCurrentUser } from '@/lib/api';
@@ -16,10 +17,12 @@ const QUICK_LINKS = [
 
 export async function SiteHeader() {
   const t = getDictionary().header;
-  const [user, categories, cart] = await Promise.all([
+  // Guests get no bell: their unread count comes back as null (401).
+  const [user, categories, cart, notifications] = await Promise.all([
     getCurrentUser(),
     apiGet<CategoryTreeDto>('/api/v1/categories'),
     apiGet<CartCountDto>('/api/v1/cart/count'),
+    apiGet<UnreadNotificationsDto>('/api/v1/notifications/unread'),
   ]);
   const cartCount = cart?.count ?? 0;
 
@@ -56,6 +59,7 @@ export async function SiteHeader() {
               </Link>
             </>
           )}
+          {user && <NotificationBell initialUnread={notifications?.unread ?? 0} />}
           <Link
             href="/cart"
             className="relative inline-flex items-center hover:opacity-90"

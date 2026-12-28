@@ -23,7 +23,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["identity", "catalog", "ordering", "payments", "platform", "search", "questions", "wallet", "shipping"]
+  schemas  = ["identity", "catalog", "ordering", "payments", "platform", "search", "questions", "wallet", "shipping", "notifications"]
 }
 
 // ---------------------------------------------------------------------------
@@ -770,4 +770,31 @@ model ShipmentEvent {
   @@unique([shipmentId, step])
   @@map("shipment_events")
   @@schema("shipping")
+}
+
+// ---------------------------------------------------------------------------
+// notifications
+// ---------------------------------------------------------------------------
+
+/// Something that happened to a user, shown in the bell. The web writes the text from
+/// `type` and `params`, so the API keeps no copy in any language.
+model Notification {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id")
+  /// One of NOTIFICATION_TYPES in @mr/contracts.
+  type      String
+  params    Json
+  /// Site path the notification opens, e.g. /account/sales/<orderId>.
+  link      String
+  /// The domain event it came from: one notification per event and user.
+  eventId   String    @map("event_id") @db.Uuid
+  /// Simulated clock.
+  createdAt DateTime  @map("created_at") @db.Timestamptz(3)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+
+  @@unique([eventId, userId])
+  @@index([userId, id(sort: Desc)])
+  @@index([userId, readAt])
+  @@map("notifications")
+  @@schema("notifications")
 }

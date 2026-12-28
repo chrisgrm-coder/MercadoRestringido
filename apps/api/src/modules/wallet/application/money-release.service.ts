@@ -11,11 +11,13 @@ import { Clock } from '../../../shared/clock/clock.js';
 import { CLOCK_ADVANCED } from '../../../shared/clock/sim-clock.service.js';
 import type { Tx } from '../../../shared/events/domain-event.js';
 import { EventBus } from '../../../shared/events/event-bus.service.js';
+import { OutboxService } from '../../../shared/events/outbox.service.js';
 import { PgBossService } from '../../../shared/jobs/pg-boss.service.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { SHIPMENT_UPDATED, type ShipmentUpdatedPayload } from '../../shipping/index.js';
 import { owedFrom, releaseLines, sellerPending } from '../domain/ledger.js';
 import { LedgerService } from './ledger.service.js';
+import { MONEY_RELEASED, type MoneyReleasedPayload } from './wallet-events.js';
 
 const RELEASE_QUEUE = 'wallet.release-money';
 const BATCH = 50;
@@ -36,6 +38,7 @@ export class MoneyReleaseService implements OnModuleInit, OnApplicationBootstrap
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
     private readonly ledger: LedgerService,
+    private readonly outbox: OutboxService,
     private readonly bus: EventBus,
     private readonly pgBoss: PgBossService,
     @Inject(ENV) private readonly env: Env,
@@ -118,6 +121,16 @@ export class MoneyReleaseService implements OnModuleInit, OnApplicationBootstrap
         reference: orderId,
         description: sale.description,
         lines: releaseLines(sellerId, Money.of(owed, sale.currency)),
+      });
+      await this.outbox.append<MoneyReleasedPayload>(tx, {
+        type: MONEY_RELEASED,
+        aggregate: orderId,
+        payload: {
+          orderId,
+          sellerId,
+          description: sale.description,
+          amount: { amount: owed.toString(), currency: sale.currency },
+        },
       });
     }
     await tx.moneyRelease.update({ where: { orderId }, data: { releasedAt: now } });

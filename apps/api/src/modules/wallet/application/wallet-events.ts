@@ -9,3 +9,14 @@ export interface WithdrawalResolvedPayload {
   bank: string;
   lastFour: string;
 }
+
+/** A sale's money became available to withdraw (nothing is announced when nothing was owed). */
+export const MONEY_RELEASED = 'wallet.money_released';
+
+export interface MoneyReleasedPayload {
+  orderId: string;
+  sellerId: string;
+  /** "<quantity> × <title>", as in the seller's movements. */
+  description: string;
+  amount: { amount: string; currency: string };
+}

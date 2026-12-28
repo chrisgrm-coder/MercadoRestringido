@@ -111,13 +111,15 @@ the delivery and can then be withdrawn (v0.5).
 
 ### TC-WAL-016 · Available 3 days after the delivery
 
-- **Module:** wallet `MoneyReleaseService` (on `shipping.shipment_updated`)
+- **Module:** wallet `MoneyReleaseService` (on `shipping.shipment_updated`), `WalletNotifier`,
+  notifications (on `wallet.money_released`)
 - **Objective:** Delivering a package ends up paying its seller.
 - **Preconditions:** a paid sale of COP 50,000, dispatched and backdated 14 days.
 - **Test data:** none.
-- **Steps:** 1) Move the packages. 2) Read the wallet.
+- **Steps:** 1) Move the packages. 2) Read the wallet. 3) Check the mail and the notifications.
 - **Expected:** `available` = 50,000 − fee, `pending` 0, a `release` movement; due exactly 3 days
-  after the delivery.
+  after the delivery; e-mail "Ya puedes usar…" to the seller and a `money_released`
+  notification linking to `/account/wallet` with the released amount.
 - **Priority / type:** P1 · positive · integration
 - **Automated by:** `release.int` › `releasing the money of a sale` ›
   `makes it available 3 days after the delivery`
@@ -161,7 +163,7 @@ the delivery and can then be withdrawn (v0.5).
 
 ### TC-WAL-020 · The bank refuses a withdrawal
 
-- **Module:** wallet `WithdrawalService`, `WithdrawalNotifier`
+- **Module:** wallet `WithdrawalService`, `WalletNotifier`
 - **Objective:** The money comes back.
 - **Preconditions:** COP 100,000 available; an account ending in `0000`.
 - **Test data:** 100,000.

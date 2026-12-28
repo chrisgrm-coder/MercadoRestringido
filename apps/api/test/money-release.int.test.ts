@@ -113,7 +113,7 @@ describe('releasing the money of a sale', () => {
     {
       meta: {
         validates:
-          'Tres días después de entregar el paquete, el dinero de la venta pasa de "a liberar" a "disponible".',
+          'Tres días después de entregar el paquete, el dinero de la venta pasa de "a liberar" a "disponible", y el vendedor recibe un e-mail y un aviso en la campana.',
       },
     },
     async () => {
@@ -160,6 +160,25 @@ describe('releasing the money of a sale', () => {
       });
       const release = await ctx.prisma.moneyRelease.findUniqueOrThrow({ where: { orderId } });
       expect(release.releaseAt.getTime() - deliveredAt!.getTime()).toBe(3 * DAY);
+
+      // The seller hears it twice: an e-mail and the bell.
+      const email = await waitFor(() =>
+        ctx.mailer.sent.find(
+          (mail) => mail.to === seller.email && mail.subject.startsWith('Ya puedes usar'),
+        ),
+      );
+      expect(email.text).toContain('1 × ');
+      const notification = await waitFor(() =>
+        ctx.prisma.notification
+          .findFirst({
+            where: { userId: seller.id, type: 'money_released' },
+          })
+          .then((row) => row ?? undefined),
+      );
+      expect(notification).toMatchObject({
+        link: '/account/wallet',
+        params: { amount: { amount: net.toString(), currency: 'COP' } },
+      });
     },
   );
 

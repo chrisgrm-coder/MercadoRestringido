@@ -4,6 +4,7 @@ import { ConfigModule } from './config/config.module.js';
 import { ENV, type Env } from './config/env.js';
 import { CatalogModule } from './modules/catalog/index.js';
 import { IdentityModule } from './modules/identity/index.js';
+import { NotificationsModule } from './modules/notifications/index.js';
 import { OrderingModule } from './modules/ordering/index.js';
 import { PaymentsModule } from './modules/payments/index.js';
 import { QuestionsModule } from './modules/questions/index.js';
@@ -45,6 +46,7 @@ import { SharedModule } from './shared/shared.module.js';
     ShippingModule,
     OrderingModule,
     WalletModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

@@ -64,6 +64,7 @@ export const esCO = {
     questions: 'Preguntas',
     profile: 'Mi perfil',
     addresses: 'Direcciones',
+    notifications: 'Notificaciones',
     listings: 'Publicaciones',
     wallet: 'Mi dinero',
     startSelling: 'Empieza a vender',
@@ -801,6 +802,82 @@ export const esCO = {
     fee: 'Cargo por venta',
     shipping: 'Envío gratis',
     seeOrder: 'Ver venta',
+  },
+  notifications: {
+    meta: 'Notificaciones',
+    title: 'Notificaciones',
+    bell: 'Notificaciones',
+    bellWithCount: 'Notificaciones: {count} sin leer',
+    empty: 'No tienes notificaciones.',
+    emptyHint: 'Aquí te avisamos de tus compras, ventas, envíos y dinero.',
+    markAllRead: 'Marcar todas como leídas',
+    seeAll: 'Ver todas',
+    loadMore: 'Ver más',
+    unread: 'Sin leer',
+    loadError: 'No pudimos cargar tus notificaciones. Intenta de nuevo.',
+    /** A package or purchase with several products: "<first> y N más". */
+    moreOne: '{title} y 1 producto más',
+    moreOther: '{title} y {count} productos más',
+    types: {
+      purchase_paid: {
+        title: 'Tu compra está confirmada',
+        body: 'Recibimos tu pago de {total} por {what}.',
+      },
+      payment_rejected: {
+        title: 'No se aprobó tu pago',
+        body: 'El medio de pago rechazó tu compra. Puedes intentarlo de nuevo con otra tarjeta.',
+      },
+      package_shipped: { title: 'Tu compra está en camino', body: '{what} llega el {day}.' },
+      package_delivered: { title: 'Entregamos tu compra', body: '{what} ya llegó a tu dirección.' },
+      purchase_cancelled: {
+        seller: {
+          title: 'El vendedor canceló tu compra',
+          body: 'Canceló la venta de {title}. Te devolvemos el dinero.',
+        },
+        system: {
+          title: 'Cancelamos tu compra',
+          body: 'El vendedor no despachó {title} a tiempo. Te devolvemos el dinero.',
+        },
+      },
+      order_refunded: {
+        title: 'Te devolvimos el dinero',
+        body: 'Devolvimos {amount} de {title} a la tarjeta con la que pagaste.',
+      },
+      question_answered: {
+        title: 'Respondieron tu pregunta',
+        body: 'El vendedor respondió sobre {listingTitle}.',
+      },
+      sale_new: {
+        title: '¡Vendiste!',
+        body: '{quantity} × {title} por {total}. Prepara el paquete.',
+      },
+      sale_cancelled: {
+        buyer: {
+          title: 'No despaches: cancelaron una compra',
+          body: 'El comprador canceló {quantity} × {title}. Las unidades volvieron a tu publicación.',
+        },
+        system: {
+          title: 'Cancelamos una venta que no despachaste',
+          body: 'Se venció el plazo para despachar {quantity} × {title}. No envíes el paquete.',
+        },
+      },
+      question_asked: {
+        title: 'Te hicieron una pregunta',
+        body: 'Tienes una pregunta nueva en {listingTitle}.',
+      },
+      money_released: {
+        title: 'Ya puedes usar tu dinero',
+        body: 'Liberamos {amount} de la venta de {title}.',
+      },
+      withdrawal_paid: {
+        title: 'Tu retiro llegó',
+        body: 'Enviamos {amount} a tu cuenta de {bank} terminada en {lastFour}.',
+      },
+      withdrawal_rejected: {
+        title: 'No pudimos enviar tu retiro',
+        body: '{bank} rechazó el retiro de {amount}. El dinero volvió a tu saldo disponible.',
+      },
+    },
   },
   status: {
     meta: 'Estado del sistema',
