@@ -213,26 +213,42 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
 
 ## Not automated
 
-### TC-WAL-011 · Refund in the storefront
+### TC-WAL-011 · Cancelling in the storefront
 
-- **Module:** web `components/account/cancel-order.tsx` on a sale's detail, `/account/wallet`
-- **Objective:** The seller refunds from "Ventas" after confirming, and the wallet shows both
-  movements.
-- **Preconditions:** a paid sale of the signed-in seller.
-- **Test data:** none.
-- **Steps:** 1) Open the sale. 2) Refund and confirm. 3) Open `/account/wallet`.
-- **Expected:** the sale shows as refunded; the wallet lists the sale and the refund, and the
-  pending amount goes back to 0.
+- **Module:** web `components/account/cancel-order.tsx` on a purchase, the seller's
+  notifications and sale, `/account/wallet`
+- **Objective:** The buyer cancels before dispatch; the seller is told and the sale leaves
+  their money. (Since v0.5 B the seller cancels from the sale with the same component.)
+- **Preconditions:** the demo buyer buys "Esterilizador Arrullo Go 5" (`…0265`, seller5).
+- **Test data:** reason "Ya no lo quiero".
+- **Steps:** 1) Cancel from the purchase and confirm. 2) As the seller, open the
+  `sale_cancelled` notification of that order. 3) Open `/account/wallet`.
+- **Expected:** the buyer sees the refund and no cancel card; the notification leads to the sale,
+  which can no longer be cancelled; the wallet lists "Venta cancelada" for that order.
 - **Priority / type:** P2 · positive · e2e
-- **Automated by:** Not automated (API covered by TC-WAL-002).
+- **Automated by:** `cancellation.spec.ts` ›
+  `the buyer cancels before dispatch and both sides see the money go back`
 
 ### TC-WAL-023 · Withdrawing in the storefront
 
 - **Module:** web `components/account/wallet-actions.tsx`
 - **Objective:** Add an account and withdraw from **Mi dinero**.
-- **Preconditions:** a seller with money available and no account.
-- **Test data:** a valid account, then one ending in `0000`.
-- **Steps:** 1) Add the account. 2) **Retirar todo**, **Retirar**. 3) Change it and try again.
-- **Expected:** "Enviamos $…"; then "rechazó el retiro" and the balance back.
+- **Preconditions:** the end of TC-SHP-016: seller5's sale delivered and released.
+- **Test data:** Banco Cordillera, account `2401 1223 344`.
+- **Steps:** 1) Add or change the account. 2) **Retirar todo**, **Retirar**.
+- **Expected:** the account shows "terminada en 3344"; "Enviamos $…" or "Estamos enviando
+  $…" to Banco Cordillera.
 - **Priority / type:** P2 · positive · e2e
-- **Automated by:** Not automated (v0.5 E2E block; API covered by TC-WAL-018 and TC-WAL-020).
+- **Automated by:** `journey.spec.ts` ›
+  `a sale goes from the payment to the seller’s bank account`
+
+### TC-WAL-024 · A rejected withdrawal in the storefront
+
+- **Module:** web `components/account/wallet-actions.tsx`
+- **Objective:** The seller learns the bank refused it and sees the money back.
+- **Preconditions:** a seller with money available.
+- **Test data:** an account ending in `0000`.
+- **Steps:** 1) Save the account. 2) Withdraw.
+- **Expected:** "rechazó el retiro" and the available balance back.
+- **Priority / type:** P3 · negative · e2e
+- **Automated by:** Not automated (API covered by TC-WAL-020).

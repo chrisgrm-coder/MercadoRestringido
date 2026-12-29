@@ -101,4 +101,5 @@ to each other once it is paid (the pack is the conversation). Contact details ar
   note "Ocultamos datos de contacto…"; the bell goes up; the answer appears on the buyer's page
   and their message shows "Leído".
 - **Priority / type:** P2 · positive · E2E
-- **Automated by:** Not automated (v0.5 E2E block)
+- **Automated by:** `journey.spec.ts` ›
+  `a sale goes from the payment to the seller’s bank account`

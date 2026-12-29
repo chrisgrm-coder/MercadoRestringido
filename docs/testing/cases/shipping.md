@@ -109,10 +109,12 @@ move the shared clock: they make the dispatched package older instead.
 
 - **Module:** web `components/account/shipment-card.tsx`, `shipment-actions.tsx`
 - **Objective:** The seller prints and dispatches from the sale; the buyer follows the package.
-- **Preconditions:** a paid purchase of a demo seller.
-- **Test data:** demo users.
-- **Steps:** 1) Print the label. 2) **Ya lo despaché**. 3) Open the purchase as the buyer.
-- **Expected:** the PDF downloads; the sale says "En camino" and can no longer be cancelled; the
-  buyer sees the arrival date and every step.
+- **Preconditions:** the demo buyer buys "Rompecabezas 1000 piezas" (`…0221`, seller5).
+- **Test data:** demo users; the simulated clock moved 10 days, and back at the end.
+- **Steps:** 1) Print the label. 2) **Ya lo despaché**. 3) Move the clock. 4) Reload the
+  purchase as the buyer.
+- **Expected:** a PDF downloads; the sale says "En camino"; the buyer's purchase ends
+  "Entregado".
 - **Priority / type:** P2 · positive · e2e
-- **Automated by:** **Not automated** (planned for the v0.5 E2E block; checked by hand)
+- **Automated by:** `journey.spec.ts` ›
+  `a sale goes from the payment to the seller’s bank account`

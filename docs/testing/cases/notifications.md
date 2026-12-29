@@ -196,17 +196,17 @@ Released money (`money_released`, with an e-mail) is checked end to end by
 ### TC-NOT-015 · The bell in the browser
 
 - **Module:** web `NotificationBell`, `/account/notifications`
-- **Objective:** The count changes without reloading; opening a notification marks it read and
-  goes to its page.
-- **Preconditions:** the demo seller signed in (the seed gives them unread questions).
-- **Test data:** a new question on one of their listings from another browser.
-- **Steps:** 1) Note the count. 2) Ask the question. 3) Open the bell and click it. 4) Open
-  "Ver todas" and "Marcar todas como leídas".
-- **Expected:** the count goes up by one by itself; the menu shows "Te hicieron una pregunta";
-  clicking goes to Preguntas and lowers the count; the page lists everything and marking all
-  removes the badge.
+- **Objective:** The count changes without reloading; opening a notification goes to its page.
+- **Preconditions:** seller5 on **Mis ventas** in one browser; the demo buyer in another.
+- **Test data:** the buyer buys "Rompecabezas 1000 piezas" (`…0221`).
+- **Steps:** 1) Note the count. 2) The buyer pays. 3) The seller opens the bell and clicks the
+  `sale_new` notification of that order. (`cancellation.spec.ts` opens one from
+  **Notificaciones** too.)
+- **Expected:** the count goes up by itself; the menu shows "¡Vendiste!" with the product;
+  clicking goes to `/account/sales/<orderId>`.
 - **Priority / type:** P2 · positive · E2E
-- **Automated by:** Not automated (v0.5 E2E block)
+- **Automated by:** `journey.spec.ts` ›
+  `a sale goes from the payment to the seller’s bank account`
 
 ## Messages (v0.5 E)
 

@@ -40,6 +40,7 @@ export function NotificationItem({
         onClick={() => onOpen(notification)}
         data-testid="notification"
         data-type={notification.type}
+        data-link={notification.link}
         data-unread={unread || undefined}
         className={cn(
           'flex w-full gap-3 text-left hover:bg-muted',

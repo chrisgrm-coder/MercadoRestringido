@@ -136,6 +136,15 @@ pnpm --filter @mr/e2e exec playwright show-report
   memory inbox (`e2e/tests/support/inbox.ts`). Against `pnpm dev` with several workers some specs
   fail now and then (KI-001, `next dev` under parallel load): run against `pnpm build` +
   `next start`, or pass `--workers=1`.
+- **The `journey` project moves the simulated clock.** `journey.spec.ts` (TC-SHP-016, TC-WAL-023,
+  TC-NOT-015, TC-MSG-007) advances the shared clock 10 days to deliver a package and release
+  its money, and moves it back when it ends. So it runs in its own Playwright project, after
+  every other spec (`dependencies: ['chromium']`): if one of them fails it does not run. To run
+  it alone: `pnpm --filter @mr/e2e exec playwright test --project journey --no-deps`. Against
+  your local database it leaves traces: undispatched test sales past their deadline are
+  cancelled, and its delivery, release and withdrawal are dated 10 days ahead (they come first
+  in **Mi dinero**). It uses seller5 (`MUNDO_JUGUETE`) and "Rompecabezas 1000 piezas" `…0221`;
+  `cancellation.spec.ts` uses "Esterilizador Arrullo Go 5" `…0265` from the same seller.
 - **E2E needs Meilisearch.** Playwright starts the API, the fake PSP and the web app, but not
   Meilisearch: run `pnpm services` (or `pnpm dev`) first, or every catalog page fails.
 - **E2E needs the fake PSP's default delay.** The cart journey (TC-ORD-038) waits for the fake
@@ -174,13 +183,13 @@ pnpm --filter @mr/e2e exec playwright show-report
 | Ordering (`TC-ORD`)      |    52 |        48 |             4 |   17 |          29 |   2 |
 | Payments (`TC-PAY`)      |    16 |        16 |             0 |    3 |          13 |   0 |
 | Fake PSP (`TC-PSP`)      |    16 |        15 |             1 |   15 |           0 |   0 |
-| Wallet (`TC-WAL`)        |    23 |        21 |             2 |    7 |          14 |   0 |
-| Shipping (`TC-SHP`)      |    18 |        17 |             1 |   11 |           6 |   0 |
+| Wallet (`TC-WAL`)        |    24 |        23 |             1 |    7 |          14 |   2 |
+| Shipping (`TC-SHP`)      |    18 |        18 |             0 |   11 |           6 |   1 |
 | Questions (`TC-QNA`)     |    11 |         7 |             4 |    2 |           4 |   1 |
-| Messaging (`TC-MSG`)     |     7 |         6 |             1 |    2 |           4 |   0 |
-| Notifications (`TC-NOT`) |    17 |        16 |             1 |   11 |           5 |   0 |
+| Messaging (`TC-MSG`)     |     7 |         7 |             0 |    2 |           4 |   1 |
+| Notifications (`TC-NOT`) |    17 |        17 |             0 |   11 |           5 |   1 |
 | Storefront (`TC-WEB`)    |    14 |        14 |             0 |    8 |           0 |   6 |
-| **Total**                |   349 |       326 |            23 |  161 |         149 |  16 |
+| **Total**                |   350 |       331 |            19 |  161 |         149 |  21 |
 
 A case can be checked by more than one level; the level columns count the main automated test.
 Retired cases (TC-ORD-014, TC-ORD-017, TC-ORD-018) and TC-ORD-020, now covered by TC-PAY-001, are not
@@ -197,15 +206,11 @@ Behaviour that exists in the code but no test checks, most important first. Each
 | TC-ORD-024 | Quantity limits 1–50 on quote and Buy now                                  | P2       |
 | TC-ORD-026 | `addressId` and `newAddress` together, or neither, answer 422              | P2       |
 | TC-ORD-028 | Buying with a saved address (`addressId`)                                  | P2       |
-| TC-WAL-011 | Refund from the storefront and the wallet page                             | P2       |
-| TC-WAL-023 | Adding a bank account and withdrawing from the browser (v0.5 E2E block)    | P2       |
-| TC-SHP-016 | Printing, dispatching and tracking from the browser (v0.5 E2E block)       | P2       |
-| TC-NOT-015 | The bell: live count, opening and marking read in the browser (v0.5 E2E)   | P2       |
-| TC-MSG-007 | Chatting from the purchase and sale pages in the browser (v0.5 E2E)        | P2       |
 | TC-SRC-037 | Meilisearch down answers 503 `search_unavailable` (the API still starts)   | P2       |
 | TC-QNA-009 | Asking on a listing that is not active answers 409 `listing_unavailable`   | P2       |
 | TC-PLT-011 | Dev tools answer 404 when `ENABLE_DEV_TOOLS` is off                        | P2       |
 | TC-CRT-020 | A cart holds at most 50 lines (422 `cart_full`)                            | P3       |
+| TC-WAL-024 | A rejected withdrawal shown in the browser (account ending in 0000)        | P3       |
 | TC-IDN-014 | Address limit (10) answers 422 `address_limit`                             | P3       |
 | TC-QNA-008 | Question and answer length limits (5–500)                                  | P3       |
 | TC-QNA-010 | Seller inbox filter `status=answered` and public list order (newest first) | P3       |
