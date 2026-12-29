@@ -82,9 +82,11 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
 6. Sign in as `seller1@demo.local` and open **Mis ventas** (my sales) from the user menu.
    The sale shows the **cargo por venta** (fee) and what the seller receives. **Mi dinero**
    (my money) lists it as money to be released, fee already taken off.
-7. On the sale, **Cancelar venta y devolver el dinero** refunds the buyer in full (card, via the
-   fake PSP), puts the units back on sale and reverses the movement in **Mi dinero**; the buyer
-   gets a "Te devolvimos el dinero" email.
+7. Until the package ships, the sale offers **Cancelar venta y devolver el dinero** and the
+   purchase **Cancelar compra**. Both ask for a reason, refund the buyer in full (card, via the
+   fake PSP), put the units back on sale and reverse the movement in **Mi dinero**. The buyer gets
+   a "Te devolvimos el dinero" email, and the seller a "No despaches" one if the buyer cancelled.
+   The filters of **Mis compras** and **Mis ventas** find them under **Canceladas**.
 
 **Anyone can sell (v0.3):**
 
@@ -131,6 +133,26 @@ Spanish (es-CO) and prices are in Colombian pesos (COP). After `pnpm bootstrap` 
 5. Unpaid purchases give their stock back after 30 minutes of simulated time
    (`CHECKOUT_RESERVATION_MINUTES`). To see it, reserve and then move the clock with
    `POST /api/v1/system/clock/advance` `{ "byHours": 1 }` on http://localhost:4000/docs.
+
+**Shipping (v0.5):**
+
+1. The cart and the checkout say where shipping is quoted to: your default address, or an
+   estimate to Bogotá without one. The cost depends on the departments of the seller and the
+   buyer ($ 9.900 in the same area, $ 12.900 nearby, $ 16.900 to the rest of the country and
+   $ 29.900 to remote departments) and is free from $ 79.900 per seller. Demo sellers ship from
+   Bogotá, Medellín and Cali: try an address in another department and watch the total.
+2. Buy something from `seller1@demo.local` and open the sale as that seller (**Mis ventas**). It
+   says until when to dispatch. Press **Imprimir etiqueta** (a PDF), then **Ya lo despaché**:
+   the buyer gets an e-mail and the sale can no longer be cancelled.
+3. The simulated carrier moves the package by itself. To see it arrive, advance the clock with
+   `POST /api/v1/system/clock/advance` `{ "byDays": 3 }` (more for far zones: remote ones take
+   8 business days) and reload the purchase: it shows every step and **Entregado**. The clock
+   is shared: deadlines and reservations of everything else move too, and sales nobody dispatched
+   are cancelled 3 business days after their deadline.
+4. **Mi dinero** of the seller announces when that sale is released: 3 days after the delivery
+   (`MONEY_RELEASE_DAYS`). Advance the clock again and it becomes **Disponible**.
+5. Withdraw it with **Retirar**. `seller1` has a bank account; the others add one first (invent
+   the data). An account number ending in `0000` is rejected and the money comes back.
 
 Demo users (password `Password123!`, all emails verified):
 

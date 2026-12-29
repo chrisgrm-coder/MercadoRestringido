@@ -71,6 +71,7 @@ export function MyListingRow({ listing }: { listing: SellerListingDto }) {
               <p className="text-lg font-medium">{formatMoney(listing.price)}</p>
               <p className="text-xs text-muted-foreground">
                 {fill(t.net, { net: formatMoney(listing.net), fee: formatMoney(listing.fee) })}
+                {listing.freeShipping && <span className="block">{t.freeShipping}</span>}
               </p>
             </div>
           </div>

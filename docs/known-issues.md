@@ -63,6 +63,17 @@ moving it to "Closed" with the commit that fixed it or the reason it was not a b
     "Rendering..." indicator that `next dev` adds, too. Fixed by filtering on the text.
   - Until it is fixed: run E2E against `next build && next start` (stop `pnpm dev` first, then
     `pnpm build && pnpm test:e2e`), or with `--workers=1` against `pnpm dev`.
+- **Fourth occurrence, 2026-12-28** (v0.5 block D, artifacts kept outside the repository):
+  - With `--workers=1` against `pnpm dev`, `purchase.spec.ts` failed 2 runs of 7: after signing
+    up at checkout the page ended on `/login?next=/checkout…` while the header showed the new
+    user.
+  - The trace showed a **real bug**, not load: the sign-in and sign-up form called
+    `router.push(next)` and then `router.refresh()`, and the refresh cancelled the push (its
+    request was aborted) and re-rendered the previous URL. The same pair was in signing out and
+    in the checkout's "paid" step.
+  - Fixed: those three places do a full load (`window.location.assign`), since the session or
+    the cart changed and every server component must render again. 4 runs in a row passed
+    14 of 14 afterwards.
 - **Next time it happens:**
   1. Copy `e2e/test-results/` and `e2e/playwright-report/` somewhere else **before** running
      again. Each run deletes them, and they hold the traces:
@@ -73,6 +84,26 @@ moving it to "Closed" with the commit that fixed it or the reason it was not a b
      specs sharing data.
 
 ## Closed
+
+### KI-003 — A charge whose answer is lost can outlive its purchase
+
+- **Status:** closed 2026-12-16 (v0.5 block B). Found the same day by reading the code.
+- **What happened:** the PSP charged the card but its answer never reached the API
+  (`psp_unavailable`). If the buyer did not try again, the purchase expired and gave its stock
+  back, while the PSP kept an approved payment that no order matched. Starting the checkout over
+  had the same effect, and charged again.
+- **Fix:** such a purchase never expires blindly. Every minute, and before replacing it, the API
+  asks the PSP for the payments of that purchase: charged → the purchase is paid; never received →
+  it expires at its deadline; PSP down → it waits (TC-PAY-014 to TC-PAY-016).
+
+### KI-004 — Cancelling and dispatching at the same time could refund a package that ships
+
+- **Status:** closed 2026-12-16 (v0.5 block B). Found the same day by reading the code.
+- **What happened:** the refund was asked to the PSP after checking that the package had not
+  shipped, so dispatching in between left the buyer with the money and the package.
+- **Fix:** cancelling first takes the item out of its package, under the lock that dispatching also
+  needs, and only then refunds. If the PSP is down, the order waits in `pending_cancel` and the
+  refund is finished by a sweep (TC-ORD-054, TC-WAL-012).
 
 ### KI-002 — Product page: a tall info column pushes the picture wide and overflows the page
 

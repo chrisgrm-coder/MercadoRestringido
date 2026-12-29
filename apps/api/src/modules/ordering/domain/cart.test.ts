@@ -1,6 +1,9 @@
 import { Money } from '@mr/money';
 import { type CartLine, lineStatus, priceCart } from './cart.js';
 
+/** Every seller ships from the buyer's own area. */
+const local = () => 'local' as const;
+
 const cop = (major: string) => Money.fromMajor(major, 'COP');
 
 let counter = 0;
@@ -53,7 +56,7 @@ describe('priceCart', () => {
     () => {
       const older = line({ sellerId: 'seller-a', quantity: 2 });
       const newer = line({ sellerId: 'seller-b', unitPrice: cop('100000') });
-      const cart = priceCart([older, newer]);
+      const cart = priceCart([older, newer], local);
 
       expect(cart.packages.map((p) => p.sellerId)).toEqual(['seller-b', 'seller-a']);
       const [b, a] = cart.packages;
@@ -78,10 +81,10 @@ describe('priceCart', () => {
       },
     },
     () => {
-      const cart = priceCart([
-        line({ unitPrice: cop('40000') }),
-        line({ unitPrice: cop('39900') }),
-      ]);
+      const cart = priceCart(
+        [line({ unitPrice: cop('40000') }), line({ unitPrice: cop('39900') })],
+        local,
+      );
       expect(cart.packages).toHaveLength(1);
       expect(cart.packages[0]!.subtotal.toMajorString()).toBe('79900.00');
       expect(cart.packages[0]!.shipping.isZero()).toBe(true);
@@ -97,7 +100,7 @@ describe('priceCart', () => {
     },
     () => {
       const paused = line({ sellerId: 'seller-b', sellable: false });
-      const cart = priceCart([line(), paused]);
+      const cart = priceCart([line(), paused], local);
 
       const pausedPackage = cart.packages.find((p) => p.sellerId === 'seller-b')!;
       expect(pausedPackage.lines[0]!.status).toBe('unavailable');
@@ -114,10 +117,10 @@ describe('priceCart', () => {
       meta: { validates: 'Si nada del carrito se puede comprar, no se muestra un total a pagar.' },
     },
     () => {
-      const cart = priceCart([line({ availableQuantity: 0 })]);
+      const cart = priceCart([line({ availableQuantity: 0 })], local);
       expect(cart.itemCount).toBe(0);
       expect(cart.totals).toBeNull();
-      expect(priceCart([]).totals).toBeNull();
+      expect(priceCart([], local).totals).toBeNull();
     },
   );
 
@@ -130,7 +133,7 @@ describe('priceCart', () => {
       },
     },
     () => {
-      const cart = priceCart([line({ quantity: 5, availableQuantity: 2 })]);
+      const cart = priceCart([line({ quantity: 5, availableQuantity: 2 })], local);
       const priced = cart.packages[0]!.lines[0]!;
       expect(priced.status).toBe('insufficient_stock');
       expect(priced.billableQuantity).toBe(2);
@@ -147,7 +150,10 @@ describe('priceCart', () => {
       },
     },
     () => {
-      const cart = priceCart([line({ unitPrice: cop('18000'), snapshotPrice: cop('20000') })]);
+      const cart = priceCart(
+        [line({ unitPrice: cop('18000'), snapshotPrice: cop('20000') })],
+        local,
+      );
       expect(cart.packages[0]!.lines[0]!.priceChanged).toBe(true);
     },
   );

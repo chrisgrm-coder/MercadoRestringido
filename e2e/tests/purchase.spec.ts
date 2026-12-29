@@ -55,7 +55,7 @@ test(
     await page.getByLabel('Calle, carrera o avenida').fill('Calle 93');
     await page.getByLabel('Número').fill('# 11-26');
     await page.getByLabel('Ciudad o municipio').fill('Bogotá');
-    await page.getByLabel('Departamento').fill('Cundinamarca');
+    await page.getByLabel('Departamento').selectOption('Cundinamarca');
     await page.getByRole('button', { name: 'Continuar con el pago' }).click();
 
     // OTHE is rejected; APRO is approved.
@@ -72,7 +72,7 @@ test(
 
     await expect(page).toHaveURL(/\/account\/purchases\/[\w-]+\?paid=1/);
     await expect(page.getByTestId('purchase-confirmed')).toContainText('Tu compra está confirmada');
-    await expect(page.getByTestId('order-status')).toHaveText('Pagada');
+    await expect(page.getByTestId('shipment-status')).toHaveText('En preparación');
 
     await page.goto('/account/purchases');
     await expect(page.getByTestId('order-row').first()).toContainText('Funda antigolpes');

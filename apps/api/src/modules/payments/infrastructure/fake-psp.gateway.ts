@@ -5,6 +5,8 @@ import {
   type ChargeRequest,
   type ChargeResult,
   PaymentGateway,
+  type PayoutRequest,
+  type PayoutResult,
   type PspPayment,
   type RefundRequest,
 } from '../application/payment-gateway.js';
@@ -52,12 +54,14 @@ export class FakePspGateway extends PaymentGateway {
       status: ChargeResult['status'];
       statusDetail: string;
       cardLastFour: string;
+      installments: number;
     };
     return {
       pspPaymentId: body.id,
       status: body.status,
       statusDetail: body.statusDetail,
       cardLastFour: body.cardLastFour,
+      installments: body.installments,
     };
   }
 
@@ -89,6 +93,62 @@ export class FakePspGateway extends PaymentGateway {
     }
     const body = (await response.json()) as { id: string };
     return { pspRefundId: body.id };
+  }
+
+  async payout(request: PayoutRequest): Promise<PayoutResult> {
+    let response: Response;
+    try {
+      response = await fetch(new URL('/v1/payouts', this.env.FAKE_PSP_URL), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'idempotency-key': request.idempotencyKey,
+        },
+        body: JSON.stringify({
+          amount: request.amount.amount.toString(),
+          currency: request.amount.currency,
+          externalReference: request.externalReference,
+          account: request.account,
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (error) {
+      this.logger.warn(`Fake PSP unreachable: ${String(error)}`);
+      throw pspUnavailable();
+    }
+    if (!response.ok) {
+      this.logger.warn(`Fake PSP refused a payout (${response.status})`);
+      throw pspUnavailable();
+    }
+    const body = (await response.json()) as {
+      id: string;
+      status: PayoutResult['status'];
+      statusDetail: string;
+    };
+    return { pspPayoutId: body.id, status: body.status, statusDetail: body.statusDetail };
+  }
+
+  async findPayments(externalReference: string): Promise<ChargeResult[]> {
+    const url = new URL('/v1/payments/search', this.env.FAKE_PSP_URL);
+    url.searchParams.set('externalReference', externalReference);
+    let response: Response;
+    try {
+      response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch (error) {
+      this.logger.warn(`Fake PSP unreachable: ${String(error)}`);
+      throw pspUnavailable();
+    }
+    if (!response.ok) throw pspUnavailable();
+    const { results } = (await response.json()) as {
+      results: (Omit<ChargeResult, 'pspPaymentId'> & { id: string })[];
+    };
+    return results.map((payment) => ({
+      pspPaymentId: payment.id,
+      status: payment.status,
+      statusDetail: payment.statusDetail,
+      cardLastFour: payment.cardLastFour,
+      installments: payment.installments,
+    }));
   }
 
   async getPayment(pspPaymentId: string): Promise<PspPayment | null> {

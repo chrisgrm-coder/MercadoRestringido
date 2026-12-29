@@ -1,5 +1,6 @@
 import { cashUnitOf, Money } from '@mr/money';
-import { shippingFor } from '../../../shared/site/shipping.js';
+import type { ShippingZone } from '../../../shared/site/colombia.js';
+import { sellerShippingFor, shippingFor } from '../../../shared/site/shipping.js';
 import type { OrderStatus } from './order.js';
 
 export type PurchaseStatus =
@@ -24,11 +25,14 @@ export interface PlannedOrder<L extends PurchaseLine> {
   subtotal: Money;
   /** This order's share of its pack's shipping. */
   shipping: Money;
+  /** The same share of what the seller pays when shipping is free for the buyer. */
+  sellerShipping: Money;
   total: Money;
 }
 
 export interface PlannedPack<L extends PurchaseLine> {
   sellerId: string;
+  zone: ShippingZone;
   orders: PlannedOrder<L>[];
   subtotal: Money;
   shipping: Money;
@@ -44,10 +48,13 @@ export interface PurchasePlan<L extends PurchaseLine> {
 
 /**
  * Prices a purchase: one pack per seller (in the order sellers first appear), shipping quoted
- * per pack like the cart, and each pack's shipping split across its orders in proportion to
+ * per pack (by the seller's zone) like the cart, and each pack's shipping split across its orders in proportion to
  * their subtotals, so orders add up to their pack and packs to the purchase, to the peso.
  */
-export function planPurchase<L extends PurchaseLine>(lines: readonly L[]): PurchasePlan<L> {
+export function planPurchase<L extends PurchaseLine>(
+  lines: readonly L[],
+  zoneOf: (sellerId: string) => ShippingZone,
+): PurchasePlan<L> {
   if (lines.length === 0) throw new RangeError('A purchase needs at least one line');
   for (const line of lines) {
     if (!Number.isInteger(line.quantity) || line.quantity < 1) {
@@ -62,14 +69,18 @@ export function planPurchase<L extends PurchaseLine>(lines: readonly L[]): Purch
   const packs = [...bySeller].map(([sellerId, group]): PlannedPack<L> => {
     const subtotals = group.map((line) => line.unitPrice.multiply(line.quantity));
     const subtotal = subtotals.reduce((sum, value) => sum.add(value));
-    const shipping = shippingFor(subtotal);
+    const zone = zoneOf(sellerId);
+    const shipping = shippingFor(subtotal, zone);
     const shares = splitByWeight(shipping, subtotals);
+    const sellerShares = splitByWeight(sellerShippingFor(subtotal, zone), subtotals);
     return {
       sellerId,
+      zone,
       orders: group.map((line, i) => ({
         line,
         subtotal: subtotals[i]!,
         shipping: shares[i]!,
+        sellerShipping: sellerShares[i]!,
         total: subtotals[i]!.add(shares[i]!),
       })),
       subtotal,

@@ -30,8 +30,9 @@ export default async function setup(): Promise<() => Promise<void>> {
                catalog.listing_variations, catalog.listings, catalog.category_attributes,
                catalog.attributes, catalog.categories,
                ordering.order_status_history, ordering.orders, payments.payments,
-               payments.refunds, wallet.ledger_entries, wallet.ledger_transactions,
-               search.listing_documents, questions.questions,
+               payments.refunds, shipping.shipment_events, shipping.shipments, wallet.ledger_entries, wallet.ledger_transactions,
+               wallet.releases, wallet.bank_accounts, wallet.withdrawals,
+               search.listing_documents, questions.questions, notifications.notifications, messaging.messages,
                platform.outbox_events, platform.processed_events, platform.sim_clock CASCADE;
       DROP SCHEMA IF EXISTS pgboss CASCADE;
     `);

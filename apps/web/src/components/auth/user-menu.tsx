@@ -2,7 +2,6 @@
 
 import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { getDictionary } from '@/i18n';
 import { authClient } from '@/lib/auth-client';
@@ -10,7 +9,6 @@ import { authClient } from '@/lib/auth-client';
 const t = getDictionary().userMenu;
 
 export function UserMenu({ nickname, isSeller }: { nickname: string; isSeller: boolean }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
 
@@ -26,8 +24,7 @@ export function UserMenu({ nickname, isSeller }: { nickname: string; isSeller: b
   async function signOut() {
     await authClient.signOut();
     setOpen(false);
-    router.push('/');
-    router.refresh();
+    window.location.assign('/'); // a full load, as after signing in
   }
 
   return (

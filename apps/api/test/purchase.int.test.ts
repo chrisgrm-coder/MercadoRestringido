@@ -52,7 +52,7 @@ describe('catalog (public)', () => {
 
       const page = await ctx.http.inject({
         method: 'GET',
-        url: '/api/v1/listings?category=test-root',
+        url: '/api/v1/listings?category=test-root&sort=newest',
       });
       expect(page.statusCode).toBe(200);
       expect(page.json().items.map((i: { id: string }) => i.id)).toContain(listingId);
@@ -278,6 +278,135 @@ describe('checkout', () => {
       });
       expect(res.statusCode).toBe(400);
       expect(res.json().code).toBe('idempotency_key_required');
+    },
+  );
+
+  it(
+    'refuses an Idempotency-Key already used for another purchase',
+    {
+      meta: {
+        validates:
+          'El identificador de un pago no sirve para pagar otra compra: la segunda queda sin cobrar y se puede pagar aparte.',
+      },
+    },
+    async () => {
+      const listingId = await createListing(ctx, seller.id);
+      const first = (await placeOrder(buyer, listingId)).json();
+      const second = (await placeOrder(buyer, listingId)).json();
+      const key = randomUUID();
+      expect((await pay(buyer, first.id, 'APRO', key)).json().status).toBe('approved');
+
+      const reused = await pay(buyer, second.id, 'APRO', key);
+      expect(reused.statusCode).toBe(409);
+      expect(reused.json().code).toBe('idempotency_key_reused');
+      expect(await ctx.prisma.payment.count({ where: { purchaseId: second.id } })).toBe(0);
+
+      // The refused attempt does not block the purchase.
+      const own = await pay(buyer, second.id, 'APRO');
+      expect(own.json()).toMatchObject({ status: 'approved', purchaseStatus: 'paid' });
+    },
+  );
+
+  it(
+    'survives an unreachable payment provider and charges once on retry',
+    {
+      meta: {
+        validates:
+          'Si el medio de pago no responde, se avisa al comprador y al reintentar se le cobra una sola vez, incluso si el primer cobro sí se había hecho.',
+      },
+    },
+    async () => {
+      const key = randomUUID();
+      // The web sends a new key on every click; a network retry repeats the same one.
+      for (const retryKey of [key, randomUUID()]) {
+        const firstKey = retryKey === key ? key : randomUUID();
+        const listingId = await createListing(ctx, seller.id, { stock: 2 });
+        const purchase = (await placeOrder(buyer, listingId)).json();
+        const realFetch = globalThis.fetch;
+        let mode: 'down' | 'answer lost' | 'up' = 'down';
+        let chargedId: string | undefined;
+        const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+          const isCharge = init?.method === 'POST' && String(input).endsWith('/v1/payments');
+          if (!isCharge || mode === 'up') return realFetch(input, init);
+          if (mode === 'answer lost') {
+            chargedId = ((await (await realFetch(input, init)).json()) as { id: string }).id;
+          }
+          throw new TypeError('fetch failed');
+        });
+        try {
+          const down = await pay(buyer, purchase.id, 'APRO', firstKey);
+          expect(down.statusCode).toBe(502);
+          expect(down.json().code).toBe('psp_unavailable');
+
+          mode = 'answer lost';
+          expect((await pay(buyer, purchase.id, 'APRO', firstKey)).statusCode).toBe(502);
+          expect(chargedId).toBeDefined();
+
+          mode = 'up';
+          const retry = await pay(buyer, purchase.id, 'APRO', retryKey);
+          expect(retry.json()).toMatchObject({ status: 'approved', purchaseStatus: 'paid' });
+        } finally {
+          spy.mockRestore();
+        }
+        const payments = await ctx.prisma.payment.findMany({ where: { purchaseId: purchase.id } });
+        expect(payments).toHaveLength(1);
+        expect(payments[0]!.pspPaymentId).toBe(chargedId);
+        expect(await stockOf(listingId)).toBe(1);
+      }
+    },
+  );
+
+  it(
+    'does not sell a paused listing through "Buy now"',
+    {
+      meta: {
+        validates: 'Una publicación pausada no se puede cotizar ni comprar con "Comprar ahora".',
+      },
+    },
+    async () => {
+      const listingId = await createListing(ctx, seller.id, { stock: 3 });
+      await ctx.prisma.listing.update({ where: { id: listingId }, data: { status: 'paused' } });
+
+      const quote = await ctx.http.inject({
+        method: 'GET',
+        url: `/api/v1/checkout/quote?listingId=${listingId}&quantity=1`,
+        headers: { cookie: buyer.cookie },
+      });
+      const placed = await placeOrder(buyer, listingId);
+      for (const res of [quote, placed]) {
+        expect(res.statusCode, res.body).toBe(409);
+        expect(res.json().code).toBe('listing_unavailable');
+      }
+      expect(await stockOf(listingId)).toBe(3);
+    },
+  );
+
+  it(
+    "does not ship to someone else's saved address",
+    {
+      meta: {
+        validates:
+          'Nadie puede comprar usando la dirección guardada de otra persona; no se crea la compra ni se reserva stock.',
+      },
+    },
+    async () => {
+      const listingId = await createListing(ctx, seller.id, { stock: 3 });
+      const owner = await signUp(ctx, { verified: true });
+      const other = await signUp(ctx, { verified: true });
+      const address = await ctx.prisma.address.create({
+        data: { ...TEST_ADDRESS, userId: owner.id },
+      });
+
+      const res = await ctx.http.inject({
+        method: 'POST',
+        url: '/api/v1/purchases',
+        headers: { cookie: other.cookie },
+        payload: { from: 'listing', listing: { listingId, quantity: 1 }, addressId: address.id },
+      });
+      expect(res.statusCode, res.body).toBe(404);
+      expect(res.json().code).toBe('address_not_found');
+      expect(await ctx.prisma.purchase.count({ where: { buyerId: other.id } })).toBe(0);
+      expect(await stockOf(listingId)).toBe(3);
     },
   );
 });

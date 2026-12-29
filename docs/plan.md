@@ -38,7 +38,7 @@
 | v0.2     | It looks like a marketplace: larger seed, full product page (attributes, variations, installments, Q&A), facets, mega-menu (phases 2, 4, 5, 10)      | 44    | ~130 %       | ✅ done |
 | v0.3     | Anyone can sell: seller mode, listing wizard with pictures, Classic/Premium fees, profile and addresses (phases 1, 3)                                | 36    | ~110 %       | ✅ done |
 | v0.4     | Cart and simulated payments: multi-seller cart, reservation TTL, CONT + webhooks, installments, wallet and ledger, refund (phases 6, 7)              | 50    | ~150 %       | ✅ done |
-| v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       |         |
+| v0.5     | It arrives home: shipping and tracking, post-sale statuses, cancellations, messaging, in-app notifications (phases 8, 9, 11)                         | 52    | ~155 %       | ✅ done |
 | v0.6     | MVP: back office, simulation tools, full buy-and-sell E2E, hardening (phases 12, 13)                                                                 | 38    | ~115 %       |         |
 
 The order follows [fidelity-gaps.md](fidelity-gaps.md): the releases that make the site feel most
@@ -48,23 +48,23 @@ v0.1 pulled forward parts of phases 1, 2, 5, 6, 7 and 9, so the remaining MVP to
 
 ## MVP phases
 
-| #   | Part                                                                               | Hours   | Weekly Pro % | Status                        |
-| --- | ---------------------------------------------------------------------------------- | ------- | ------------ | ----------------------------- |
-| 0   | Foundations                                                                        | 30      | 90 %         | ✅ done                       |
-| 1   | Identity & account: verification, profile, nickname, addresses, seller mode, roles | 16      | 48 %         | partly in v0.1                |
-| 2   | Catalog: category tree, attributes, variations, seeds                              | 14      | 42 %         | ✅ done (v0.2)                |
-| 3   | Listings: wizard, images (sharp), states, FeeRule, quick edit                      | 26      | 78 %         |                               |
-| 4   | Search: Meilisearch + FTS fallback, facets, sort, pagination, autocomplete         | 20      | 60 %         | ✅ done (v0.2)                |
-| 5   | Home and product page (gallery, installments, delivery estimate, seller box)       | 20      | 60 %         | mostly done (v0.2)            |
-| 6   | Cart & checkout (multi-seller, packs, stock reservation, idempotency)              | 24      | 72 %         | buy-now checkout in v0.1      |
-| 7   | Payments: HMAC webhooks, installments, wallet, ledger, delayed release, refund     | 30      | 90 %         | sync test-card charge in v0.1 |
-| 8   | Shipping: postcode zones, FakeCarrier, PDF label, tracking, handling deadline      | 20      | 60 %         |                               |
-| 9   | Orders (purchases, sales, cancellations) and post-sale messaging                   | 20      | 60 %         | lists + detail in v0.1        |
-| 10  | Questions & answers with regex moderation                                          | 8       | 24 %         | ✅ done (v0.2)                |
-| 11  | Notifications: in-app over SSE + React Email templates                             | 12      | 36 %         |                               |
-| 12  | Backoffice: users, categories, moderation, settings, simulation tools              | 18      | 54 %         |                               |
-| 13  | MVP QA: Playwright buy/sell journeys, hardening                                    | 16      | 48 %         |                               |
-|     | **MVP total**                                                                      | **274** | **~820 %**   |                               |
+| #   | Part                                                                               | Hours   | Weekly Pro % | Status                                      |
+| --- | ---------------------------------------------------------------------------------- | ------- | ------------ | ------------------------------------------- |
+| 0   | Foundations                                                                        | 30      | 90 %         | ✅ done                                     |
+| 1   | Identity & account: verification, profile, nickname, addresses, seller mode, roles | 16      | 48 %         | partly in v0.1                              |
+| 2   | Catalog: category tree, attributes, variations, seeds                              | 14      | 42 %         | ✅ done (v0.2)                              |
+| 3   | Listings: wizard, images (sharp), states, FeeRule, quick edit                      | 26      | 78 %         |                                             |
+| 4   | Search: Meilisearch + FTS fallback, facets, sort, pagination, autocomplete         | 20      | 60 %         | ✅ done (v0.2)                              |
+| 5   | Home and product page (gallery, installments, delivery estimate, seller box)       | 20      | 60 %         | mostly done (v0.2)                          |
+| 6   | Cart & checkout (multi-seller, packs, stock reservation, idempotency)              | 24      | 72 %         | buy-now checkout in v0.1                    |
+| 7   | Payments: HMAC webhooks, installments, wallet, ledger, delayed release, refund     | 30      | 90 %         | sync test-card charge in v0.1               |
+| 8   | Shipping: postcode zones, FakeCarrier, PDF label, tracking, handling deadline      | 20      | 60 %         | ✅ done (v0.5 A); failed deliveries in v0.6 |
+| 9   | Orders (purchases, sales, cancellations) and post-sale messaging                   | 20      | 60 %         | ✅ done (v0.5 B, E)                         |
+| 10  | Questions & answers with regex moderation                                          | 8       | 24 %         | ✅ done (v0.2)                              |
+| 11  | Notifications: in-app over SSE + React Email templates                             | 12      | 36 %         | in-app done (v0.5 D)                        |
+| 12  | Backoffice: users, categories, moderation, settings, simulation tools              | 18      | 54 %         |                                             |
+| 13  | MVP QA: Playwright buy/sell journeys, hardening                                    | 16      | 48 %         |                                             |
+|     | **MVP total**                                                                      | **274** | **~820 %**   |                                             |
 
 ### Keeping usage down
 
@@ -159,7 +159,6 @@ Known limitations added in v0.3:
   reserved units back on top of it.
 - A listing that sells its last unit stays active with no stock (no automatic "paused: out of
   stock" yet).
-- The sale fee is shown to the seller but not yet charged: the wallet and ledger come in v0.4.
 - Uploaded pictures that never end up on a listing stay on disk (no clean-up job yet).
 - The web edits price and stock only; title, description, characteristics and pictures can be
   changed through the API (`PATCH /listings/:id`) but not yet from "Publicaciones".
@@ -289,8 +288,7 @@ Known limitations added in v0.3:
     the PSP. Installments with interest are not simulated.
   - Web: a **Cuotas** selector, and after `CONT` a "Estamos procesando tu pago" panel that
     polls the purchase and moves on by itself (paid → confirmation; rejected → retry).
-  - Not yet: the fake PSP keeps its payments in memory, so restarting it while a payment is
-    pending leaves that purchase in `payment_pending` (and its stock reserved).
+  - The fake PSP lost its payments on restart until v0.5 C.
 - ✅ D. Seller wallet and full refund (ADR 0007):
   - New `wallet` module and schema: an append-only double-entry ledger. A paid order books
     `psp_clearing` +total = `seller:<id>:pending` (items − fee) + `platform:fees` +
@@ -309,8 +307,7 @@ Known limitations added in v0.3:
     idempotency key derived from it, so double clicks and retries refund once.
   - Web: fee and "Recibes" on the sale, **Cancelar venta y devolver el dinero** with a
     confirmation, "Dinero devuelto" status for both sides.
-  - Not yet: releasing money and withdrawals (v0.5), refunds asked by the buyer, partial
-    refunds. Demo sellers start with an empty wallet: buy something to see it move.
+  - Releases, withdrawals and cancellations by the buyer came in v0.5. Demo sellers start with an empty wallet: buy something to see it move.
 - ✅ E. E2E (`e2e/tests/cart.spec.ts`): a guest adds products from two sellers, signs up at
   checkout and keeps the cart, confirms the e-mail, sees one block per seller with the cart's
   total and interest-free installments (both items are Premium), pays with `OTHE` (rejected,
@@ -336,3 +333,118 @@ Known limitations added in v0.3:
   - Tests: unit (missing for free shipping), integration (recommendations, seller filter),
     E2E in `cart.spec.ts` (panel, units, incentive, Esc and focus, recommendation link, "Ir al
     carrito").
+
+## v0.5 — progress
+
+- ✅ A. Shipping and tracking:
+  - New `shipping` module and schema. Ordering opens one package per pack in the transaction that
+    marks the purchase paid. `ShipmentDto` travels inside each order (`shipment`).
+  - Zones (`shared/site/colombia.ts`): local, regional, national or remote, from the departments
+    of the seller's default address (Bogotá without one) and of the buyer. Rates 9,900 / 12,900 /
+    16,900 / 29,900, free from 79,900 per seller. The zone is stored on the pack when it is placed.
+  - Dates count Colombian business days (weekends and the 18 public holidays): 2 to dispatch, then
+    1 / 2 / 4 / 8 of transit.
+  - Seller: `POST /shipments/:id/label` (PDF, 100 × 150 mm) and `POST /shipments/:id/dispatch`.
+    A late dispatch is only shown, without penalty. Once dispatched, the sale cannot be refunded.
+  - Carrier: the steps are planned at dispatch and recorded by a sweep (every minute, and when the
+    clock advances) with their planned time, so jumping ahead leaves the same tracking.
+    Each step emits `shipping.shipment_updated`; the buyer is emailed on pick-up and delivery.
+  - Addresses choose the department from a list. Packs paid before v0.5 got a package too.
+  - What it left out is in [Pending items](#pending-items).
+- ✅ B. Post-sale statuses and cancellations:
+  - `POST /orders/:id/cancel` `{ reason }` replaces `/refund`: the buyer or the seller, with a
+    reason of their own list, until the package ships. New order status `pending_cancel` while the
+    money is on its way; `OrderDto.cancellation` says who, why and when.
+  - The item leaves its package and goes back on sale before the refund is asked for, so an order
+    is never both shipped and refunded (KI-004). With the PSP down the refund is finished later.
+  - Charges whose answer was lost are looked up at the PSP (`GET /v1/payments/search`) before a
+    purchase expires or is replaced (KI-003). `PurchaseSettlementService` applies every outcome.
+  - `GET /orders?status=` (preparing, shipped, delivered, cancelled) and its filters in **Mis
+    compras** and **Mis ventas**. One badge combines payment, package and cancellation.
+  - E-mails: "No despaches: cancelaron la compra…" to the seller.
+  - What it left out is in [Pending items](#pending-items).
+- ✅ C. The seller's money:
+  - Release: a delivery notes when each of its sales is due (`wallet.releases`, 3 days later,
+    `MONEY_RELEASE_DAYS`); a sweep books `pending` → `available` with what the ledger still owes.
+    **Mi dinero** shows the dates to come.
+  - Withdrawals: `PUT /wallet/bank-account` (invented banks; the API only shows the last four
+    digits) and `POST /wallet/withdrawals` `{ amount }` with an Idempotency-Key. The money leaves
+    the balance first and the fake PSP pays it (`POST /v1/payouts`); a rejection (accounts ending
+    in `0000`) puts it back, and no answer is retried every minute. E-mails for both results.
+  - Free shipping is paid by the seller (from block A): the rate of the zone, split across the
+    pack's orders, fixed on the order and taken out of what they earn. Told when publishing, in
+    **Publicaciones**, on the sale and in **Mi dinero**. Orders placed before keep no charge.
+  - Sales nobody dispatches (from block B) are cancelled 3 business days after their deadline,
+    with the money back and an e-mail to each side (`cancellation.by`: `system`).
+  - The fake PSP keeps its payments in `.tools/fake-psp.json` (from v0.4), so a restart no longer
+    loses pending payments nor makes old ones impossible to refund.
+- ✅ D. In-app notifications:
+  - New `notifications` module and schema. It only listens: sales, confirmed purchases,
+    rejected pending payments, the package leaving and arriving, cancellations (to whoever did
+    not cancel; to both when the site cancels), refunds, questions and answers, released money
+    and withdrawals. One row per event and user with a type, its params and a link; the web
+    writes the text from its dictionary, so the API keeps no copy in any language.
+  - API: `GET /notifications` (newest first, by pages, with the unread count),
+    `GET /notifications/unread`, `POST /notifications/read` `{ ids }` (only one's own),
+    `POST /notifications/read-all`, and `GET /notifications/stream` (server-sent events with the
+    unread count). Writers call `pg_notify` in their transaction, so open pages hear a change
+    once it is committed, from any API process.
+  - Released money emits `wallet.money_released` and e-mails the seller ("Ya puedes usar…").
+  - Web: a bell in the header with the live count and the latest 8, and **Notificaciones** in Mi
+    cuenta with "Ver más" and "Marcar todas como leídas". Opening one marks it read.
+  - Demo seed: each seller and the demo buyer start with a few question notifications.
+  - What it left out is in [Pending items](#pending-items).
+- ✅ E. Messages after the sale:
+  - New `messaging` module and schema. The pack is the conversation: its buyer and seller write
+    to each other once it is paid (409 `pack_not_paid` before), anyone else gets 404.
+    `GET /packs/:id/messages` (reading marks the other side's messages as read) and
+    `POST /packs/:id/messages` `{ text }` (1 to 1000 characters, verified e-mail).
+  - Contact details (phones, e-mails, links, social networks) are replaced with `***` instead
+    of refusing the message, and the message says so.
+  - `messaging.message_sent`: a `message_received` notification and an e-mail ("Tienes un
+    mensaje sobre…") to the other side, linking to the conversation.
+  - Web: **Mensajes** on the purchase and sale pages, with "Leído" on one's own messages. New
+    messages appear by themselves: the bell's live stream tells the page to reload them.
+  - Ordering exposes `PackReader` (who bought and sold a pack, and whether it was paid).
+  - What it left out is in [Pending items](#pending-items).
+- ✅ F. E2E of the whole journey:
+  - `journey.spec.ts`, in two browsers: the buyer pays, the seller's bell goes up by itself and
+    leads to the sale, they exchange messages (a phone shows as `***`), the seller prints the
+    label and dispatches, the clock moves 10 days, the buyer sees "Entregado", the money is
+    released and the seller adds a bank account and withdraws everything.
+  - It moves the shared simulated clock, so it runs in its own Playwright project (`journey`),
+    after the others, and puts the clock back. Run it alone with `--project journey --no-deps`.
+  - `cancellation.spec.ts`: the buyer cancels before dispatch; the seller opens the
+    `sale_cancelled` notification and sees "Venta cancelada" in **Mi dinero**.
+  - Closes the browser gaps TC-SHP-016, TC-WAL-011, TC-WAL-023, TC-NOT-015 and TC-MSG-007.
+    Notifications carry `data-link`, so tests pick the one of their own order.
+  - What it left out is in [Pending items](#pending-items).
+
+## Pending items
+
+The single list of what finished blocks left out, with where each thing goes. A block that
+leaves something out adds it here; the one that closes it takes it off.
+
+| Pending                                                                                                                                  | From            | Goes to                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ----------------------- |
+| A rejected withdrawal in the browser (TC-WAL-024; the API test covers it)                                                                | v0.5 F          | v0.6                    |
+| E2E leave dated-ahead movements in the local database (the journey moves the shared clock); a per-package simulation tool would avoid it | v0.5 F          | v0.6 (simulation tools) |
+| Unread messages shown in **Mis compras** and **Mis ventas** (today: the bell and the e-mail)                                             | v0.5 E          | v0.6                    |
+| Demo conversations in the seed (it creates no purchases yet)                                                                             | v0.5 E          | v0.6 (simulation tools) |
+| Moderating messages from the back office (reports, blocking)                                                                             | v0.5 E          | After the MVP           |
+| A reminder to dispatch before the deadline (today only the cancellation is told)                                                         | v0.5 D          | v0.6                    |
+| E-mails as React Email templates (today HTML strings in `shared/i18n/emails.ts`)                                                         | v0.5 D          | v0.6 (hardening)        |
+| Notification preferences (turn a kind of e-mail or notification off)                                                                     | v0.5 D          | After the MVP           |
+| Delivery estimate on the product page                                                                                                    | v0.5 A          | v0.6                    |
+| The checkout summary is quoted to the default address and corrected after choosing another one, before paying                            | v0.5 A          | v0.6                    |
+| Failed deliveries: the package comes back to the seller and the buyer is refunded                                                        | v0.5 A          | v0.6                    |
+| A listing that sells its last unit stays active instead of pausing                                                                       | v0.3            | v0.6                    |
+| Edit title, description, characteristics and pictures from **Publicaciones** (the API already can)                                       | v0.3            | v0.6                    |
+| A stock edit racing with a rejected payment can end with extra units                                                                     | v0.3            | v0.6 (hardening)        |
+| The limit of 5 open questions can be exceeded by one with simultaneous questions                                                         | v0.2            | v0.6 (hardening)        |
+| Clean-up of guest carts and of uploaded pictures that no listing uses                                                                    | v0.3, v0.4      | v0.6 (hardening)        |
+| Buttons to move the simulated clock from the site (today: the API docs)                                                                  | v0.5 A, C       | v0.6 (back office)      |
+| Sessions and links expire in real time, not simulated                                                                                    | v0.1            | No plan to change       |
+| Returns after shipping, claims, partial refunds; money held while a claim is open                                                        | v0.4, v0.5 A, B | After the MVP           |
+| Cancellations and late dispatches affect the seller's reputation                                                                         | v0.5 A, B       | After the MVP           |
+| Shipping by weight and size; the marketplace sharing the cost of free shipping                                                           | v0.5 A, C       | After the MVP           |

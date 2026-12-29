@@ -30,11 +30,12 @@ Browser ──▶ apps/web (Next.js :3000) ──/api/* rewrite──▶ apps/ap
 | `catalog`           | category tree, attributes                              | 2                    |
 | `listings`          | items, variations, pictures, fees, inventory           | 3                    |
 | `search`            | Meilisearch projection, facets, autocomplete           | 4                    |
-| `cart` / `ordering` | cart, checkout, packs, orders, messaging               | 6, 9                 |
+| `cart` / `ordering` | cart, checkout, packs, orders                          | 6, 9                 |
 | `payments`          | charges, pending payments, webhooks, refunds (PSP)     | 7                    |
 | `wallet`            | seller money: double-entry ledger, balances (ADR 0007) | 7                    |
-| `shipping`          | quotes, fake carrier, tracking                         | 8                    |
+| `shipping`          | zones, packages, PDF label, simulated carrier          | 8                    |
 | `qa`                | questions and answers                                  | 10                   |
+| `messaging`         | buyer–seller messages per pack, masked contact details | 9                    |
 | `notifications`     | in-app (SSE) and email                                 | 11                   |
 | `backoffice`        | moderation, settings, simulation controls              | 12                   |
 
@@ -63,6 +64,9 @@ pg-boss queue per handler ──▶ EventBus.deliver: insert processed_events(ha
 - Each handler has its own queue with retries and backoff, so a failing handler retries alone.
 - `RUN_WORKERS=false` lets an API process skip consuming (to split web and worker processes later).
 - pg-boss also schedules cron jobs (stock reservation expiry, fund release, carrier simulation).
+- Live updates to open pages: a handler calls `pg_notify` in its transaction; one `LISTEN`
+  connection per API process forwards it to server-sent event streams (the notification bell).
+  PostgreSQL delivers it only on commit, to every process.
 
 ## Simulated clock
 
@@ -92,7 +96,7 @@ Better Auth with email + password and database sessions (httpOnly cookie), mount
 | Service      | Implementation                                                                                                                                                                                                                     |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Payments     | `apps/fake-psp` (separate process): preferences with Idempotency-Key, hosted checkout, test cardholders (APRO/CONT/OTHE/FUND/SECU/EXPI), installments, refunds, HMAC-SHA256 signed webhooks with retries and deliberate duplicates |
-| Shipping     | `FakeCarrier` adapter: zone/weight quotes, PDF labels, job-driven tracking                                                                                                                                                         |
+| Shipping     | `shipping` module: rates by zone between departments, PDF label drawn locally (`pdfkit`, `bwip-js`), carrier steps planned at dispatch and recorded by a pg-boss sweep as the simulated clock passes them                          |
 | Email        | `Mailer` port → SMTP to Mailpit (`MAIL_TRANSPORT=memory` in tests)                                                                                                                                                                 |
 | Search       | Meilisearch behind a `SearchIndex` port; PostgreSQL FTS fallback adapter                                                                                                                                                           |
 | File storage | `ObjectStorage` port → local `storage/` folder; images processed with sharp                                                                                                                                                        |

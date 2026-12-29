@@ -17,6 +17,10 @@ const server = buildServer({
   },
   // 0 or less: CONT payments stay pending until resolved by hand on the PSP's page.
   pendingResolveMs: pendingSeconds > 0 ? pendingSeconds * 1000 : null,
+  // Local data, ignored by git: payments survive a restart, so they can still be refunded.
+  stateFile:
+    process.env.FAKE_PSP_STATE_FILE ??
+    fileURLToPath(new URL('../../../.tools/fake-psp.json', import.meta.url)),
 });
 
 await server.listen({ port, host: '127.0.0.1' });

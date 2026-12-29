@@ -1,5 +1,6 @@
 import type { OrderListDto, OrderStatus } from '@mr/contracts';
 import Link from 'next/link';
+import { ShipmentBadge } from '@/components/account/shipment-card';
 import { Badge } from '@/components/ui/badge';
 import { fill, getDictionary } from '@/i18n';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -8,6 +9,7 @@ const t = getDictionary().account;
 
 const VARIANT: Record<OrderStatus, 'success' | 'warning' | 'danger' | 'default'> = {
   paid: 'success',
+  pending_cancel: 'warning',
   pending_payment: 'warning',
   payment_rejected: 'danger',
   cancelled: 'default',
@@ -21,15 +23,20 @@ export function OrderStatusBadge({ status }: { status: OrderStatus }) {
 export function OrderList({
   orders,
   role,
+  filtered,
 }: {
   orders: OrderListDto['items'];
   role: 'buyer' | 'seller';
+  /** Whether a filter is on: an empty list then means "none like that". */
+  filtered?: boolean;
 }) {
   if (orders.length === 0) {
     return (
       <div className="rounded-xl bg-card p-8 text-center shadow-sm">
-        <p className="font-medium">{role === 'buyer' ? t.emptyBuyer : t.emptySeller}</p>
-        {role === 'buyer' && (
+        <p className="font-medium">
+          {filtered ? t.filters.empty : role === 'buyer' ? t.emptyBuyer : t.emptySeller}
+        </p>
+        {role === 'buyer' && !filtered && (
           <Link href="/" className="mt-2 inline-block text-sm text-primary hover:underline">
             {t.startBrowsing}
           </Link>
@@ -66,7 +73,11 @@ export function OrderList({
             </div>
             <div className="space-y-1 text-right">
               <p className="font-medium">{formatMoney(order.total)}</p>
-              <OrderStatusBadge status={order.status} />
+              {order.shipment ? (
+                <ShipmentBadge shipment={order.shipment} role={role} />
+              ) : (
+                <OrderStatusBadge status={order.status} />
+              )}
             </div>
           </Link>
         </li>

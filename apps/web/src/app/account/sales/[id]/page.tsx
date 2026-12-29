@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { OrderDetail } from '@/components/account/order-detail';
+import { OrderMessages } from '@/components/account/order-messages';
 import { getDictionary } from '@/i18n';
 import { apiFetch } from '@/lib/api';
 
@@ -26,6 +27,7 @@ export default async function SalePage({
         {t.backToSales}
       </Link>
       <OrderDetail order={result.data} role="seller" justPaid={paid === '1'} />
+      <OrderMessages order={result.data} role="seller" />
     </div>
   );
 }

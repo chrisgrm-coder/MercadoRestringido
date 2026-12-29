@@ -19,7 +19,17 @@ export default defineConfig({
     baseURL: 'http://localhost:3000',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /journey\.spec\.ts/ },
+    // Moves the simulated clock, which every other spec shares: it runs alone, after them, and
+    // puts the clock back when it ends.
+    {
+      name: 'journey',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: /journey\.spec\.ts/,
+      dependencies: ['chromium'],
+    },
+  ],
   webServer: [
     {
       command: 'pnpm --filter @mr/api start',

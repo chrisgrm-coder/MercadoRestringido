@@ -162,6 +162,8 @@ describe('fees and category attributes (public)', () => {
           installments: { count: 3, amount: { amount: '3333400', currency: 'COP' } },
         },
       ]);
+      // It ships for free, so the seller is told what that may cost them.
+      expect(res.json().sellerShipping).toEqual({ min: cop(9_900), max: cop(29_900) });
     },
   );
 
@@ -180,6 +182,7 @@ describe('fees and category attributes (public)', () => {
         '/api/v1/listing-types?categoryId=sl-shoes&price=5000000',
       );
       expect(cheap.json().items[0]).toMatchObject({ fixedFee: cop(2_900), fee: cop(7_900) });
+      expect(cheap.json().sellerShipping).toBeNull();
 
       const root = await call(null, 'GET', '/api/v1/listing-types?categoryId=sl-root&price=100');
       expect(root.json().code).toBe('category_not_leaf');

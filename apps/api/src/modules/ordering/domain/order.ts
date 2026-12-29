@@ -1,4 +1,5 @@
 import type { Money } from '@mr/money';
+import type { ShippingZone } from '../../../shared/site/colombia.js';
 import { shippingFor } from '../../../shared/site/shipping.js';
 
 export type OrderStatus = 'pending_payment' | 'payment_rejected' | 'paid' | 'cancelled';
@@ -9,11 +10,11 @@ export interface OrderPricing {
   total: Money;
 }
 
-export function priceOrder(unitPrice: Money, quantity: number): OrderPricing {
+export function priceOrder(unitPrice: Money, quantity: number, zone: ShippingZone): OrderPricing {
   if (!Number.isInteger(quantity) || quantity < 1) {
     throw new RangeError(`Quantity must be a positive integer, got ${quantity}`);
   }
   const subtotal = unitPrice.multiply(quantity);
-  const shipping = shippingFor(subtotal);
+  const shipping = shippingFor(subtotal, zone);
   return { subtotal, shipping, total: subtotal.add(shipping) };
 }

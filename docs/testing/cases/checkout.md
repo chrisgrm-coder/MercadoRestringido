@@ -3,7 +3,9 @@
 Conventions: [`../README.md`](../README.md#conventions). `purchase.int` is
 `apps/api/test/purchase.int.test.ts`, `checkout.int` is `apps/api/test/checkout.int.test.ts`,
 `pending.int` is `apps/api/test/pending-payments.int.test.ts` and `product.int` is
-`apps/api/test/product.int.test.ts`. Helpers (`apps/api/test/helpers.ts`): `buyNow` places a
+`apps/api/test/product.int.test.ts`, `cancellation.int` is
+`apps/api/test/cancellation.int.test.ts` and `recovery.int` is
+`apps/api/test/payment-recovery.int.test.ts`. Helpers (`apps/api/test/helpers.ts`): `buyNow` places a
 "Buy now" purchase (`POST /api/v1/purchases` with `from: 'listing'`), `payPurchase` pays it
 (`POST /api/v1/purchases/:id/payments` with an `Idempotency-Key`), `TEST_ADDRESS` (Bogotá, no
 postal code) and `card(holder)` (card `4509 9535 6623 3704`, `11/30`, `123`). The cardholder
@@ -159,15 +161,15 @@ unpaid purchase expires and gives the stock back. `POST /api/v1/orders` and
 
 ## Ordering domain (unit)
 
-| ID         | Objective                              | Test data → expected                                                             | Priority / type      | Automated by (`apps/api/src/modules/ordering/domain/order.test.ts` ›)         |
-| ---------- | -------------------------------------- | -------------------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------------------------- |
-| TC-ORD-012 | Flat shipping below the free threshold | 2 × COP 19,900 → subtotal 39,800, shipping 9,900, total 49,700                   | P1 · positive · unit | `priceOrder` › `adds the flat shipping fee below the free-shipping threshold` |
-| TC-ORD-013 | Free shipping from the threshold on    | 2 × COP 39,950 = 79,900 → shipping 0, total 79,900                               | P1 · boundary · unit | `priceOrder` › `ships for free from the threshold on`                         |
-| TC-ORD-014 | **Retired** after v0.4                 | The ARS shipping rate was a leftover and was removed: the site only sells in COP | —                    | —                                                                             |
-| TC-ORD-015 | Currencies without rates are refused   | USD → `RangeError`                                                               | P3 · negative · unit | `priceOrder` › `refuses currencies without shipping rates`                    |
-| TC-ORD-016 | Quantity must be positive              | quantity 0 → `RangeError`                                                        | P2 · boundary · unit | `priceOrder` › `rejects non-positive quantities`                              |
-| TC-ORD-017 | **Retired** in v0.4                    | Order payment rules moved to the purchase: see TC-ORD-043                        | —                    | —                                                                             |
-| TC-ORD-018 | **Retired** in v0.4                    | Payment outcome → status moved to the purchase: see TC-ORD-045, TC-ORD-046       | —                    | —                                                                             |
+| ID         | Objective                              | Test data → expected                                                             | Priority / type      | Automated by (`apps/api/src/modules/ordering/domain/order.test.ts` ›)          |
+| ---------- | -------------------------------------- | -------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------ |
+| TC-ORD-012 | Zone shipping below the free threshold | 2 × COP 19,900 → subtotal 39,800, shipping 9,900, total 49,700                   | P1 · positive · unit | `priceOrder` › `adds the zone shipping rate below the free-shipping threshold` |
+| TC-ORD-013 | Free shipping from the threshold on    | 2 × COP 39,950 = 79,900 → shipping 0, total 79,900                               | P1 · boundary · unit | `priceOrder` › `ships for free from the threshold on`                          |
+| TC-ORD-014 | **Retired** after v0.4                 | The ARS shipping rate was a leftover and was removed: the site only sells in COP | —                    | —                                                                              |
+| TC-ORD-015 | Currencies without rates are refused   | USD → `RangeError`                                                               | P3 · negative · unit | `priceOrder` › `refuses currencies without shipping rates`                     |
+| TC-ORD-016 | Quantity must be positive              | quantity 0 → `RangeError`                                                        | P2 · boundary · unit | `priceOrder` › `rejects non-positive quantities`                               |
+| TC-ORD-017 | **Retired** in v0.4                    | Order payment rules moved to the purchase: see TC-ORD-043                        | —                    | —                                                                              |
+| TC-ORD-018 | **Retired** in v0.4                    | Payment outcome → status moved to the purchase: see TC-ORD-045, TC-ORD-046       | —                    | —                                                                              |
 
 Preconditions: none (pure functions). Steps: call the function with the test data.
 
@@ -518,7 +520,8 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
 - **Steps:** 1) Pay purchase A with K. 2) Pay purchase B with K.
 - **Expected:** 409, `code: 'idempotency_key_reused'`; purchase B stays unpaid.
 - **Priority / type:** P1 · negative · integration
-- **Automated by:** Not automated.
+- **Automated by:** `purchase.int` › `checkout` ›
+  `refuses an Idempotency-Key already used for another purchase`
 
 ### TC-ORD-022 · Idempotency-Key length 8–128
 
@@ -538,10 +541,12 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
   charge twice.
 - **Preconditions:** fake PSP stopped (or `FAKE_PSP_URL` pointing nowhere).
 - **Test data:** holder `APRO`, key K.
-- **Steps:** 1) Pay. 2) Start the PSP. 3) Pay again with K.
-- **Expected:** 502 `psp_unavailable`; then one approved payment.
+- **Steps:** 1) Pay. 2) Pay again: the PSP charges but its answer is lost. 3) Start the PSP and
+  pay again, once with K and once with a new key (what the web sends on each click).
+- **Expected:** 502 `psp_unavailable` twice; then one approved payment, the one already charged.
 - **Priority / type:** P1 · negative · integration
-- **Automated by:** Not automated.
+- **Automated by:** `purchase.int` › `checkout` ›
+  `survives an unreachable payment provider and charges once on retry`
 
 ### TC-ORD-024 · Quantity limits 1–50
 
@@ -564,7 +569,8 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
 - **Steps:** 1) Quote. 2) Buy now.
 - **Expected:** 409, `code: 'listing_unavailable'`.
 - **Priority / type:** P1 · negative · integration
-- **Automated by:** Not automated for Buy now (the cart side is TC-CRT-005 and TC-ORD-029).
+- **Automated by:** `purchase.int` › `checkout` ›
+  `does not sell a paused listing through "Buy now"`
 
 ### TC-ORD-026 · Exactly one of `addressId` or `newAddress`
 
@@ -587,7 +593,8 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
 - **Steps:** 1) Place.
 - **Expected:** 404, `code: 'address_not_found'`; no purchase and no reservation.
 - **Priority / type:** P1 · negative · integration (security)
-- **Automated by:** Not automated (the address book's own check is TC-IDN-024).
+- **Automated by:** `purchase.int` › `checkout` ›
+  `does not ship to someone else's saved address`
 
 ### TC-ORD-028 · Buying with a saved address
 
@@ -600,18 +607,131 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
 - **Priority / type:** P2 · positive · integration
 - **Automated by:** Not automated (all tests send `newAddress`).
 
-### TC-PAY-013 · Pending payments survive a PSP restart
+## Cancelling a paid order (v0.5)
 
-- **Module:** `apps/fake-psp` (payments live in memory)
-- **Objective:** A `CONT` payment still settles after the fake PSP restarts.
-- **Preconditions:** a pending payment; restart the fake PSP.
-- **Test data:** none.
-- **Steps:** 1) Restart. 2) Wait `FAKE_PSP_PENDING_SECONDS`.
-- **Expected (design gap):** today the PSP forgets the payment, and the purchase stays
-  `payment_pending` with its stock reserved. Known limitation of v0.4 (`docs/plan.md`); this
-  case documents it until the PSP keeps its state.
-- **Priority / type:** P3 · negative · manual
-- **Automated by:** Not automated.
+Either side can cancel with `POST /api/v1/orders/:id/cancel` until the package ships. While the
+refund is on its way the order is `pending_cancel`, then `refunded`. The money side is in
+[wallet.md](wallet.md) (TC-WAL-002 to TC-WAL-005, TC-WAL-012).
+
+### TC-ORD-052 · The buyer cancels before it ships
+
+- **Module:** ordering `OrderCancellationService`, `OrderPaidNotifier`
+- **Objective:** The buyer gets the money back and the seller is told not to ship.
+- **Preconditions:** a paid order of 1 unit, stock 3 → 2.
+- **Test data:** reason `changed_mind`.
+- **Steps:** 1) The buyer cancels. 2) Both read the order. 3) The seller dispatches.
+- **Expected:** 200 `refunded`, no shipment, `cancellation` `{ by: 'buyer', reason }` for both;
+  history pending_payment → paid → pending_cancel → refunded; stock 3; 409
+  `shipment_cancelled`; "No despaches: cancelaron…" to the seller, "Te devolvimos el dinero…"
+  to the buyer.
+- **Priority / type:** P1 · positive · integration
+- **Automated by:** `cancellation.int` › `cancelling a paid order` ›
+  `lets the buyer cancel before it ships, gives the money back and warns the seller`
+
+### TC-ORD-053 · Reasons belong to each side, and orders to their people
+
+- **Module:** ordering `OrderCancellationService`
+- **Objective:** A cancellation says why, and strangers cannot cancel.
+- **Preconditions:** a paid order.
+- **Test data:** a stranger; buyer with `no_stock`; seller with `changed_mind`; an unknown reason.
+- **Steps:** 1) Each one cancels.
+- **Expected:** 404 `order_not_found`; 422 `invalid_cancel_reason` twice; 422; still `paid`.
+- **Priority / type:** P1 · negative · integration (security)
+- **Automated by:** `cancellation.int` › `cancelling a paid order` ›
+  `asks each side for one of its own reasons, and hides the order from others`
+
+### TC-ORD-054 · An order is shipped or refunded, never both
+
+- **Module:** ordering `OrderCancellationService`, shipping `removeOrder` / `dispatch` (row lock)
+- **Objective:** Cancelling and dispatching at once has a single winner (KI-004).
+- **Preconditions:** a paid order with its label printed, six times.
+- **Test data:** both requests in parallel.
+- **Steps:** 1) Send both. 2) Read the order.
+- **Expected:** one 200 and one 409: shipped and `paid` (`order_already_shipped`), or `refunded`
+  and not shipped (`shipment_cancelled`).
+- **Priority / type:** P1 · regression · integration (concurrency)
+- **Automated by:** `cancellation.int` › `cancelling a paid order` ›
+  `never both ships and refunds an order, whoever is faster`
+
+### TC-ORD-055 · Lists filtered by where the orders are
+
+- **Module:** ordering `GET /api/v1/orders?role=&status=`
+- **Objective:** Payment, package and cancellation read as one status.
+- **Preconditions:** a buyer with one order in each state and an unpaid one.
+- **Test data:** `preparing`, `shipped`, `delivered`, `cancelled`, none.
+- **Steps:** 1) List with each filter, as buyer and as seller.
+- **Expected:** one order each, without mixing; without a filter all five, the unpaid included;
+  the buyer has no sales.
+- **Priority / type:** P2 · positive · integration
+- **Automated by:** `cancellation.int` › `order lists by status` ›
+  `filters purchases and sales by where they are`
+
+### TC-ORD-056 · Sales nobody dispatches are cancelled
+
+- **Module:** ordering `OrderCancellationService.cancelNotDispatched`, shipping `givenUpOrders`
+- **Objective:** The buyer's money is never stuck with a seller who does not ship.
+- **Preconditions:** three paid orders: 20 days past the deadline, 1 day past it, and one
+  dispatched.
+- **Test data:** two sweeps at once.
+- **Steps:** 1) Sweep. 2) Read the orders.
+- **Expected:** only the first is `refunded`, once, with `cancellation`
+  `{ by: 'system', reason: 'not_dispatched' }`; its stock is back; each side gets its e-mail.
+- **Priority / type:** P1 · positive · integration
+- **Automated by:** `cancellation.int` › `sales nobody dispatches` ›
+  `are cancelled long after their deadline, with the money back`
+
+## Charges whose answer was lost (v0.5)
+
+### TC-PAY-014 · Found at the PSP: paid, not expired
+
+- **Module:** payments `recoverCharge`, ordering `PurchaseSettlementService.recover`,
+  `PurchaseExpiryService`
+- **Objective:** Nobody pays for a purchase that expires (KI-003).
+- **Preconditions:** the PSP charges but its answer is lost (502); the reservation is over.
+- **Test data:** sweeps with the PSP down, then two at once with it up.
+- **Steps:** 1) Pay. 2) Sweep while it is down. 3) Sweep when it is back.
+- **Expected:** still `pending_payment` while down; then `paid`, one approved payment, one
+  shipment, one unit sold.
+- **Priority / type:** P1 · regression · integration
+- **Automated by:** `recovery.int` › `a charge whose answer was lost` ›
+  `is found at the provider: the purchase is paid instead of expiring`
+
+### TC-PAY-015 · Never received: expires when its time is over
+
+- **Module:** same as TC-PAY-014
+- **Objective:** A charge that never happened does not hold the stock for ever.
+- **Preconditions:** the PSP is down when paying.
+- **Test data:** a sweep before and one after the deadline, with the PSP up.
+- **Steps:** 1) Pay. 2) Sweep. 3) End the reservation and sweep.
+- **Expected:** 502; still open to retry; then `expired`, stock back, payment `rejected`
+  (`not_received`).
+- **Priority / type:** P1 · negative · integration
+- **Automated by:** `recovery.int` › `a charge whose answer was lost` ›
+  `expires the purchase once the provider confirms it never got the charge`
+
+### TC-PAY-016 · Starting the checkout over does not charge again
+
+- **Module:** ordering `PurchaseService.place`
+- **Objective:** A buyer who did not see the answer and starts again is not charged twice.
+- **Preconditions:** a cart purchase and a "Buy now" whose charges went through unanswered.
+- **Test data:** placing each of them again.
+- **Steps:** 1) Place from the cart. 2) Buy the same listing now.
+- **Expected:** 409 `order_already_paid` both times; the first purchases are `paid`; stock 5 → 3.
+- **Priority / type:** P1 · regression · integration
+- **Automated by:** `recovery.int` › `a charge whose answer was lost` ›
+  `is not charged again when the buyer starts the checkout over`
+
+### TC-PAY-013 · Payments survive a PSP restart
+
+- **Module:** `apps/fake-psp` (`stateFile`)
+- **Objective:** After a restart, charges can be refunded, replayed and settled.
+- **Preconditions:** an `APRO` and a `CONT` payment; the fake PSP restarts with its state file.
+- **Test data:** the same idempotency key; a full refund.
+- **Steps:** 1) Replay the charge. 2) Refund it. 3) Wait for the pending one.
+- **Expected:** the same payment id; 201; the pending payment ends `approved`.
+- **Priority / type:** P2 · regression · unit
+- **Automated by:** `server.test.ts` › `restarting with a state file` ›
+  `remembers payments, can refund them and settles the pending ones`
 
 ## Fake PSP (`TC-PSP`)
 
@@ -631,6 +751,8 @@ Preconditions: none (pure functions). Steps: call the function with the test dat
 | TC-PSP-012 | Partial refunds, never more than paid        | `1999900` paid (minor units): refund `999900` → still approved; `1000001` → 409; `1000000` → `refunded`         | P1 · boundary · unit   | `server.test.ts` › `POST /v1/payments/:id/refunds` › `refunds in parts, never more than was paid, and marks a full refund`    |
 | TC-PSP-013 | A repeated refund key replays                | same key twice → 200, same id, refunded once                                                                    | P1 · regression · unit | `server.test.ts` › `POST /v1/payments/:id/refunds` › `replays a repeated key instead of refunding twice`                      |
 | TC-PSP-014 | Only approved payments can be refunded       | rejected payment → 409                                                                                          | P2 · negative · unit   | `server.test.ts` › `POST /v1/payments/:id/refunds` › `refuses payments that were not approved`                                |
+| TC-PSP-015 | Payments found by reference                  | `search?externalReference=` → its payments; unknown → none; missing → 400                                       | P2 · positive · unit   | `server.test.ts` › `POST /v1/payments` › `finds the payments of a reference`                                                  |
+| TC-PSP-016 | Payouts to a bank account                    | same key twice → one payout; account ending in 0000 → `rejected`; short account → 400                           | P1 · positive · unit   | `server.test.ts` › `POST /v1/payouts` › `pays once per key and refuses accounts ending in 0000`                               |
 
 Preconditions: none (`buildServer` with Fastify `inject`, or the pure `outcomeFor`). The webhook
 cases start a local Fastify receiver on a random port.

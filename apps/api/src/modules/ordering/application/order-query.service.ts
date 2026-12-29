@@ -1,17 +1,27 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type {
+  CancellationReason,
+  CancelledBy,
   OrderDto,
+  OrderFilter,
   OrderListDto,
   OrderStatus,
   PurchaseDto,
   PurchaseStatus,
+  ShipmentDto,
 } from '@mr/contracts';
-import type { Order, OrderStatusHistory } from '@mr/db';
+import type { Order, OrderStatusHistory, Prisma } from '@mr/db';
 import { Money, isCurrencyCode } from '@mr/money';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
+import type { ShippingZone } from '../../../shared/site/colombia.js';
+import { deliveryEstimate } from '../../../shared/site/shipping.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { IdentityReader } from '../../identity/index.js';
+import { ShipmentService } from '../../shipping/index.js';
 import { installmentOptions } from '../domain/purchase.js';
+
+/** Latest orders shown; there is no paging yet. */
+const LIST_LIMIT = 100;
 
 type OrderRow = Order & { history?: OrderStatusHistory[] };
 
@@ -21,27 +31,54 @@ export class OrderQueryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly identity: IdentityReader,
+    private readonly shipments: ShipmentService,
   ) {}
 
-  async list(userId: string, role: 'buyer' | 'seller'): Promise<OrderListDto> {
+  async list(
+    userId: string,
+    role: 'buyer' | 'seller',
+    filter?: OrderFilter,
+  ): Promise<OrderListDto> {
     const rows = await this.prisma.client.order.findMany({
-      where: role === 'buyer' ? { buyerId: userId } : { sellerId: userId },
+      where: {
+        ...(role === 'buyer' ? { buyerId: userId } : { sellerId: userId }),
+        ...(filter ? await this.whereFilter(userId, role, filter) : {}),
+      },
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      take: LIST_LIMIT,
     });
     const profiles = await this.identity.publicProfiles(
       rows.flatMap((r) => [r.buyerId, r.sellerId]),
     );
+    const shipments = await this.shipments.byPack(rows.map((r) => r.packId));
     return {
       items: rows.map((row) => {
         const {
           history: _history,
           shippingAddress: _address,
           ...summary
-        } = toDto(row, profiles, userId);
+        } = toDto(row, profiles, shipments.get(row.packId), userId);
         return summary;
       }),
     };
+  }
+
+  /** A package's status applies to its orders, except the ones cancelled out of it. */
+  private async whereFilter(
+    userId: string,
+    role: 'buyer' | 'seller',
+    filter: OrderFilter,
+  ): Promise<Prisma.OrderWhereInput> {
+    if (filter === 'cancelled') {
+      return { status: { in: ['cancelled', 'pending_cancel', 'refunded'] } };
+    }
+    const packIds = await this.shipments.recentPacks(
+      userId,
+      role,
+      filter === 'preparing' ? ['handling', 'ready_to_ship'] : [filter],
+      LIST_LIMIT,
+    );
+    return { status: 'paid', packId: { in: packIds } };
   }
 
   async get(userId: string, orderId: string): Promise<OrderDto> {
@@ -51,7 +88,8 @@ export class OrderQueryService {
     });
     if (!row) throw orderNotFound();
     const profiles = await this.identity.publicProfiles([row.buyerId, row.sellerId]);
-    return toDto(row, profiles, userId);
+    const shipments = await this.shipments.byPack([row.packId]);
+    return toDto(row, profiles, shipments.get(row.packId), userId);
   }
 
   getPurchase(buyerId: string, purchaseId: string): Promise<PurchaseDto> {
@@ -92,6 +130,10 @@ export async function loadPurchase(
       subtotal: money(pack.subtotalMinor, pack.currency),
       shipping: money(pack.shippingMinor, pack.currency),
       total: money(pack.totalMinor, pack.currency),
+      estimatedDelivery: deliveryEstimate(
+        row.createdAt,
+        pack.shippingZone as ShippingZone,
+      ).toISOString(),
       orders: pack.orders.map((order) => ({
         id: order.id,
         status: order.status as OrderStatus,
@@ -132,6 +174,7 @@ function money(minor: bigint, currency: string) {
 function toDto(
   row: OrderRow,
   profiles: Map<string, { id: string; nickname: string }>,
+  shipment: ShipmentDto | undefined,
   viewerId: string,
 ): OrderDto {
   const profile = (id: string) => profiles.get(id) ?? { id, nickname: 'USER' };
@@ -148,14 +191,25 @@ function toDto(
     unitPrice: money(row.unitPriceMinor, row.currency),
     shipping: money(row.shippingMinor, row.currency),
     total: money(row.totalMinor, row.currency),
-    // The fee is between the seller and the marketplace.
+    // The fee and free shipping are between the seller and the marketplace.
     saleFee: viewerId === row.sellerId ? money(row.saleFeeMinor, row.currency) : null,
+    sellerShipping: viewerId === row.sellerId ? money(row.sellerShippingMinor, row.currency) : null,
     shippingAddress: row.shippingAddress as OrderDto['shippingAddress'],
+    // A cancelled order is out of its package, which may go on with the others.
+    shipment: row.status === 'paid' ? (shipment ?? null) : null,
     buyer: profile(row.buyerId),
     seller: profile(row.sellerId),
     createdAt: row.createdAt.toISOString(),
     paidAt: row.paidAt?.toISOString() ?? null,
     refundedAt: row.refundedAt?.toISOString() ?? null,
+    cancellation:
+      row.cancelledBy && row.cancelledAt
+        ? {
+            by: row.cancelledBy as CancelledBy,
+            reason: row.cancelReason as CancellationReason | null,
+            at: row.cancelledAt.toISOString(),
+          }
+        : null,
     history: (row.history ?? []).map((h) => ({
       status: h.status as OrderStatus,
       note: h.note,

@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import type { WalletMovementDto } from '@mr/contracts';
 import type { Tx } from '../../../shared/events/domain-event.js';
 import { Clock } from '../../../shared/clock/clock.js';
-import { assertBalanced, type LedgerLine } from '../domain/ledger.js';
+import { assertBalanced, type LedgerLine, owedFrom } from '../domain/ledger.js';
 
 export interface PostTransaction {
-  type: 'sale' | 'refund';
-  /** What caused it (the order id). One transaction per type and reference. */
+  type: WalletMovementDto['type'];
+  /** What caused it (the order or withdrawal id). One transaction per type and reference. */
   reference: string;
   description: string;
   lines: LedgerLine[];
@@ -47,5 +48,14 @@ export class LedgerService {
       },
     });
     return true;
+  }
+
+  /** What is owed to a seller on one of their accounts, in minor units. */
+  async balance(tx: Tx, account: string, currency: string): Promise<bigint> {
+    const { _sum } = await tx.ledgerEntry.aggregate({
+      where: { account, currency },
+      _sum: { amountMinor: true },
+    });
+    return owedFrom(_sum.amountMinor ?? 0n);
   }
 }

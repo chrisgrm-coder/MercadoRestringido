@@ -25,6 +25,16 @@ export function formatDay(iso: string): string {
   return new Intl.DateTimeFormat(LOCALE, { dateStyle: 'long' }).format(new Date(iso));
 }
 
+/** A nearby day, e.g. "jueves, 17 de diciembre", as it is in Colombia wherever this runs. */
+export function formatWeekday(iso: string): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'America/Bogota',
+  }).format(new Date(iso));
+}
+
 /** Keeps `next` redirects on this site (no open redirects to other origins). */
 export function safeNext(next: string | null | undefined, fallback = '/'): string {
   if (!next || !next.startsWith('/') || next.startsWith('//')) return fallback;

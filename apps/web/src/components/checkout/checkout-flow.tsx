@@ -10,7 +10,6 @@ import {
 } from '@mr/contracts';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { AddressFields } from '@/components/account/address-fields';
 import { VerifyEmailCard } from '@/components/auth/verify-email-card';
@@ -26,7 +25,8 @@ import {
   type Placement,
   summaryFromPurchase,
 } from '@/lib/checkout';
-import { formatMoney, formatTime } from '@/lib/format';
+import { formatMoney, formatTime, formatWeekday } from '@/lib/format';
+import { shippingLabel } from '@/lib/shipment';
 import { useKeptValues } from '@/lib/use-kept-values';
 
 type Step = 'address' | 'payment';
@@ -189,7 +189,6 @@ function AddressStep({
 }
 
 function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver: string }) {
-  const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
   const [expired, setExpired] = useState(false);
@@ -207,8 +206,7 @@ function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver
         if (stopped) return;
         if (current.status === 'paid') {
           stopped = true;
-          router.push(paidHref(purchase));
-          router.refresh();
+          window.location.assign(paidHref(purchase)); // the header cart count changes too
         } else if (current.status === 'payment_rejected') {
           stopped = true;
           setWaiting(false);
@@ -228,7 +226,7 @@ function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver
       stopped = true;
       clearInterval(timer);
     };
-  }, [waiting, purchase, router]);
+  }, [waiting, purchase]);
 
   async function submit(formData: FormData) {
     setMessage(null);
@@ -247,14 +245,14 @@ function PaymentStep({ purchase, startOver }: { purchase: PurchaseDto; startOver
     try {
       // A new key per attempt: a double click or a network retry of *this* attempt is
       // deduplicated by the API, while a deliberate retry after a rejection is a new charge.
+      // If the provider never answered, the API resumes that attempt whatever the key.
       const result = await postJson<PaymentResultDto>(
         `/api/v1/purchases/${purchase.id}/payments`,
         parsed.data,
         { 'idempotency-key': crypto.randomUUID() },
       );
       if (result.status === 'approved') {
-        router.push(paidHref(purchase));
-        router.refresh();
+        window.location.assign(paidHref(purchase));
         return;
       }
       keepCard();
@@ -436,11 +434,18 @@ function OrderSummary({ summary }: { summary: CheckoutSummary }) {
                 </div>
               </div>
             ))}
+            {pack.estimatedDelivery && (
+              <p className="text-success" data-testid="checkout-arrival">
+                {fill(t.summary.arrives, { day: formatWeekday(pack.estimatedDelivery) })}
+              </p>
+            )}
           </div>
         ))}
         <dl className="space-y-2 border-t pt-4">
           <Row label={t.summary.products}>{formatMoney(summary.subtotal)}</Row>
-          <Row label={t.summary.shipping}>
+          <Row
+            label={<span data-testid="shipping-label">{shippingLabel(summary.shippingTo)}</span>}
+          >
             {summary.shipping.amount === '0' ? (
               <span className="text-success">{t.summary.free}</span>
             ) : (
@@ -451,6 +456,9 @@ function OrderSummary({ summary }: { summary: CheckoutSummary }) {
             <strong data-testid="checkout-total">{formatMoney(summary.total)}</strong>
           </Row>
         </dl>
+        {summary.shippingTo.estimated && (
+          <p className="text-xs text-muted-foreground">{t.summary.estimatedNote}</p>
+        )}
       </CardContent>
     </Card>
   );

@@ -1,11 +1,12 @@
 import type { OrderDto } from '@mr/contracts';
 import Link from 'next/link';
+import { CancelOrder } from '@/components/account/cancel-order';
 import { OrderStatusBadge } from '@/components/account/order-list';
-import { RefundSale } from '@/components/account/refund-sale';
+import { ShipmentCard } from '@/components/account/shipment-card';
 import { Alert } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { fill, getDictionary } from '@/i18n';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatMoney, formatWeekday } from '@/lib/format';
 
 const t = getDictionary().account;
 const d = t.detail;
@@ -26,14 +27,27 @@ export function OrderDetail({
 }) {
   const address = order.shippingAddress;
   const subtotal = subtotalOf(order);
-  const fee = role === 'seller' ? order.saleFee : null;
+  const fee = role === 'seller' && !order.cancellation ? order.saleFee : null;
+  const sellerShipping = order.sellerShipping?.amount ?? '0';
   return (
     <div className="space-y-4">
-      {order.status === 'refunded' && (
-        <Alert data-testid="order-refunded">
-          {fill(role === 'seller' ? d.refundedNotice : d.refundedBuyer, {
-            amount: formatMoney(order.total),
-          })}
+      {order.cancellation && (
+        <Alert data-testid="order-cancelled">
+          <p>
+            {fill(d.cancelled[role][order.cancellation.by], {
+              day: formatWeekday(order.cancellation.at),
+            })}
+          </p>
+          {order.cancellation.reason && (
+            <p>
+              {fill(d.cancelled.reason, { reason: d.cancel.reasons[order.cancellation.reason] })}
+            </p>
+          )}
+          <p>
+            {fill(d.cancelled[role][order.status === 'refunded' ? 'refunded' : 'refunding'], {
+              amount: formatMoney(order.total),
+            })}
+          </p>
         </Alert>
       )}
       {justPaid && (
@@ -45,10 +59,15 @@ export function OrderDetail({
         <h1 className="text-2xl font-semibold">
           {role === 'buyer' ? d.purchaseTitle : d.saleTitle}
         </h1>
-        <span data-testid="order-status">
-          <OrderStatusBadge status={order.status} />
-        </span>
+        {/* Once paid, the package's own badge says where it is. */}
+        {!order.shipment && (
+          <span data-testid="order-status">
+            <OrderStatusBadge status={order.status} />
+          </span>
+        )}
       </div>
+
+      {order.shipment && <ShipmentCard order={order} shipment={order.shipment} role={role} />}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <Card>
@@ -105,16 +124,28 @@ export function OrderDetail({
                     <dt>{d.saleFee}</dt>
                     <dd>-{formatMoney(fee)}</dd>
                   </div>
+                  {sellerShipping !== '0' && (
+                    <div className="flex justify-between text-muted-foreground">
+                      <dt>{d.sellerShipping}</dt>
+                      <dd>-{formatMoney({ amount: sellerShipping, currency: fee.currency })}</dd>
+                    </div>
+                  )}
                   <div className="flex justify-between font-medium" data-testid="you-receive">
                     <dt>{d.youReceive}</dt>
                     <dd>
                       {formatMoney({
-                        amount: (BigInt(subtotal.amount) - BigInt(fee.amount)).toString(),
+                        amount: (
+                          BigInt(subtotal.amount) -
+                          BigInt(fee.amount) -
+                          BigInt(sellerShipping)
+                        ).toString(),
                         currency: fee.currency,
                       })}
                     </dd>
                   </div>
-                  <p className="pt-1 text-xs text-muted-foreground">{d.shippingNote}</p>
+                  <p className="pt-1 text-xs text-muted-foreground">
+                    {sellerShipping === '0' ? d.shippingNote : d.sellerShippingNote}
+                  </p>
                 </>
               )}
             </dl>
@@ -141,8 +172,8 @@ export function OrderDetail({
           </CardContent>
         </Card>
 
-        {role === 'seller' && order.status === 'paid' && (
-          <RefundSale orderId={order.id} total={order.total} />
+        {order.status === 'paid' && !order.shipment?.dispatchedAt && (
+          <CancelOrder orderId={order.id} total={order.total} role={role} />
         )}
 
         <Card>

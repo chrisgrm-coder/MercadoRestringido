@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Headers,
@@ -12,6 +13,8 @@ import {
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  type CancelOrderInput,
+  CancelOrderSchema,
   type CheckoutQuoteDto,
   type CheckoutQuoteQuery,
   CheckoutQuoteQuerySchema,
@@ -20,7 +23,7 @@ import {
   type OrderListQuery,
   OrderListQuerySchema,
 } from '@mr/contracts';
-import { ApiZodQuery, ZodPipe } from '../../../shared/http/zod.js';
+import { ApiZodBody, ApiZodQuery, ZodPipe } from '../../../shared/http/zod.js';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import {
   type AuthUser,
@@ -28,7 +31,7 @@ import {
   RequireVerifiedEmail,
   SessionGuard,
 } from '../../identity/index.js';
-import { OrderRefundService } from '../application/order-refund.service.js';
+import { OrderCancellationService } from '../application/order-cancellation.service.js';
 import { PurchaseService } from '../application/purchase.service.js';
 import { OrderQueryService } from '../application/order-query.service.js';
 
@@ -40,16 +43,17 @@ export class OrdersController {
   constructor(
     private readonly checkout: PurchaseService,
     private readonly orders: OrderQueryService,
-    private readonly refunds: OrderRefundService,
+    private readonly cancellations: OrderCancellationService,
   ) {}
 
   @Get('checkout/quote')
   @ApiOperation({ summary: 'Price breakdown for buying a listing (subtotal, shipping, total)' })
   @ApiZodQuery(CheckoutQuoteQuerySchema)
   quote(
+    @CurrentUser() user: AuthUser,
     @Query(new ZodPipe(CheckoutQuoteQuerySchema)) query: CheckoutQuoteQuery,
   ): Promise<CheckoutQuoteDto> {
-    return this.checkout.quote(query.listingId, query.quantity, query.variationId);
+    return this.checkout.quote(user.id, query.listingId, query.quantity, query.variationId);
   }
 
   @Get('orders')
@@ -59,7 +63,7 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
     @Query(new ZodPipe(OrderListQuerySchema)) query: OrderListQuery,
   ): Promise<OrderListDto> {
-    return this.orders.list(user.id, query.role);
+    return this.orders.list(user.id, query.role, query.status);
   }
 
   @Get('orders/:id')
@@ -71,26 +75,28 @@ export class OrdersController {
     return this.orders.get(user.id, orderId);
   }
 
-  @Post('orders/:id/refund')
+  @Post('orders/:id/cancel')
   @HttpCode(200)
   @RequireVerifiedEmail()
   @ApiOperation({
-    summary: 'Cancel a paid sale of mine and give the buyer the whole order back',
+    summary: 'Cancel a paid order of mine (bought or sold) before it ships; the buyer is refunded',
   })
   @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'Unique per attempt' })
-  refund(
+  @ApiZodBody(CancelOrderSchema)
+  cancel(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND })) orderId: string,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Body(new ZodPipe(CancelOrderSchema)) input: CancelOrderInput,
   ): Promise<OrderDto> {
-    // Required like every money-moving call; the refund itself is once per order anyway.
+    // Required like every money-moving call; an order is refunded once anyway.
     if (!idempotencyKey || idempotencyKey.length < 8 || idempotencyKey.length > 128) {
       throw new DomainProblem(
         HttpStatus.BAD_REQUEST,
         'idempotency_key_required',
-        'Send an Idempotency-Key header (8 to 128 characters) with every refund.',
+        'Send an Idempotency-Key header (8 to 128 characters) with every cancellation.',
       );
     }
-    return this.refunds.refund(user.id, orderId);
+    return this.cancellations.cancel(user.id, orderId, input.reason);
   }
 }

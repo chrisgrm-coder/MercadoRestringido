@@ -2,7 +2,6 @@
 
 import { SignInSchema, SignUpSchema } from '@mr/contracts';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
@@ -22,7 +21,6 @@ type FieldErrors = Partial<Record<'name' | 'email' | 'password', string>>;
  * (e.g. the checkout they were heading to), never to a page they did not ask for.
  */
 export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
-  const router = useRouter();
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const kept = useKeptValues();
@@ -54,8 +52,9 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
       kept.keep(formData, ['password']);
       return;
     }
-    router.push(next);
-    router.refresh();
+    // A full load: the session changed, so every server component (header too) must render
+    // again. router.push + router.refresh raced: the refresh could cancel the push.
+    window.location.assign(next);
   }
 
   const otherHref = `${isSignUp ? '/login' : '/register'}?next=${encodeURIComponent(next)}`;

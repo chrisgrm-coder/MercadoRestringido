@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findContactInfo } from './contact-info.js';
+import { findContactInfo, maskContactInfo } from './contact-info.js';
 
 describe('findContactInfo', () => {
   it.each([
@@ -44,6 +44,37 @@ describe('findContactInfo', () => {
     },
     (text) => {
       expect(findContactInfo(text)).toBeNull();
+    },
+  );
+});
+
+describe('maskContactInfo', () => {
+  it(
+    'hides every contact detail and says so',
+    {
+      meta: {
+        validates:
+          'En los mensajes privados, los teléfonos, e-mails, enlaces y redes se ocultan con *** en lugar de rechazar el mensaje.',
+      },
+    },
+    () => {
+      expect(
+        maskContactInfo('Llámame al 300 123 4567 o escribe a ana@correo.com por WhatsApp'),
+      ).toEqual({ text: 'Llámame al *** o escribe a *** por ***', masked: true });
+    },
+  );
+
+  it(
+    'leaves prices and plain text alone',
+    {
+      meta: {
+        validates:
+          'Un mensaje sin datos de contacto llega tal cual, aunque tenga precios o números de pedido cortos.',
+      },
+    },
+    () => {
+      const text = 'Te lo envío mañana, pagaste $ 1.299.900 por 2 unidades';
+      expect(maskContactInfo(text)).toEqual({ text, masked: false });
     },
   );
 });

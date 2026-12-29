@@ -16,6 +16,11 @@ const API_CODES = [
   'order_already_paid',
   'psp_unavailable',
   'idempotency_key_required',
+  'order_already_shipped',
+  'shipment_not_found',
+  'shipment_cancelled',
+  'label_not_printed',
+  'label_not_available',
   'idempotency_key_reused',
   'validation_failed',
   'unique_violation',
@@ -37,7 +42,8 @@ const API_CODES = [
   'checkout_expired',
   'payment_in_progress',
   'installments_not_available',
-  'order_not_refundable',
+  'order_not_cancellable',
+  'invalid_cancel_reason',
 ];
 
 describe('es-CO dictionary', () => {

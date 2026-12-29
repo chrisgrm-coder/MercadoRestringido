@@ -4,6 +4,7 @@
 //   identity  - users, sessions, accounts (Better Auth tables + marketplace profile)
 //   catalog   - categories, listings and their pictures
 //   ordering  - orders and their status history
+//   shipping  - one shipment per paid pack and its tracking events
 //   payments  - payments charged through the fake PSP
 //   questions - questions buyers ask on a listing and the seller's answers
 //   search    - search projection used by the PostgreSQL search backend (Meilisearch keeps
@@ -22,7 +23,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["identity", "catalog", "ordering", "payments", "platform", "search", "questions", "wallet"]
+  schemas  = ["identity", "catalog", "ordering", "payments", "platform", "search", "questions", "wallet", "shipping", "notifications", "messaging"]
 }
 
 // ---------------------------------------------------------------------------
@@ -358,6 +359,8 @@ model Pack {
   shippingMinor BigInt   @map("shipping_minor")
   totalMinor    BigInt   @map("total_minor")
   currency      String
+  /// local | regional | national | remote: what its shipping was priced with.
+  shippingZone  String   @default("local") @map("shipping_zone")
   createdAt     DateTime @map("created_at") @db.Timestamptz(3)
 
   purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
@@ -372,32 +375,39 @@ model Pack {
 /// One item of a purchase (a listing, or one variation of it). Title, price and address are
 /// copied at purchase time. `shippingMinor` is this order's share of its pack's shipping.
 model Order {
-  id              String    @id @default(uuid(7)) @db.Uuid
-  purchaseId      String    @map("purchase_id") @db.Uuid
-  packId          String    @map("pack_id") @db.Uuid
-  buyerId         String    @map("buyer_id")
-  sellerId        String    @map("seller_id")
-  listingId       String    @map("listing_id") @db.Uuid
+  id                  String    @id @default(uuid(7)) @db.Uuid
+  purchaseId          String    @map("purchase_id") @db.Uuid
+  packId              String    @map("pack_id") @db.Uuid
+  buyerId             String    @map("buyer_id")
+  sellerId            String    @map("seller_id")
+  listingId           String    @map("listing_id") @db.Uuid
   /// The bought variation, if the listing has variations (catalog.listing_variations by id).
-  variationId     String?   @map("variation_id") @db.Uuid
+  variationId         String?   @map("variation_id") @db.Uuid
   /// Snapshot of the variation, e.g. "Color: Negro · Talla: 40".
-  variationLabel  String?   @map("variation_label")
-  /// pending_payment | payment_rejected | paid | cancelled | refunded
-  status          String
-  title           String
-  pictureUrl      String?   @map("picture_url")
-  unitPriceMinor  BigInt    @map("unit_price_minor")
-  quantity        Int
-  shippingMinor   BigInt    @map("shipping_minor")
-  totalMinor      BigInt    @map("total_minor")
+  variationLabel      String?   @map("variation_label")
+  /// pending_payment | payment_rejected | paid | pending_cancel | cancelled | refunded
+  status              String
+  title               String
+  pictureUrl          String?   @map("picture_url")
+  unitPriceMinor      BigInt    @map("unit_price_minor")
+  quantity            Int
+  shippingMinor       BigInt    @map("shipping_minor")
+  totalMinor          BigInt    @map("total_minor")
   /// The marketplace's fee on this sale (all units), fixed when the order was placed.
-  saleFeeMinor    BigInt    @default(0) @map("sale_fee_minor")
-  currency        String
-  shippingAddress Json      @map("shipping_address")
-  paidAt          DateTime? @map("paid_at") @db.Timestamptz(3)
-  refundedAt      DateTime? @map("refunded_at") @db.Timestamptz(3)
-  createdAt       DateTime  @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  saleFeeMinor        BigInt    @default(0) @map("sale_fee_minor")
+  /// What the seller pays for shipping when it is free for the buyer (its share of the pack's).
+  sellerShippingMinor BigInt    @default(0) @map("seller_shipping_minor")
+  currency            String
+  shippingAddress     Json      @map("shipping_address")
+  paidAt              DateTime? @map("paid_at") @db.Timestamptz(3)
+  refundedAt          DateTime? @map("refunded_at") @db.Timestamptz(3)
+  /// buyer | seller | system (never dispatched): who called off a paid order, if anybody.
+  cancelledBy         String?   @map("cancelled_by")
+  /// One of the CANCEL_REASONS of who cancelled, or not_dispatched; null before v0.5.
+  cancelReason        String?   @map("cancel_reason")
+  cancelledAt         DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  createdAt           DateTime  @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   purchase Purchase             @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   pack     Pack                 @relation(fields: [packId], references: [id], onDelete: Cascade)
@@ -407,6 +417,7 @@ model Order {
   @@index([packId])
   @@index([buyerId, createdAt])
   @@index([sellerId, createdAt])
+  @@index([status])
   @@map("orders")
   @@schema("ordering")
 }
@@ -520,9 +531,9 @@ model Refund {
 /// Append-only: rows are never updated or deleted; a refund is a new, reversing transaction.
 model LedgerTransaction {
   id          String        @id @default(uuid(7)) @db.Uuid
-  /// sale | refund
+  /// sale | refund | release | withdrawal | withdrawal_returned
   type        String
-  /// What caused it (the order id): one transaction per type and reference.
+  /// What caused it (the order or withdrawal id): one transaction per type and reference.
   reference   String
   description String
   currency    String
@@ -539,7 +550,8 @@ model LedgerTransaction {
 model LedgerEntry {
   id            String            @id @default(uuid(7)) @db.Uuid
   transactionId String            @map("transaction_id") @db.Uuid
-  /// psp_clearing, platform:fees, shipping:payable, seller:<id>:pending, seller:<id>:available
+  /// psp_clearing, platform:fees, shipping:payable, shipping:payable:seller,
+  /// seller:<id>:pending, seller:<id>:available
   account       String
   amountMinor   BigInt            @map("amount_minor")
   currency      String
@@ -549,6 +561,62 @@ model LedgerEntry {
   @@index([account, createdAt])
   @@index([transactionId])
   @@map("ledger_entries")
+  @@schema("wallet")
+}
+
+/// When the money of a delivered sale becomes available. The amount is read from the ledger.
+model MoneyRelease {
+  orderId    String    @id @map("order_id") @db.Uuid
+  sellerId   String    @map("seller_id")
+  /// Simulated clock.
+  releaseAt  DateTime  @map("release_at") @db.Timestamptz(3)
+  releasedAt DateTime? @map("released_at") @db.Timestamptz(3)
+
+  @@index([releasedAt, releaseAt])
+  @@index([sellerId, releasedAt])
+  @@map("releases")
+  @@schema("wallet")
+}
+
+/// Where a seller withdraws to: one (simulated) account each.
+model BankAccount {
+  userId         String   @id @map("user_id")
+  bank           String
+  /// savings | checking
+  type           String
+  /// Never leaves the API: it only shows the last four digits.
+  number         String
+  holderName     String   @map("holder_name")
+  documentNumber String   @map("document_number")
+  updatedAt      DateTime @map("updated_at") @db.Timestamptz(3)
+
+  @@map("bank_accounts")
+  @@schema("wallet")
+}
+
+/// Money sent to a seller's bank account. The account is copied, so a retry pays the same one.
+model Withdrawal {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  sellerId       String    @map("seller_id")
+  amountMinor    BigInt    @map("amount_minor")
+  currency       String
+  /// processing | paid | rejected (the money went back to the balance)
+  status         String
+  statusDetail   String?   @map("status_detail")
+  idempotencyKey String    @map("idempotency_key")
+  bank           String
+  accountType    String    @map("account_type")
+  accountNumber  String    @map("account_number")
+  holderName     String    @map("holder_name")
+  documentNumber String    @map("document_number")
+  pspPayoutId    String?   @map("psp_payout_id")
+  createdAt      DateTime  @map("created_at") @db.Timestamptz(3)
+  resolvedAt     DateTime? @map("resolved_at") @db.Timestamptz(3)
+
+  @@unique([sellerId, idempotencyKey])
+  @@index([sellerId, createdAt])
+  @@index([status])
+  @@map("withdrawals")
   @@schema("wallet")
 }
 
@@ -601,24 +669,24 @@ model SimClock {
 
 /// One searchable listing, projected from catalog events (SEARCH_BACKEND=postgres).
 model SearchListingDocument {
-  id              String   @id @db.Uuid
+  id           String   @id @db.Uuid
   /// Lowercase, accent-free title, brand and category names: matched word by word.
-  searchText      String   @map("search_text")
+  searchText   String   @map("search_text")
   /// [leaf, root]: filtering by either level matches.
-  categoryIds     String[] @map("category_ids")
+  categoryIds  String[] @map("category_ids")
   /// Price in major units, for range filters and sorting.
-  price           Float
-  condition       String
-  freeShipping    Boolean  @map("free_shipping")
-  hasDiscount     Boolean  @map("has_discount")
-  soldQuantity    Int      @map("sold_quantity")
+  price        Float
+  condition    String
+  freeShipping Boolean  @map("free_shipping")
+  hasDiscount  Boolean  @map("has_discount")
+  soldQuantity Int      @map("sold_quantity")
   /// 2 for Premium, 1 for Classic: ranks first in relevance order.
-  exposure        Int      @default(1)
-  listedAt        DateTime @map("listed_at") @db.Timestamptz(3)
+  exposure     Int      @default(1)
+  listedAt     DateTime @map("listed_at") @db.Timestamptz(3)
   /// { attributeId: [values] }, variation values included.
-  attrs           Json
+  attrs        Json
   /// The full search document returned as a hit.
-  document        Json
+  document     Json
 
   @@index([categoryIds], type: Gin)
   @@map("listing_documents")
@@ -647,4 +715,110 @@ model Question {
   @@index([askerId, listingId])
   @@map("questions")
   @@schema("questions")
+}
+
+// ---------------------------------------------------------------------------
+// shipping
+// ---------------------------------------------------------------------------
+
+/// One package: a paid pack on its way from a seller to a buyer. `packId`, `purchaseId`,
+/// `buyerId` and `sellerId` reference other modules by id. Addresses and contents are copies.
+model Shipment {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  packId            String    @unique @map("pack_id") @db.Uuid
+  purchaseId        String    @map("purchase_id") @db.Uuid
+  buyerId           String    @map("buyer_id")
+  sellerId          String    @map("seller_id")
+  /// handling | ready_to_ship | shipped | delivered | cancelled
+  status            String
+  /// The finer step (ready_to_print, label_printed, picked_up, in_hub, …).
+  step              String
+  zone              String
+  trackingNumber    String    @unique @map("tracking_number")
+  /// The seller's default address when it was paid; null if they had none.
+  origin            Json?
+  destination       Json
+  /// [{ orderId, title, quantity }]; a cancelled sale leaves the package.
+  items             Json
+  handlingDeadline  DateTime  @map("handling_deadline") @db.Timestamptz(3)
+  estimatedDelivery DateTime  @map("estimated_delivery") @db.Timestamptz(3)
+  dispatchedAt      DateTime? @map("dispatched_at") @db.Timestamptz(3)
+  deliveredAt       DateTime? @map("delivered_at") @db.Timestamptz(3)
+  /// When the simulated carrier moves it next (simulated time); null when it does not.
+  nextEventAt       DateTime? @map("next_event_at") @db.Timestamptz(3)
+  createdAt         DateTime  @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  events ShipmentEvent[]
+
+  @@index([status, nextEventAt])
+  @@index([sellerId, createdAt])
+  @@index([buyerId, createdAt])
+  @@map("shipments")
+  @@schema("shipping")
+}
+
+/// One line of a shipment's tracking. Each step happens once.
+model ShipmentEvent {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  shipmentId String   @map("shipment_id") @db.Uuid
+  step       String
+  at         DateTime @db.Timestamptz(3)
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@unique([shipmentId, step])
+  @@map("shipment_events")
+  @@schema("shipping")
+}
+
+// ---------------------------------------------------------------------------
+// notifications
+// ---------------------------------------------------------------------------
+
+/// Something that happened to a user, shown in the bell. The web writes the text from
+/// `type` and `params`, so the API keeps no copy in any language.
+model Notification {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id")
+  /// One of NOTIFICATION_TYPES in @mr/contracts.
+  type      String
+  params    Json
+  /// Site path the notification opens, e.g. /account/sales/<orderId>.
+  link      String
+  /// The domain event it came from: one notification per event and user.
+  eventId   String    @map("event_id") @db.Uuid
+  /// Simulated clock.
+  createdAt DateTime  @map("created_at") @db.Timestamptz(3)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+
+  @@unique([eventId, userId])
+  @@index([userId, id(sort: Desc)])
+  @@index([userId, readAt])
+  @@map("notifications")
+  @@schema("notifications")
+}
+
+// ---------------------------------------------------------------------------
+// messaging
+// ---------------------------------------------------------------------------
+
+/// A message between the buyer and the seller of a pack (ordering.packs): the pack is the
+/// conversation. Contact details are masked before it is stored.
+model Message {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  packId      String    @map("pack_id") @db.Uuid
+  senderId    String    @map("sender_id")
+  recipientId String    @map("recipient_id")
+  text        String
+  /// Contact details were replaced with ***.
+  masked      Boolean   @default(false)
+  /// Simulated clock.
+  createdAt   DateTime  @map("created_at") @db.Timestamptz(3)
+  readAt      DateTime? @map("read_at") @db.Timestamptz(3)
+
+  @@index([packId, id])
+  @@index([recipientId, readAt])
+  @@map("messages")
+  @@schema("messaging")
 }

@@ -55,6 +55,7 @@ export function AccountNav({ isSeller }: { isSeller: boolean }) {
       {group(t.account, [
         item('/account/profile', t.profile),
         item('/account/addresses', t.addresses),
+        item('/account/notifications', t.notifications),
       ])}
     </nav>
   );

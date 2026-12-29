@@ -9,6 +9,9 @@ import {
   splitByWeight,
 } from './purchase.js';
 
+/** Every seller ships from the buyer's own area. */
+const local = () => 'local' as const;
+
 const cop = (major: string) => Money.fromMajor(major, 'COP');
 
 describe('planPurchase', () => {
@@ -21,11 +24,14 @@ describe('planPurchase', () => {
       },
     },
     () => {
-      const plan = planPurchase([
-        { sellerId: 'b', unitPrice: cop('20000'), quantity: 1 },
-        { sellerId: 'a', unitPrice: cop('50000'), quantity: 1 },
-        { sellerId: 'b', unitPrice: cop('15000'), quantity: 2 },
-      ]);
+      const plan = planPurchase(
+        [
+          { sellerId: 'b', unitPrice: cop('20000'), quantity: 1 },
+          { sellerId: 'a', unitPrice: cop('50000'), quantity: 1 },
+          { sellerId: 'b', unitPrice: cop('15000'), quantity: 2 },
+        ],
+        local,
+      );
       expect(plan.packs.map((p) => p.sellerId)).toEqual(['b', 'a']);
       const [b, a] = plan.packs;
       expect(b!.subtotal.toMajorString()).toBe('50000.00');
@@ -46,18 +52,24 @@ describe('planPurchase', () => {
       },
     },
     () => {
-      const plan = planPurchase([
-        { sellerId: 'a', unitPrice: cop('10000'), quantity: 1 },
-        { sellerId: 'a', unitPrice: cop('10000'), quantity: 1 },
-        { sellerId: 'a', unitPrice: cop('10000'), quantity: 1 },
-      ]);
+      const plan = planPurchase(
+        [
+          { sellerId: 'a', unitPrice: cop('10000'), quantity: 1 },
+          { sellerId: 'a', unitPrice: cop('10000'), quantity: 1 },
+          { sellerId: 'a', unitPrice: cop('10000'), quantity: 1 },
+        ],
+        local,
+      );
       const shares = plan.packs[0]!.orders.map((o) => o.shipping.toMajorString());
       expect(shares).toEqual(['3300.00', '3300.00', '3300.00']);
 
-      const uneven = planPurchase([
-        { sellerId: 'a', unitPrice: cop('10000'), quantity: 1 },
-        { sellerId: 'a', unitPrice: cop('20000'), quantity: 1 },
-      ]).packs[0]!;
+      const uneven = planPurchase(
+        [
+          { sellerId: 'a', unitPrice: cop('10000'), quantity: 1 },
+          { sellerId: 'a', unitPrice: cop('20000'), quantity: 1 },
+        ],
+        local,
+      ).packs[0]!;
       const parts = uneven.orders.map((o) => o.shipping);
       expect(parts.map((p) => p.toMajorString())).toEqual(['3300.00', '6600.00']);
       for (const order of uneven.orders) {
@@ -75,12 +87,18 @@ describe('planPurchase', () => {
       },
     },
     () => {
-      const plan = planPurchase([
-        { sellerId: 'a', unitPrice: cop('40000'), quantity: 1 },
-        { sellerId: 'a', unitPrice: cop('39900'), quantity: 1 },
-      ]);
+      const plan = planPurchase(
+        [
+          { sellerId: 'a', unitPrice: cop('40000'), quantity: 1 },
+          { sellerId: 'a', unitPrice: cop('39900'), quantity: 1 },
+        ],
+        local,
+      );
       expect(plan.packs[0]!.shipping.isZero()).toBe(true);
       expect(plan.packs[0]!.orders.every((o) => o.shipping.isZero())).toBe(true);
+      // The seller pays it instead, split across the orders to the peso.
+      const paid = plan.packs[0]!.orders.map((o) => o.sellerShipping);
+      expect(paid.reduce((a, b) => a.add(b)).toMajorString()).toBe('9900.00');
     },
   );
 
@@ -88,10 +106,10 @@ describe('planPurchase', () => {
     'refuses empty purchases and bad quantities',
     { meta: { validates: 'No se puede crear una compra vacía ni con cantidad cero.' } },
     () => {
-      expect(() => planPurchase([])).toThrow(RangeError);
-      expect(() => planPurchase([{ sellerId: 'a', unitPrice: cop('1'), quantity: 0 }])).toThrow(
-        RangeError,
-      );
+      expect(() => planPurchase([], local)).toThrow(RangeError);
+      expect(() =>
+        planPurchase([{ sellerId: 'a', unitPrice: cop('1'), quantity: 0 }], local),
+      ).toThrow(RangeError);
     },
   );
 });

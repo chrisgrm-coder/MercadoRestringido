@@ -1,9 +1,10 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { ListingTypeQuoteDto } from '@mr/contracts';
+import type { ListingTypeQuotesDto } from '@mr/contracts';
 import type { Money } from '@mr/money';
 import { ENV, type Env } from '../../../config/env.js';
 import { DomainProblem } from '../../../shared/http/problem-details.filter.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
+import { isFreeShipping, shippingRateRange } from '../../../shared/site/shipping.js';
 import {
   type FeeRule,
   LISTING_TYPES,
@@ -84,11 +85,11 @@ export class FeeSchedule {
   }
 
   /** What Classic and Premium cost and offer for a unit price in a leaf category. */
-  async quote(categoryId: string, priceMinor: string): Promise<ListingTypeQuoteDto[]> {
+  async quote(categoryId: string, priceMinor: string): Promise<ListingTypeQuotesDto> {
     const category = await this.leafCategory(categoryId);
     const price = toMoney(BigInt(priceMinor), this.env.SITE_CURRENCY);
     const rules = await this.rules(price.currency);
-    return LISTING_TYPES.map((listingType) => {
+    const items = LISTING_TYPES.map((listingType) => {
       const rule = pickFeeRule(rules, listingType, category.feeCategoryIds);
       if (!rule) throw new Error(`No ${listingType} fee rule for ${price.currency}`);
       const { fee, fixedFee, net } = saleFee(price, rule);
@@ -102,6 +103,11 @@ export class FeeSchedule {
         installments: plan && { count: plan.count, amount: plan.amount.toJSON() },
       };
     });
+    const { min, max } = shippingRateRange(price.currency);
+    return {
+      items,
+      sellerShipping: isFreeShipping(price) ? { min: min.toJSON(), max: max.toJSON() } : null,
+    };
   }
 
   private async rules(currency: string): Promise<FeeRule[]> {

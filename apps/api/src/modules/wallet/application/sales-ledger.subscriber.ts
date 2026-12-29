@@ -59,5 +59,9 @@ function orderMoney(order: OrderPaidPayload): OrderMoney {
     subtotal: money(order.subtotal),
     shipping: money(order.shipping),
     saleFee: money(order.saleFee),
+    // Events written before v0.5 block C do not carry it.
+    sellerShipping: order.sellerShipping
+      ? money(order.sellerShipping)
+      : Money.zero(money(order.total).currency),
   };
 }

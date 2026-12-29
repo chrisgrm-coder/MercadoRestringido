@@ -1,4 +1,5 @@
-import { Field, type FieldErrors } from '@/components/ui/form-field';
+import { COLOMBIA_DEPARTMENTS } from '@mr/contracts';
+import { Field, type FieldErrors, SelectField } from '@/components/ui/form-field';
 import { getDictionary } from '@/i18n';
 
 const t = getDictionary().addressForm;
@@ -81,11 +82,12 @@ export function AddressFields({
         autoComplete="address-level2"
         errors={errors}
       />
-      <Field
+      <SelectField
         name="state"
         defaultValue={value('state')}
         label={f.state}
-        autoComplete="address-level1"
+        options={COLOMBIA_DEPARTMENTS}
+        placeholder={t.placeholders.state}
         errors={errors}
       />
       <Field

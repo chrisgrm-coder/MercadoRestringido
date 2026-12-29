@@ -1,4 +1,5 @@
 import type { Money } from '@mr/money';
+import type { ShippingZone } from '../../../shared/site/colombia.js';
 import { missingForFreeShipping, shippingFor } from '../../../shared/site/shipping.js';
 
 export type CartLineStatus = 'available' | 'insufficient_stock' | 'unavailable';
@@ -29,6 +30,7 @@ export interface PricedCartLine<L extends CartLine> {
 
 export interface CartPackage<L extends CartLine> {
   sellerId: string;
+  zone: ShippingZone;
   lines: PricedCartLine<L>[];
   subtotal: Money;
   shipping: Money;
@@ -51,11 +53,14 @@ export function lineStatus(line: Pick<CartLine, 'sellable' | 'availableQuantity'
 
 /**
  * Groups a cart into one package per seller (they ship together), newest first, and prices
- * it. Shipping is quoted per package, so items of one seller add up towards free shipping.
+ * it. Shipping is quoted per package by its seller's zone, so items of one seller add up towards free shipping.
  * Unavailable lines stay in their package for the shopper to see but count for nothing; a
  * package of only unavailable lines costs nothing to ship.
  */
-export function priceCart<L extends CartLine>(lines: readonly L[]): PricedCart<L> {
+export function priceCart<L extends CartLine>(
+  lines: readonly L[],
+  zoneOf: (sellerId: string) => ShippingZone,
+): PricedCart<L> {
   const newestFirst = [...lines].sort((a, b) => b.addedAt.getTime() - a.addedAt.getTime());
   const bySeller = new Map<string, L[]>();
   for (const line of newestFirst) {
@@ -85,10 +90,12 @@ export function priceCart<L extends CartLine>(lines: readonly L[]): PricedCart<L
       (sum, p) => sum.add(p.subtotal),
       group[0]!.unitPrice.multiply(0),
     );
-    const shipping = billable.length ? shippingFor(subtotal) : subtotal;
+    const zone = zoneOf(sellerId);
+    const shipping = billable.length ? shippingFor(subtotal, zone) : subtotal;
     const total = subtotal.add(shipping);
     packages.push({
       sellerId,
+      zone,
       lines: priced,
       subtotal,
       shipping,
