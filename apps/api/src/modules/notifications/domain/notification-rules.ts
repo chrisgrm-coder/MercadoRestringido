@@ -194,3 +194,22 @@ export function withdrawalResolved(withdrawal: {
     },
   ];
 }
+
+/** The other side of the pack hears of each message, linking to the conversation. */
+export function messageSent(message: {
+  recipientId: string;
+  from: 'buyer' | 'seller';
+  title: string;
+  count: number;
+  orderId: string;
+}): NotificationDraft[] {
+  const page = message.from === 'buyer' ? saleLink : purchaseLink;
+  return [
+    {
+      userId: message.recipientId,
+      type: 'message_received',
+      params: { title: message.title, count: message.count, from: message.from },
+      link: `${page(message.orderId)}#messages`,
+    },
+  ];
+}

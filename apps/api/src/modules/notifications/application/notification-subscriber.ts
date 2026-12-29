@@ -17,6 +17,7 @@ import {
   type QuestionAnsweredPayload,
   type QuestionAskedPayload,
 } from '../../questions/index.js';
+import { MESSAGE_SENT, type MessageSentPayload } from '../../messaging/index.js';
 import { SHIPMENT_UPDATED, type ShipmentUpdatedPayload } from '../../shipping/index.js';
 import {
   MONEY_RELEASED,
@@ -49,6 +50,7 @@ export class NotificationSubscriber implements OnModuleInit {
       'question_answered',
       rules.questionAnswered,
     );
+    this.on<MessageSentPayload>(MESSAGE_SENT, 'message_sent', rules.messageSent);
     this.on<MoneyReleasedPayload>(MONEY_RELEASED, 'money_released', rules.moneyReleased);
     this.on<WithdrawalResolvedPayload>(
       WITHDRAWAL_RESOLVED,

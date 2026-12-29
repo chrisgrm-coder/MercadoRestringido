@@ -16,6 +16,7 @@ short "Testing strategy" table in [`../architecture.md`](../architecture.md#test
 | [`cases/wallet.md`](cases/wallet.md)               | `TC-WAL` seller wallet, double-entry ledger, refunds                                                                |
 | [`cases/shipping.md`](cases/shipping.md)           | `TC-SHP` zones, business days, packages, label, simulated carrier                                                   |
 | [`cases/questions.md`](cases/questions.md)         | `TC-QNA` questions and answers, contact moderation                                                                  |
+| [`cases/messaging.md`](cases/messaging.md)         | `TC-MSG` contact masking, buyer–seller messages after the sale                                                      |
 | [`cases/notifications.md`](cases/notifications.md) | `TC-NOT` who hears what, the notifications API, the bell                                                            |
 | [`cases/storefront.md`](cases/storefront.md)       | `TC-WEB` home, navigation, i18n, layout                                                                             |
 | [`ci.md`](ci.md)                                   | CI pipeline: jobs, reports, artifacts, and proposals                                                                |
@@ -47,6 +48,7 @@ number of their area.
 | `TC-WAL` | Wallet: ledger, sale fee, refunds                             | `cases/wallet.md`        |
 | `TC-SHP` | Shipping: zones, dates, packages, label, carrier              | `cases/shipping.md`      |
 | `TC-QNA` | Questions and answers                                         | `cases/questions.md`     |
+| `TC-MSG` | Messaging: masking, post-sale conversations                   | `cases/messaging.md`     |
 | `TC-NOT` | Notifications: rules, API, live count, bell                   | `cases/notifications.md` |
 | `TC-WEB` | Storefront (Next.js) pages and helpers                        | `cases/storefront.md`    |
 
@@ -175,9 +177,10 @@ pnpm --filter @mr/e2e exec playwright show-report
 | Wallet (`TC-WAL`)        |    23 |        21 |             2 |    7 |          14 |   0 |
 | Shipping (`TC-SHP`)      |    18 |        17 |             1 |   11 |           6 |   0 |
 | Questions (`TC-QNA`)     |    11 |         7 |             4 |    2 |           4 |   1 |
-| Notifications (`TC-NOT`) |    15 |        14 |             1 |    9 |           5 |   0 |
+| Messaging (`TC-MSG`)     |     7 |         6 |             1 |    2 |           4 |   0 |
+| Notifications (`TC-NOT`) |    17 |        16 |             1 |   11 |           5 |   0 |
 | Storefront (`TC-WEB`)    |    14 |        14 |             0 |    8 |           0 |   6 |
-| **Total**                |   340 |       318 |            22 |  157 |         145 |  16 |
+| **Total**                |   349 |       326 |            23 |  161 |         149 |  16 |
 
 A case can be checked by more than one level; the level columns count the main automated test.
 Retired cases (TC-ORD-014, TC-ORD-017, TC-ORD-018) and TC-ORD-020, now covered by TC-PAY-001, are not
@@ -198,6 +201,7 @@ Behaviour that exists in the code but no test checks, most important first. Each
 | TC-WAL-023 | Adding a bank account and withdrawing from the browser (v0.5 E2E block)    | P2       |
 | TC-SHP-016 | Printing, dispatching and tracking from the browser (v0.5 E2E block)       | P2       |
 | TC-NOT-015 | The bell: live count, opening and marking read in the browser (v0.5 E2E)   | P2       |
+| TC-MSG-007 | Chatting from the purchase and sale pages in the browser (v0.5 E2E)        | P2       |
 | TC-SRC-037 | Meilisearch down answers 503 `search_unavailable` (the API still starts)   | P2       |
 | TC-QNA-009 | Asking on a listing that is not active answers 409 `listing_unavailable`   | P2       |
 | TC-PLT-011 | Dev tools answer 404 when `ENABLE_DEV_TOOLS` is off                        | P2       |

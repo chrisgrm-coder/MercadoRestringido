@@ -1,4 +1,5 @@
 import {
+  messageSent,
   orderCancelled,
   packageMoved,
   paymentSettled,
@@ -144,6 +145,29 @@ describe('notification rules', () => {
         link: '/account/wallet',
       });
       expect(withdrawal('rejected')[0]!.type).toBe('withdrawal_rejected');
+    },
+  );
+});
+
+describe('message notifications', () => {
+  it(
+    'sends the other side to the conversation on their own page',
+    {
+      meta: {
+        validates:
+          'Un mensaje del comprador lleva al vendedor a su venta, y uno del vendedor lleva al comprador a su compra, directo a la conversación.',
+      },
+    },
+    () => {
+      const message = (from: 'buyer' | 'seller') =>
+        messageSent({ recipientId: 'other', from, title: 'Funda', count: 1, orderId: 'o1' })[0]!;
+      expect(message('buyer')).toMatchObject({
+        userId: 'other',
+        type: 'message_received',
+        params: { from: 'buyer' },
+        link: '/account/sales/o1#messages',
+      });
+      expect(message('seller').link).toBe('/account/purchases/o1#messages');
     },
   );
 });

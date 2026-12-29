@@ -31,6 +31,11 @@ export const NotificationContentSchema = z.discriminatedUnion('type', [
     params: z.object({ title, amount: MoneySchema }),
   }),
   z.object({ type: z.literal('question_answered'), params: z.object({ listingTitle: title }) }),
+  // To either side.
+  z.object({
+    type: z.literal('message_received'),
+    params: z.object({ title, count, from: z.enum(['buyer', 'seller']) }),
+  }),
   // To the seller.
   z.object({
     type: z.literal('sale_new'),

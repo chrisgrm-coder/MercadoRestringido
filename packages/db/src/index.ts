@@ -13,6 +13,8 @@ export type {
   ListingAttribute,
   ListingPicture,
   ListingVariation,
+  Message,
+  Notification,
   Order,
   OrderStatusHistory,
   OutboxEvent,

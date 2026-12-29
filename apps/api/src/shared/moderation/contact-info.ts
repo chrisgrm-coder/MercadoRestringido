@@ -19,3 +19,22 @@ export function findContactInfo(text: string): ContactKind | null {
   for (const [kind, pattern] of RULES) if (pattern.test(text)) return kind;
   return null;
 }
+
+/** What replaces a contact detail in a masked text. */
+export const MASK = '***';
+
+/**
+ * Hides every contact detail instead of refusing the text: private messages between a buyer and
+ * a seller may need them less than public questions, but the sale still stays on the platform.
+ */
+export function maskContactInfo(text: string): { text: string; masked: boolean } {
+  let masked = false;
+  let result = text;
+  for (const [, pattern] of RULES) {
+    result = result.replace(new RegExp(pattern.source, `${pattern.flags}g`), () => {
+      masked = true;
+      return MASK;
+    });
+  }
+  return { text: result, masked };
+}

@@ -803,6 +803,22 @@ export const esCO = {
     shipping: 'Envío gratis',
     seeOrder: 'Ver venta',
   },
+  messages: {
+    title: 'Mensajes',
+    hint: {
+      buyer: 'Escríbele a {name} si tienes dudas sobre tu compra o el envío.',
+      seller: 'Escríbele a {name} si necesitas coordinar algo de la venta.',
+    },
+    empty: 'Todavía no hay mensajes.',
+    you: 'Tú',
+    read: 'Leído',
+    masked: 'Ocultamos datos de contacto: la compra y su seguimiento se hacen en el sitio.',
+    label: 'Escribe un mensaje',
+    placeholder: 'Escribe tu mensaje…',
+    send: 'Enviar',
+    sending: 'Enviando…',
+    loadError: 'No pudimos cargar los mensajes. Intenta de nuevo.',
+  },
   notifications: {
     meta: 'Notificaciones',
     title: 'Notificaciones',
@@ -846,6 +862,10 @@ export const esCO = {
       question_answered: {
         title: 'Respondieron tu pregunta',
         body: 'El vendedor respondió sobre {listingTitle}.',
+      },
+      message_received: {
+        buyer: { title: 'El comprador te escribió', body: 'Tienes un mensaje sobre {what}.' },
+        seller: { title: 'El vendedor te escribió', body: 'Tienes un mensaje sobre {what}.' },
       },
       sale_new: {
         title: '¡Vendiste!',
@@ -918,6 +938,8 @@ export const esCO = {
       email_not_verified: 'Confirma tu e-mail para continuar.',
       cannot_buy_own_listing: 'No puedes comprar tu propia publicación.',
       listing_unavailable: 'Esta publicación ya no está disponible.',
+      pack_not_found: 'No encontramos esa conversación.',
+      pack_not_paid: 'Podrás escribirle al vendedor cuando se apruebe el pago.',
       contact_info_not_allowed:
         'No incluyas datos de contacto (teléfono, e-mail, redes o enlaces): las preguntas son públicas y la compra se hace en el sitio.',
       cannot_ask_own_listing: 'No puedes preguntar en tu propia publicación.',

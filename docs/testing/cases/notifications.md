@@ -207,3 +207,29 @@ Released money (`money_released`, with an e-mail) is checked end to end by
   removes the badge.
 - **Priority / type:** P2 · positive · E2E
 - **Automated by:** Not automated (v0.5 E2E block)
+
+## Messages (v0.5 E)
+
+### TC-NOT-016 · A message leads the other side to the conversation
+
+- **Module:** notifications `messageSent` (on `messaging.message_sent`)
+- **Objective:** Each side opens the message on their own page (sale or purchase).
+- **Preconditions:** none.
+- **Test data:** a message from the buyer, then from the seller, on order `o1`.
+- **Steps:** 1) Apply the rule to each.
+- **Expected:** to the seller: `message_received` `from: 'buyer'`, link
+  `/account/sales/o1#messages`; to the buyer: `/account/purchases/o1#messages`.
+- **Priority / type:** P2 · positive · unit
+- **Automated by:** `rules` › `message notifications` ›
+  `sends the other side to the conversation on their own page`
+
+### TC-NOT-017 · The bell says who wrote and about what
+
+- **Module:** web `notificationText`
+- **Objective:** "El comprador te escribió" / "Tienes un mensaje sobre Silla."
+- **Preconditions:** none.
+- **Test data:** `message_received` from the buyer about "Silla".
+- **Steps:** 1) Write the text.
+- **Expected:** that title and body.
+- **Priority / type:** P3 · positive · unit
+- **Automated by:** `text` › `message notifications` › `says who wrote and about what`

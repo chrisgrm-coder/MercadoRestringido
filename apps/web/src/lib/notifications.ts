@@ -38,6 +38,10 @@ export function notificationText(
       });
     case 'question_answered':
       return text(t.types.question_answered, notification.params);
+    case 'message_received': {
+      const { title, count, from } = notification.params;
+      return text(t.types.message_received[from], { what: what(title, count) });
+    }
     case 'sale_new': {
       const { title, quantity, total } = notification.params;
       return text(t.types.sale_new, { title, quantity, total: formatMoney(total) });
@@ -68,3 +72,6 @@ function text(
 ): { title: string; body: string } {
   return { title: fill(template.title, values), body: fill(template.body, values) };
 }
+
+/** Fired on `window` by the bell each time the user's notifications change (live). */
+export const NOTIFICATIONS_CHANGED = 'mr:notifications-changed';

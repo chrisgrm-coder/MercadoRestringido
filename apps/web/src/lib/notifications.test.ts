@@ -64,3 +64,23 @@ describe('notificationText', () => {
     },
   );
 });
+
+describe('message notifications', () => {
+  it(
+    'says who wrote and about what',
+    {
+      meta: {
+        validates:
+          'El aviso de un mensaje nuevo dice si escribió el comprador o el vendedor y sobre qué producto.',
+      },
+    },
+    () => {
+      expect(
+        notificationText({
+          type: 'message_received',
+          params: { title: 'Silla', count: 1, from: 'buyer' },
+        }),
+      ).toEqual({ title: 'El comprador te escribió', body: 'Tienes un mensaje sobre Silla.' });
+    },
+  );
+});

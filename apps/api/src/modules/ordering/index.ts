@@ -12,4 +12,5 @@ export {
   type PurchasePaidPayload,
 } from './application/ordering-events.js';
 export { OrderCancellationService } from './application/order-cancellation.service.js';
+export { type PackFacts, PackReader } from './application/pack-reader.js';
 export { PurchaseExpiryService } from './application/purchase-expiry.service.js';

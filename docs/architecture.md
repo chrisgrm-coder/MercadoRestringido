@@ -30,11 +30,12 @@ Browser ──▶ apps/web (Next.js :3000) ──/api/* rewrite──▶ apps/ap
 | `catalog`           | category tree, attributes                              | 2                    |
 | `listings`          | items, variations, pictures, fees, inventory           | 3                    |
 | `search`            | Meilisearch projection, facets, autocomplete           | 4                    |
-| `cart` / `ordering` | cart, checkout, packs, orders, messaging               | 6, 9                 |
+| `cart` / `ordering` | cart, checkout, packs, orders                          | 6, 9                 |
 | `payments`          | charges, pending payments, webhooks, refunds (PSP)     | 7                    |
 | `wallet`            | seller money: double-entry ledger, balances (ADR 0007) | 7                    |
 | `shipping`          | zones, packages, PDF label, simulated carrier          | 8                    |
 | `qa`                | questions and answers                                  | 10                   |
+| `messaging`         | buyer–seller messages per pack, masked contact details | 9                    |
 | `notifications`     | in-app (SSE) and email                                 | 11                   |
 | `backoffice`        | moderation, settings, simulation controls              | 12                   |
 

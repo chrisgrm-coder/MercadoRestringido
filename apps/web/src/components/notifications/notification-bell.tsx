@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fill, getDictionary } from '@/i18n';
 import { getJson, postJson } from '@/lib/client-api';
+import { NOTIFICATIONS_CHANGED } from '@/lib/notifications';
 import { markRead, NotificationItem } from './notification-item';
 
 const t = getDictionary().notifications;
@@ -44,6 +45,8 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
         (event as MessageEvent<string>).data,
       ) as UnreadNotificationsDto;
       setUnread(count);
+      // Pages showing something live (a conversation) refresh themselves.
+      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
       // A new notification while the menu is open shows up in it.
       if (isOpen.current) void load();
     });

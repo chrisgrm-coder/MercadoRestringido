@@ -5,6 +5,7 @@ import { PaymentsModule } from '../payments/index.js';
 import { ShippingModule } from '../shipping/index.js';
 import { CartService } from './application/cart.service.js';
 import { OrderPaidNotifier } from './application/order-paid-notifier.js';
+import { PackReader } from './application/pack-reader.js';
 import { OrderQueryService } from './application/order-query.service.js';
 import { OrderCancellationService } from './application/order-cancellation.service.js';
 import { PurchaseSettlementService } from './application/purchase-settlement.service.js';
@@ -25,6 +26,8 @@ import { PurchasesController } from './http/purchases.controller.js';
     PurchaseExpiryService,
     OrderQueryService,
     OrderPaidNotifier,
+    PackReader,
   ],
+  exports: [PackReader],
 })
 export class OrderingModule {}

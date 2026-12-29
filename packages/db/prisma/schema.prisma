@@ -23,7 +23,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["identity", "catalog", "ordering", "payments", "platform", "search", "questions", "wallet", "shipping", "notifications"]
+  schemas  = ["identity", "catalog", "ordering", "payments", "platform", "search", "questions", "wallet", "shipping", "notifications", "messaging"]
 }
 
 // ---------------------------------------------------------------------------
@@ -797,4 +797,28 @@ model Notification {
   @@index([userId, readAt])
   @@map("notifications")
   @@schema("notifications")
+}
+
+// ---------------------------------------------------------------------------
+// messaging
+// ---------------------------------------------------------------------------
+
+/// A message between the buyer and the seller of a pack (ordering.packs): the pack is the
+/// conversation. Contact details are masked before it is stored.
+model Message {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  packId      String    @map("pack_id") @db.Uuid
+  senderId    String    @map("sender_id")
+  recipientId String    @map("recipient_id")
+  text        String
+  /// Contact details were replaced with ***.
+  masked      Boolean   @default(false)
+  /// Simulated clock.
+  createdAt   DateTime  @map("created_at") @db.Timestamptz(3)
+  readAt      DateTime? @map("read_at") @db.Timestamptz(3)
+
+  @@index([packId, id])
+  @@index([recipientId, readAt])
+  @@map("messages")
+  @@schema("messaging")
 }

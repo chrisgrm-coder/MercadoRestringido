@@ -66,6 +66,15 @@ export interface EmailTemplates {
   withdrawalRejected(input: WithdrawalEmail): RenderedEmail;
   packageShipped(input: PackageEmail & { estimatedDelivery: Date }): RenderedEmail;
   packageDelivered(input: PackageEmail): RenderedEmail;
+  /** To the other side of a pack, for each post-sale message. */
+  messageReceived(input: {
+    name: string;
+    senderNickname: string | null;
+    from: 'buyer' | 'seller';
+    title: string;
+    text: string;
+    url: string;
+  }): RenderedEmail;
   questionReceived(input: {
     name: string;
     listingTitle: string;
@@ -182,6 +191,14 @@ const esCO: EmailTemplates = {
     html: `<p>Hola, ${escapeHtml(name)}:</p><p>Entregamos tu paquete <code>${trackingNumber}</code>:</p>${itemList(items)}<p>Mira el detalle: <a href="${url}">${url}</a></p>`,
     text: `Entregamos tu paquete ${trackingNumber}. Detalle: ${url}`,
   }),
+  messageReceived: ({ name, senderNickname, from, title, text, url }) => {
+    const who = senderNickname ?? (from === 'buyer' ? 'El comprador' : 'El vendedor');
+    return {
+      subject: `Tienes un mensaje sobre ${title}`,
+      html: `<p>Hola, ${escapeHtml(name)}:</p><p>${escapeHtml(who)} te escribió sobre <strong>${escapeHtml(title)}</strong>:</p><blockquote>${escapeHtml(text)}</blockquote><p>Respóndele aquí: <a href="${url}">${url}</a></p>`,
+      text: `${who} te escribió sobre ${title}: "${text}". Responde en ${url}`,
+    };
+  },
   questionReceived: ({ name, listingTitle, question, url }) => ({
     subject: `Te preguntaron en ${listingTitle}`,
     html: `<p>Hola, ${escapeHtml(name)}:</p><p>Tienes una pregunta nueva en <strong>${escapeHtml(listingTitle)}</strong>:</p><blockquote>${escapeHtml(question)}</blockquote><p>Respóndela pronto: <a href="${url}">${url}</a></p>`,
